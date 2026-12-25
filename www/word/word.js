@@ -161,7 +161,6 @@ const CSS=`
 .wd .status button.on{background:rgba(255,255,255,.25)}
 .wd .status input{width:130px}
 .wd.reading .status{background:#f3f3f3;color:var(--blue);border-top:1px solid #c6c6c6}
-.wd.reading .status .s:first-child::before{content:"Mode baca ·";font-weight:700;margin-right:-6px}
 .wd.wd.reading .status .s:first-child{gap:10px}
 .wd.reading .status button{color:var(--blue)}
 .wd.reading .status button.on{background:var(--blue);color:#fff}
@@ -169,7 +168,6 @@ const CSS=`
 .wd.reading .tab.rd{display:block}
 .wd.reading .tab[data-tab]:not(.rd),.wd.reading .ribbon:not(.rtools){display:none!important}
 .wd.reading:not(.rc) .ribbon.rtools:not([hidden]){display:flex}
-.wd .rtools button,.wd .rtools select{height:34px;margin:2px;padding:0 10px;border:1px solid #c6c6c6;background:#fff;color:#333;border-radius:3px;white-space:nowrap;cursor:pointer;vertical-align:middle}
 .wd.reading .find>span:nth-of-type(3),.wd.reading .find>span:nth-of-type(4),.wd.reading .find [data-a=frep],.wd.reading .find [data-a=frall]{display:none}
 .wd.reading.rt-sepia .paper{filter:sepia(.5)}
 .wd.reading.rt-dark .paper{filter:invert(.9) hue-rotate(180deg)}
@@ -468,6 +466,26 @@ view:
 };
 
 /* ===== Ribbon kontekstual: muncul saat tabel / gambar / garis dipilih ===== */
+/* tab Alat (mode baca): ikon + label, gaya sama dengan pita lain */
+const RT={
+ prev:ICS('<path d="M6 5v14M19 5l-9 7 9 7z"/>'),
+ next:ICS('<path d="M18 5v14M5 5l9 7-9 7z"/>'),
+ play:ICS('<path d="M3 9v6h4l5 4V5L7 9zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>'),
+ pause:ICS('<path d="M8 5v14M16 5v14" stroke-width="3"/>'),
+ stop:ICS('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
+ speed:ICS('<path d="M4 18a9 9 0 1116 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.6"/>'),
+ zin:ICS('<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5l6 6M7 10h6M10 7v6"/>'),
+ zout:ICS('<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5l6 6M7 10h6"/>'),
+ light:ICS('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+ sepia:ICS('<rect x="5" y="3" width="14" height="18" rx="1.5" fill="#f1e2c3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+ dark:ICS('<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>'),
+ count:ICS('<path d="M9 4L7 20M17 4l-2 16M4 9h17M3 15h17"/>'),
+ edit:ICS('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>')
+};
+const rtools=()=>{const b=(ic,a,lab)=>B(ic,lab,a,'big');return(
+ G('Bacakan',b(RT.prev,'tprev','Sebelum')+b(RT.play,'tplay','Bacakan')+b(RT.stop,'tstop','Stop')+b(RT.next,'tnext','Berikut')+b(RT.speed,'tspeed','1×'))+
+ G('Tampilan',b(RT.zout,'zoomd:-10','Perkecil')+b(RT.zin,'zoomd:10','Perbesar')+b(RT.light,'rtheme:','Terang')+b(RT.sepia,'rtheme:sepia','Sepia')+b(RT.dark,'rtheme:dark','Gelap'))+
+ G('Lainnya',b(WI.find,'find','Cari')+b(RT.count,'wordcount','Hitung<br>Kata')+b(RT.edit,'edit','Kembali<br>Edit')));};
 const CTX=[['tbl','FORMAT TABEL'],['pic','FORMAT GAMBAR'],['hr','FORMAT GARIS']];
 Object.assign(DDI,{
  tsty:ICS('<rect x="3.5" y="5" width="17" height="14" fill="#fff"/><rect x="3.5" y="5" width="17" height="4.5" fill="#4472c4"/><path d="M3.5 9.5h17M3.5 14.2h17M9.2 5v14M14.8 5v14"/>'),
@@ -550,7 +568,7 @@ function mount(root,opts={}){
     <div class="qat"><div class="l"><span class="w">W</span><button data-a="save" title="Simpan (Ctrl+S)">${WI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${WI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${WI.redo}</button></div><span class="fn"></span></div>
     <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button><button class="tab rd" data-tab="rtools">ALAT</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}</div>
     ${TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${RIB[t[0]]}</div>`).join('')}${CTX.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${CXH[t[0]]}</div>`).join('')}
-    <div class="ribbon rtools" data-pane="rtools" hidden><div class="grp"><div class="gb"><button data-a="tprev">⏮</button><button data-a="tplay" class="tplay">▶ Bacakan</button><button data-a="tstop">■ Stop</button><button data-a="tnext">⏭</button><select class="trate" title="Kecepatan suara"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div><div class="gn">Bacakan</div></div><div class="grp"><div class="gb"><button data-a="zoomd:-10">A−</button><button data-a="zoomd:10">A+</button><button data-a="rtheme:">Terang</button><button data-a="rtheme:sepia">Sepia</button><button data-a="rtheme:dark">Gelap</button></div><div class="gn">Tampilan</div></div><div class="grp"><div class="gb"><button data-a="find">Cari</button><button data-a="wordcount">Hitung kata</button><button data-a="edit">Kembali edit</button></div><div class="gn">Lainnya</div></div></div>
+    <div class="ribbon rtools" data-pane="rtools" hidden>${rtools()}</div>
     <div class="rbar"><div class="ruler"></div></div>
     <div class="desk"><div class="wsheet"><div class="paper"><div class="hfl"></div>
       <div class="page" contenteditable="true" spellcheck="true"></div></div></div></div>
@@ -648,7 +666,7 @@ function mount(root,opts={}){
     if(edit){stopSpeech();showTab('home',smallScr());}else showTab('rtools',false);
   }
   /* ===== text to speech (mode baca) ===== */
-  let ttsRun=0,ttsAt=0,ttsOn=false;
+  let ttsRun=0,ttsAt=0,ttsOn=false,ttsRate=1;
   const readable=()=>{const q='p,h1,h2,h3,h4,h5,h6,li,td,th,blockquote,pre';
     return [...page.querySelectorAll(q)].filter(el=>!el.closest('.pgap')&&!el.querySelector(q)&&el.textContent.trim());};
   const engine=()=>window.OfficeNative&&window.OfficeNative.Tts;
@@ -658,7 +676,7 @@ function mount(root,opts={}){
     return new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.lang='id-ID';u.rate=rate;u.onend=()=>ok();u.onerror=e=>no(new Error('Gagal membacakan teks: '+e.error));speechSynthesis.speak(u);});
   }
   function hush(){ttsRun++;const t=engine();if(t)t.stop();else if(window.speechSynthesis)speechSynthesis.cancel();}
-  function ttsUi(on){ttsOn=on;$('.tplay').textContent=on?'❚❚ Jeda':'▶ Bacakan';}
+  function ttsUi(on){ttsOn=on;const b=$('.rtools [data-a=tplay]');b.querySelector('em').innerHTML=on?RT.pause:RT.play;b.querySelector('.lbl').textContent=on?'Jeda':'Bacakan';}
   function stopSpeech(){if(ttsOn)hush();ttsUi(false);ttsAt=0;if(window.CSS&&window.CSS.highlights)window.CSS.highlights.delete('wdtts');}
   function ttsMark(el){
     if(window.CSS&&window.CSS.highlights){const r=document.createRange();r.selectNodeContents(el);window.CSS.highlights.set('wdtts',new window.Highlight(r));}
@@ -671,7 +689,7 @@ function mount(root,opts={}){
       ttsAt=i;ttsMark(list[i]);
       /* mesin suara Android membatasi panjang teks per ucapan */
       for(const part of list[i].textContent.match(/[\s\S]{1,1500}(?:\s|$)|[\s\S]{1,1500}/g)){
-        try{await say(part,+$('.trate').value);}catch(e){if(run===ttsRun){ttsUi(false);toast(e.message||'Gagal membacakan teks');}return;}
+        try{await say(part,ttsRate);}catch(e){if(run===ttsRun){ttsUi(false);toast(e.message||'Gagal membacakan teks');}return;}
         if(run!==ttsRun||!page.isConnected)return;
       }
     }
@@ -1147,9 +1165,10 @@ function bib(){
     setdef(){store.set('design',D);toast('Format disimpan sebagai default');},
     spell(){page.spellcheck=!page.spellcheck;toast('Pemeriksa ejaan '+(page.spellcheck?'aktif':'nonaktif'));},
     wordcount(){const t=page.innerText;toast(`${t.trim()?t.trim().split(/\s+/).length:0} kata · ${t.replace(/\n/g,'').length} karakter · ${page.querySelectorAll('p,h1,h2,h3,li').length} paragraf`);},
+    tspeed(){const R=[1,1.25,1.5,2,.75];ttsRate=R[(R.indexOf(ttsRate)+1)%R.length];$('.rtools [data-a=tspeed] .lbl').textContent=String(ttsRate).replace('.',',')+'×';if(ttsOn)speakFrom(ttsAt);},
     tplay(){if(ttsOn){hush();ttsUi(false);}else{if(!readable().length)return toast('Tidak ada teks untuk dibacakan');speakFrom(ttsAt||firstVisible());}},
     tstop:stopSpeech,tprev(){skip(-1);},tnext(){skip(1);},
-    rtheme(v){const c=$('.wd').classList;c.remove('rt-sepia','rt-dark');if(v)c.add('rt-'+v);},
+    rtheme(v){const c=$('.wd').classList;c.remove('rt-sepia','rt-dark');if(v)c.add('rt-'+v);$$('.rtools [data-a^=rtheme]').forEach(x=>x.classList.toggle('on',x.dataset.a==='rtheme:'+(v||'')));},
     read(){const e=page.isContentEditable;setMode(!e);toast(e?'Mode baca':'Mode edit');},edit(){if(!page.isContentEditable){setMode(true);toast('Mode edit');}},
     ruler(){root.querySelector('.rbar').hidden=!root.querySelector('.rbar').hidden;},
     zoom(v){if(v==='fit'){autoFit=true;fit();}else{autoFit=false;setZoom(+v);}},zoomd(d){autoFit=false;setZoom(Math.min(200,Math.max(20,zoom+ +d)));}
