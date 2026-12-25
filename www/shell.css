@@ -33,7 +33,7 @@ svg{display:block}
 .pill:active{filter:brightness(.92)}
 #hdr input{flex:1;min-width:0;height:44px;border:0;outline:0;background:transparent;color:inherit;font-size:18px;padding:0 6px}
 
-#scanbar{flex:none;height:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent);background-size:40% 100%;
+#scanbar{flex:none;height:3px;margin-bottom:-3px;position:relative;z-index:1;background:linear-gradient(90deg,transparent,var(--acc),transparent);background-size:40% 100%;
   background-repeat:no-repeat;animation:scan 1.1s linear infinite}
 @keyframes scan{from{background-position:-40% 0}to{background-position:140% 0}}
 
@@ -138,3 +138,10 @@ table.dt{border-collapse:collapse;width:100%}
 .tgl{flex:none;position:relative;width:48px;height:28px;border-radius:14px;background:var(--line);transition:background .15s}
 .tgl::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
 .tgl.on{background:var(--acc)}.tgl.on::after{transform:translateX(20px)}
+
+/* Matikan efek melar/pantul saat digeser mentok (Android 12+) */
+html,body,
+.wd .desk,
+.xl .vp,.xl .plv,
+.pp .desk,.pp .sorter,.pp .vview,.pp .thumbs,.pp .notes,
+.pd .desk{overscroll-behavior:none}

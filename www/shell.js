@@ -691,6 +691,7 @@ let scanning = false;
 async function rescan(){
   if (!N.isNative || scanning) return;
   scanning = true;
+  const snap = () => JSON.stringify([S.access === false, S.files]), before = snap();
   try {
     S.access = await N.checkAccess();
     if (!S.access){ S.files = []; indexFiles(); render(); return; }
@@ -702,7 +703,8 @@ async function rescan(){
     if (e && e.code !== 'no_access') toast('Gagal memindai berkas');
   } finally {
     scanning = false; S.scanning = false;
-    if (!S.inEditor) render();
+    // Gambar ulang hanya bila ada perubahan, supaya beranda tidak berkedip
+    if (!S.inEditor){ if (!S.files.length || snap() !== before) render(); else renderScan(); }
   }
 }
 

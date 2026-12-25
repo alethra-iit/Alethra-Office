@@ -5,6 +5,11 @@
   "server": {
     "androidScheme": "https"
   },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
+  },
   "android": {
     "allowMixedContent": false
   }
