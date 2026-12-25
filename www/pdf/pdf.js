@@ -951,10 +951,9 @@ const XI={
     <div class="find" hidden><input type="text" class="fq" placeholder="Cari teks…"><span class="fc"></span><button data-a="fprev" title="Sebelumnya">▲</button><button data-a="fnext" title="Berikutnya">▼</button><button data-a="fclose">Tutup</button></div>
     <div class="status"><div class="s"><span><button data-a="first" title="Halaman pertama">|◀</button><button data-a="prev" title="Sebelumnya">◀</button> <input type="number" class="pi" min="1" value="1"> <span class="of">OF 1</span> <button data-a="next" title="Berikutnya">▶</button><button data-a="last" title="Halaman terakhir">▶|</button></span></div>
       <div class="s"><span><button data-a="zout">−</button><input type="range" min="10" max="400" value="100" class="zs"><button data-a="zin">+</button> <span class="zv">100%</span></span></div></div>
-    <div class="menu" hidden>
+    <div class="menu" hidden><button data-a="home">${XI.mback}<span>Back to main menu</span></button><hr>
       <button data-a="blank">${XI.mnew}<span>New blank PDF</span></button><button data-a="open">${XI.mopen}<span>Open…</span></button>
-      <button data-a="save">${XI.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${XI.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${XI.mprint}<span>Print</span></button>
-      <hr><button data-a="home">${XI.mback}<span>Back to main menu</span></button><div class="ofl"></div></div>
+      <button data-a="save">${XI.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${XI.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${XI.mprint}<span>Print</span></button><div class="ofl"></div></div>
   </div>`;
   const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
   const pd=$('.pd'),desk=$('.desk'),pgs=$('.pgs'),menu=$('.menu'),fd=$('.find'),fqIn=$('.fq');

@@ -104,6 +104,22 @@ function textItems(o){
 const hasText=h=>{const d=document.createElement('div');d.innerHTML=h||'';return!!d.textContent.trim();};
 const inch=px=>px/96;
 
+/* sel tabel: gaya sel + isi (paragraf, baris baru, format per huruf) */
+function cellOut(c,o){
+  const st=c.style,color=hex6(st.color)||hex6(o.ts.color)||'000000';
+  const bold=st.fontWeight==='bold'||+st.fontWeight>=600;
+  const{items}=textItems({html:c.innerHTML,ts:Object.assign({},o.ts,{color:'#'+color,align:st.textAlign||o.ts.align})});
+  if(bold)items.forEach(i=>i.options.bold=true);
+  items[items.length-1].options.breakLine=false;
+  /* sel kosong tanpa run kehilangan warna/tebal: simpan lewat satu spasi (pembaca mengembalikannya jadi kosong) */
+  if(items.length===1&&!items[0].text&&(bold||color!=='000000'))items[0].text=' ';
+  const bw=st.borderTopWidth,op={fontFace:o.ts.font||'Calibri',fontSize:+o.ts.size||18,color,bold,
+    valign:{middle:'middle',bottom:'bottom'}[st.verticalAlign]||'top',
+    border:{type:'solid',pt:(bw?parseFloat(bw):1)||0.01,color:hex6(st.borderTopColor)||'FFFFFF'}};
+  const bg=hex6(st.backgroundColor||st.background);if(bg)op.fill={color:bg};
+  return{text:items,options:op};
+}
+
 async function write(data,PptxGenJS,JSZip,type){
   const px=new PptxGenJS();px.layout='LAYOUT_WIDE';px.title=(data.name||'Presentasi').replace(/\.pptx$/i,'');
   const slides=data.slides,secs=slides.some(s=>s.sec!=null);
@@ -121,12 +137,9 @@ async function write(data,PptxGenJS,JSZip,type){
       if(/<table/i.test(o.html||'')){                       // tabel (sisipan dari menu SISIPKAN)
         const d=document.createElement('div');d.innerHTML=o.html;const tb=d.querySelector('table');
         if(tb&&tb.rows.length){
-          const rows=[...tb.rows].map(r=>[...r.cells].map(c=>{const st=c.style,op={fontFace:o.ts.font||'Calibri',fontSize:+o.ts.size||18,color:hex6(st.color)||hex6(o.ts.color)||'000000',valign:'top',border:{type:'solid',pt:(st.borderTopWidth&&st.borderTopWidth!=='0px'?parseFloat(st.borderTopWidth):(st.borderTopWidth==='0px'?0:1))||0.01,color:hex6(st.borderTopColor)||'FFFFFF'}};
-            const bg=hex6(st.backgroundColor||st.background);if(bg)op.fill={color:bg};
-            if(st.fontWeight==='bold'||+st.fontWeight>=600)op.bold=true;
-            return{text:c.textContent.replace(/\u00a0/g,' ').trim(),options:op};}));
+          const rows=[...tb.rows].map(r=>[...r.cells].map(c=>cellOut(c,o)));
           const nc=Math.max(...rows.map(r=>r.length));rows.forEach(r=>{while(r.length<nc)r.push({text:'',options:{}});});
-          sl.addTable(rows,{x:inch(o.x),y:inch(o.y),w:inch(o.w),colW:Array(nc).fill(inch(o.w)/nc),rowH:Array(rows.length).fill(inch(o.h)/rows.length)});}
+          sl.addTable(rows,{x:inch(o.x),y:inch(o.y),w:inch(o.w),h:inch(o.h),colW:Array(nc).fill(inch(o.w)/nc),rowH:Array(rows.length).fill(inch(o.h)/rows.length)});}
         return;}
       if(o.img){
         if(!/^data:/.test(o.img))return;                    // gambar dari URL (tanpa data) dilewati
@@ -194,7 +207,7 @@ async function fixup(buf,cols,JSZip,type,trs,hids){
    BACA: .pptx -> model
    ====================================================================== */
 async function read(buf,JSZip){
-  const zip=await JSZip.loadAsync(buf),DP=new DOMParser(),warn={table:0,chart:0,media:0,other:0};
+  const zip=await JSZip.loadAsync(buf),DP=new DOMParser(),warn={chart:0,media:0,other:0};
   const cache={};
   const parse=async p=>{if(p in cache)return cache[p];const f=zip.file(p);let d=null;
     if(f){d=DP.parseFromString(await f.async('string'),'application/xml');if(d.getElementsByTagName('parsererror').length)d=null;}return cache[p]=d;};
@@ -297,6 +310,82 @@ async function read(buf,JSZip){
       Object.assign(r,rInfo(kid(p,'defRPr')));return r;};
     const lvlOf=(srcs,l)=>srcs.reduce((a,ls)=>Object.assign(a,pInfo(ls&&kid(ls,'lvl'+(l+1)+'pPr'))),{});
 
+    function readParas(tb,srcs,dflt,fontRefClr){
+      const paras=[];
+      for(const p of kids(tb,'p')){
+        const pPr=kid(p,'pPr'),lvl=Math.min(8,num(at(pPr,'lvl'),0)),base=Object.assign({},dflt,lvlOf(srcs,lvl)),runs=[];
+        if(fontRefClr&&!lvlOf([tb&&kid(tb,'lstStyle')],lvl).color)base.color=fontRefClr;
+        Object.assign(base,pInfo(pPr));
+        for(const c of [...p.childNodes].filter(n=>n.nodeType===1)){
+          if(c.localName==='br'){runs.push({br:1});continue;}
+          if(c.localName!=='r'&&c.localName!=='fld')continue;
+          const t=kid(c,'t');if(!t)continue;
+          const ri=Object.assign({},base,rInfo(kid(c,'rPr')));delete ri.algn;
+          runs.push({text:t.textContent,f:ri});
+        }
+        const bu=base.bu==='num'?'n':base.bu==='char'?'b':null;
+        paras.push({runs,base,lvl,bu});
+      }
+      return paras;
+    }
+    function parasHTML(paras,ts,dflt,fsc){
+      const runHTML=r=>{
+        if(r.br)return '<br>';
+        let s=esc(r.text),st='';const f=r.f;
+        const size=Math.round((f.sz||dflt.sz)*FS*fsc*10)/10;
+        if(f.font&&f.font!==ts.font)st+=`font-family:'${f.font}';`;
+        if(size!==ts.size)st+=`font-size:${size}pt;`;
+        if(f.color&&f.color.toLowerCase()!==ts.color.toLowerCase())st+=`color:${f.color};`;
+        if(f.spc)st+=`letter-spacing:${(f.spc/.75).toFixed(1)}px;`;
+        if(st)s=`<span style="${st}">${s}</span>`;
+        if(f.b)s=`<b>${s}</b>`;if(f.i)s=`<i>${s}</i>`;if(f.u)s=`<u>${s}</u>`;if(f.s)s=`<s>${s}</s>`;
+        return s;};
+      let html='',stack=[];
+      const closeTo=n=>{while(stack.length>n)html+='</'+stack.pop()+'>';};
+      for(const p of paras){
+        const inner=p.runs.map(runHTML).join('')||'<br>',al=p.base.algn&&p.base.algn!==ts.align?` style="text-align:${p.base.algn}"`:'';
+        if(p.bu){const tag=p.bu==='n'?'ol':'ul',want=p.lvl+1;
+          closeTo(Math.min(stack.length,want));
+          if(stack.length===want&&stack[want-1]!==tag)closeTo(want-1);
+          while(stack.length<want){html+='<'+tag+'>';stack.push(tag);}
+          html+=`<li${al}>${inner}</li>`;}
+        else{closeTo(0);html+=`<div${al}>${inner}</div>`;}
+      }
+      closeTo(0);
+      return html;
+    }
+    /* tabel -> objek teks berisi <table> (bentuk yang sama dengan menu SISIPKAN). Sel gabungan diratakan. */
+    function table(el,tbl,T){
+      const xf=path(el,'xfrm'),b=box(xf,T);if(!b)return;
+      const trs=kids(tbl,'tr');if(!trs.length)return;
+      const sum=(list,n)=>list.reduce((a,e)=>a+num(at(e,n),0),0);
+      const w=sum(kids(kid(tbl,'tblGrid'),'gridCol'),'w')*T.sx*K||b.w,h=sum(trs,'h')*T.sy*K||b.h;
+      const dflt={sz:18,color:'#'+(C.th.clr[C.map.tx1]||'000000'),font:C.th.minor};
+      const rows=trs.map(tr=>kids(tr,'tc').map(tc=>({tc,paras:readParas(kid(tc,'txBody'),[defTextStyle,path(tc,'txBody','lstStyle')],dflt)})));
+      const allParas=rows.flat().flatMap(c=>c.paras),r0=allParas.flatMap(p=>p.runs).find(r=>r.text);
+      const end=tbl.getElementsByTagNameNS('*','endParaRPr')[0],f0=r0?r0.f:dflt;
+      const size=sz=>Math.round(sz*FS*10)/10;
+      const ts={font:f0.font||dflt.font,size:size((r0?f0.sz:end&&num(at(end,'sz'),0)/100)||dflt.sz),color:dflt.color,align:'left',
+        lh:Math.round(((allParas[0]&&allParas[0].base.lh)||1)*100)/100};
+      const body=rows.map(row=>'<tr>'+row.map(({tc,paras})=>{
+        const pr=kid(tc,'tcPr'),runs=paras.flatMap(p=>p.runs).filter(r=>r.text);
+        const fc=(runs[0]&&runs[0].f.color)||dflt.color,bold=runs.length>0&&runs.every(r=>r.f.b);
+        const al=(paras[0]&&paras[0].base.algn)||'left';
+        if(bold)runs.forEach(r=>r.f=Object.assign({},r.f,{b:false}));
+        let st='';const bg=fillOf(pr,color);if(bg)st+=`background:${bg};`;
+        st+=`color:${fc};`;if(bold)st+='font-weight:700;';
+        if(al!=='left')st+=`text-align:${al};`;
+        const va={ctr:'middle',b:'bottom'}[at(pr,'anchor')];if(va)st+=`vertical-align:${va};`;
+        const ln=kid(pr,'lnT');
+        if(ln){const px=num(at(ln,'w'),12700)/12700;
+          st+=kid(ln,'noFill')||px<.1?'border:0;':`border:${Math.round(px*100)/100}px solid ${color(kid(ln,'solidFill'))||'#000000'};`;}
+        if(paras.length===1&&paras[0].runs.length===1&&paras[0].runs[0].text===' ')paras[0].runs=[];
+        let html=parasHTML(paras,Object.assign({},ts,{color:fc,align:al}),dflt,1);
+        const one=/^<div>((?:(?!<\/?div)[\s\S])*)<\/div>$/.exec(html);if(one)html=one[1];
+        return `<td style="${st}">${html||'<br>'}</td>`;
+      }).join('')+'</tr>').join('');
+      objs.push({k:'tb',x:Math.round(b.x),y:Math.round(b.y),w:Math.round(w),h:Math.round(h),html:'<table><tbody>'+body+'</tbody></table>',ts});
+    }
     async function shapes(parent,T){
       for(const el of [...parent.childNodes].filter(n=>n.nodeType===1)){
         const ln=el.localName;
@@ -308,7 +397,7 @@ async function read(buf,JSZip){
             await shapes(el,T2);}else await shapes(el,T);
           continue;}
         if(ln==='graphicFrame'){const u=el.getElementsByTagNameNS('*','graphicData')[0],uri=u?at(u,'uri')||'':'';
-          if(/table/.test(uri))warn.table++;else if(/chart/.test(uri))warn.chart++;else warn.other++;continue;}
+          const tbl=u&&kid(u,'tbl');if(tbl)table(el,tbl,T);else if(/chart/.test(uri))warn.chart++;else warn.other++;continue;}
         if(ln==='pic'){await pic(el,T);continue;}
         if(ln==='sp'||ln==='cxnSp')await shape(el,T);
       }
@@ -370,48 +459,12 @@ async function read(buf,JSZip){
       const srcs=[k?styleEl:defTextStyle,mas&&path(mas.sp,'txBody','lstStyle'),lay&&path(lay.sp,'txBody','lstStyle'),tb&&kid(tb,'lstStyle')];
       const dflt={sz:ptype==='title'?44:18,color:'#'+(C.th.clr[C.map.tx1]||'000000'),font:C.th.minor};
       const fontRefClr=!k&&style?color(kid(style,'fontRef')):null;   // teks bentuk berbasis style (mis. putih di atas biru)
-      const paras=[];
-      for(const p of kids(tb,'p')){
-        const pPr=kid(p,'pPr'),lvl=Math.min(8,num(at(pPr,'lvl'),0)),base=Object.assign({},dflt,lvlOf(srcs,lvl)),runs=[];
-        if(fontRefClr&&!lvlOf([tb&&kid(tb,'lstStyle')],lvl).color)base.color=fontRefClr;
-        Object.assign(base,pInfo(pPr));
-        for(const c of [...p.childNodes].filter(n=>n.nodeType===1)){
-          if(c.localName==='br'){runs.push({br:1});continue;}
-          if(c.localName!=='r'&&c.localName!=='fld')continue;
-          const t=kid(c,'t');if(!t)continue;
-          const ri=Object.assign({},base,rInfo(kid(c,'rPr')));delete ri.algn;
-          runs.push({text:t.textContent,f:ri});
-        }
-        const bu=base.bu==='num'?'n':base.bu==='char'?'b':null;
-        paras.push({runs,base,lvl,bu});
-      }
+      const paras=readParas(tb,srcs,dflt,fontRefClr);
       const anyText=paras.some(p=>p.runs.some(r=>r.text&&r.text.trim()));
       if(!anyText&&!role&&!fill&&!stroke)return;     // bentuk kosong tak kasatmata
       const first=paras.map(p=>p.runs.find(r=>r.text))[paras.findIndex(p=>p.runs.some(r=>r.text))]||{f:paras[0]?paras[0].base:dflt};
       const f0=first.f||dflt,ts={font:f0.font||dflt.font,size:Math.round((f0.sz||dflt.sz)*FS*fsc*10)/10,color:f0.color||dflt.color,align:(paras[0]&&paras[0].base.algn)||'left',lh:Math.round(((paras[0]&&paras[0].base.lh)||1)*100)/100};
-      const runHTML=r=>{
-        if(r.br)return '<br>';
-        let s=esc(r.text),st='';const f=r.f;
-        const size=Math.round((f.sz||dflt.sz)*FS*fsc*10)/10;
-        if(f.font&&f.font!==ts.font)st+=`font-family:'${f.font}';`;
-        if(size!==ts.size)st+=`font-size:${size}pt;`;
-        if(f.color&&f.color.toLowerCase()!==ts.color.toLowerCase())st+=`color:${f.color};`;
-        if(f.spc)st+=`letter-spacing:${(f.spc/.75).toFixed(1)}px;`;
-        if(st)s=`<span style="${st}">${s}</span>`;
-        if(f.b)s=`<b>${s}</b>`;if(f.i)s=`<i>${s}</i>`;if(f.u)s=`<u>${s}</u>`;if(f.s)s=`<s>${s}</s>`;
-        return s;};
-      let html='',stack=[];
-      const closeTo=n=>{while(stack.length>n)html+='</'+stack.pop()+'>';};
-      if(anyText)for(const p of paras){
-        const inner=p.runs.map(runHTML).join('')||'<br>',al=p.base.algn&&p.base.algn!==ts.align?` style="text-align:${p.base.algn}"`:'';
-        if(p.bu){const tag=p.bu==='n'?'ol':'ul',want=p.lvl+1;
-          closeTo(Math.min(stack.length,want));
-          if(stack.length===want&&stack[want-1]!==tag)closeTo(want-1);
-          while(stack.length<want){html+='<'+tag+'>';stack.push(tag);}
-          html+=`<li${al}>${inner}</li>`;}
-        else{closeTo(0);html+=`<div${al}>${inner}</div>`;}
-      }
-      closeTo(0);
+      const html=parasHTML(paras,ts,dflt,fsc);
       const isTx=!role&&!fill&&!stroke&&(prst==='rect'||prst==='textBox'),shp=SHAPE_IN[prst]||'rect';
       const o={k:role?'ph':isTx?'tb':'sh',shape:shp==='line'?'rect':shp,x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.w),h:Math.round(b.h),rot:b.rot,fh:b.fh,fv:b.fv,
         fill:fill||'',stroke:stroke||'',sw,dash,fx,anchor,vert,cols,html:anyText?html:'',ts};
@@ -446,5 +499,5 @@ async function read(buf,JSZip){
   return{slides:out,warn};
 }
 
-root.PptxIO={write,read};
+root.PptxIO={write,read,SHAPE_IN};
 })(typeof window!=='undefined'?window:globalThis);

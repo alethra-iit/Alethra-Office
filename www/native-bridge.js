@@ -55,6 +55,35 @@
         }
         if (has(/^word\/(comments|footnotes|endnotes)\.xml$/) && /<w:(commentReference|footnoteReference|endnoteReference)/.test(await text(/^word\/document\.xml$/))) found.push('komentar/catatan kaki');
         if (has(/^word\/charts\//)) found.push('bagan');
+      } else if (kind === 'pptx'){
+        const slides = await text(/^ppt\/slides\/[^/]+\.xml$/);
+        check(slides, [
+          ['bagan', /drawingml\/2006\/chart(ex)?"|\/chartex"/], ['SmartArt', /drawingml\/2006\/diagram"/],
+          ['objek tersemat', /presentationml\/2006\/ole"/], ['video/audio', /<a:(videoFile|audioFile|wavAudioFile)\b|<p14:media\b/],
+          ['animasi', /<p:(anim|animEffect|animMotion|animRot|animScale|animClr|set|cmd)\b/],
+          ['rumus/tinta/objek versi baru', /<mc:Choice\b(?:(?!<\/mc:Choice>)[\s\S])*?<(p:sp|p:pic|p:graphicFrame|p:grpSp|p:contentPart|a14:m)\b|<p:contentPart\b/],
+          ['tautan', /<a:hlink(Click|Hover)\b/], ['potongan gambar', /<a:srcRect\b[^>]*\b[lrtb]="-?[1-9]/],
+          ['isian gradasi/pola/gambar', /<a:(gradFill|pattFill)\b|<p:(spPr|bgPr)>(?:(?!<\/p:(spPr|bgPr)>)[\s\S])*?<a:blipFill\b/],
+          ['efek', /<a:(glow|reflection|softEdge|innerShdw|sp3d|scene3d)\b/],
+          ['sorotan/superskrip/huruf kapital', /<a:highlight\b|\bbaseline="-?[1-9]|\bcap="(all|small)"/],
+          ['gambar tertaut', /<a:blip\b[^>]*\br:link=/]]);
+        /* tabel buatan aplikasi terbaca utuh; yang ditandai hanya fitur tabel yang tidak ikut ditulis ulang */
+        const tables = slides.match(/<a:tbl>[\s\S]*?<\/a:tbl>/g) || [];
+        const uneven = (t, re) => { const v = [...t.matchAll(re)].map(m => +m[1]); return v.length > 1 && Math.max(...v) - Math.min(...v) > Math.max(...v) * 0.02; };
+        const sides = t => (t.match(/<a:tcPr\b[^>]*?(?:\/>|>[\s\S]*?<\/a:tcPr>)/g) || []).some(pr =>
+          new Set(['L','R','T','B'].map(k => (new RegExp('<a:ln' + k + '\\b([\\s\\S]*?)</a:ln' + k + '>').exec(pr) || ['', ''])[1])).size > 1);
+        if (tables.some(t => /\s(gridSpan|rowSpan|hMerge|vMerge)=/.test(t))) found.push('sel tabel gabungan');
+        if (tables.some(t => /<a:tableStyleId>/.test(t))) found.push('gaya tabel');
+        if (tables.some(t => uneven(t, /<a:gridCol w="(\d+)"/g) || uneven(t, /<a:tr h="(\d+)"/g))) found.push('ukuran kolom/baris tabel');
+        if (tables.some(sides)) found.push('garis tepi sel tabel');
+        const shapes = (window.PptxIO && window.PptxIO.SHAPE_IN) || {};
+        if (/<a:custGeom\b/.test(slides) || [...slides.matchAll(/<a:prstGeom\b[^>]*\bprst="([^"]+)"/g)].some(m => !shapes[m[1]])) found.push('bentuk khusus');
+        /* hiasan di master/layout (logo, garis, latar gambar) tidak ikut ditulis ulang */
+        const design = await text(/^ppt\/(slideMasters|slideLayouts)\/[^/]+\.xml$/);
+        const extra = (design.match(/<p:(sp|pic|graphicFrame|cxnSp)>[\s\S]*?<\/p:\1>/g) || []).some(x => !/<p:ph\b/.test(x));
+        if (extra || /<p:bgPr>(?:(?!<\/p:bgPr>)[\s\S])*?<a:(blipFill|gradFill|pattFill)\b/.test(design)) found.push('desain master/layout');
+        if (has(/^ppt\/comments\//)) found.push('komentar');
+        if (has(/vbaProject\.bin$/)) found.push('makro');
       } else {
         if (has(/^xl\/charts\//)) found.push('bagan');
         if (has(/^xl\/pivotTables\//)) found.push('tabel pivot');
@@ -150,6 +179,8 @@
 
   async function saveFromHref(href, name){
     try{
+      /* ambil isinya dulu: pemanggil mencabut URL blob sesaat setelah klik, sementara dialog nama bisa lama */
+      const blob = await (await fetch(href)).blob();
       const key = String(name || '').toLowerCase();
       const ask = N.forceAs || !(N.paths[key] || N.named[key]);
       const asNew = N.forceAs;
@@ -160,7 +191,6 @@
         if (!n){ toast('Penyimpanan dibatalkan'); return; }
         outName = n;
       }
-      const blob = await (await fetch(href)).blob();
       const data = await blobToBase64(blob);
       let finalName = outName;
       if (await N.checkAccess()){

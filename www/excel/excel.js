@@ -1219,7 +1219,6 @@ const XI={
  mnew:XS(XPG.replace(' fill="#fff"','')+'<path d="M12 9v6M9 12h6"/>'),
  mopen:XS('<path d="M3.5 7h6l2 2h9v10h-17z"/>'),
  msave:XS('<path d="M4.5 4.5h12l3 3v12h-15z"/><rect x="7.5" y="4.5" width="7" height="5"/><rect x="7.5" y="13.5" width="9" height="6"/>'),
- mcsv:XS('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15h6M9 18h4"/>'),
  mprint:XS('<rect x="6.5" y="3.5" width="11" height="5"/><rect x="3.5" y="8.5" width="17" height="8" rx="1"/><rect x="6.5" y="14" width="11" height="6.5"/>'),
  mback:XS('<path d="M20 12H5M10 6l-6 6 6 6"/>'),
  vnormM:XS('<rect x="4" y="5" width="16" height="14"/><path d="M4 10h16M4 14.5h16M10 5v14"/>'),
@@ -1565,10 +1564,9 @@ function mount(root,opts={}){
     <div class="find" hidden><span>Cari:</span><input type="text" class="f1"><span>Ganti:</span><input type="text" class="f2">
       <div class="fo"><label><input type="checkbox" class="fcase"> Cocokkan huruf besar/kecil</label><label><input type="checkbox" class="fwhole"> Seluruh isi sel</label></div>
       <div class="fb"><button data-a="fnext">Cari Berikutnya</button><button data-a="frep">Ganti</button><button data-a="frall">Ganti Semua</button><button data-a="fclose">Tutup</button></div></div>
-    <div class="menu" hidden>
+    <div class="menu" hidden><button data-a="home">${XI.mback}<span>Kembali ke menu utama</span></button><hr>
       <button data-a="new">${XI.mnew}<span>Buku kerja kosong baru</span></button><button data-a="open">${XI.mopen}<span>Buka…</span></button>
-      <button data-a="save">${XI.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${XI.msave}<span>Simpan Sebagai…</span></button><button data-a="savecsv">${XI.mcsv}<span>Simpan lembar sebagai .csv</span></button><button data-a="print">${XI.mprint}<span>Cetak / simpan PDF</span></button>
-      <hr><button data-a="home">${XI.mback}<span>Kembali ke menu utama</span></button></div>
+      <button data-a="save">${XI.msave}<span>Simpan</span></button><button data-a="saveas">${XI.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${XI.mprint}<span>Cetak / simpan PDF</span></button></div>
     <input type="file" class="fin" accept=".xlsx,.csv,.tsv,.txt" hidden><input type="file" class="imgin" accept="image/*" hidden><input type="file" class="txtin" accept=".txt,.csv,.tsv,.prn" hidden><input type="file" class="bgin" accept="image/*" hidden>
   </div>`;
   const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
@@ -2887,8 +2885,11 @@ function mount(root,opts={}){
     const q=cs?t:t.toLowerCase();
     return s=>{const x=cs?s:s.toLowerCase();return wh?x===q:x.includes(q);};
   }
+  /* layar sentuh: tutup keyboard saat mencari/mengganti */
+  const hideKb=()=>{const a=document.activeElement;if((a===f1||a===f2)&&matchMedia('(pointer:coarse)').matches)a.blur();};
   function findNext(){
     const m=matcher();if(!m)return false;
+    hideKb();
     const ks=[...cur.cells.keys()].sort((a,b)=>a-b);if(!ks.length){toast('Tidak ditemukan');return false;}
     const s=cur.sel,here=key(s.ar,s.ac);
     const test=k=>{const r=Math.floor(k/MAXC),c=k%MAXC,cl=cur.cells.get(k);const v=cellVal(cur,r,c);const t=fmtValue(v,cl.st&&cl.st.fmt).t;return m(t)||m(rawText(cl));};
@@ -2905,6 +2906,7 @@ function mount(root,opts={}){
   }
   function replaceAll(){
     const m=matcher();if(!m)return;let n=0;
+    hideKb();
     const re=new RegExp(f1.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$('.fcase').checked?'g':'gi');
     tx(()=>{for(const [k,cl] of [...cur.cells]){const t=rawText(cl);if(!m(t))continue;const nt=$('.fwhole').checked?f2.value:t.replace(re,()=>f2.value);n++;putCell(cur,Math.floor(k/MAXC),k%MAXC,mkInput(nt,cl));}});
     toast(n+' penggantian dibuat');
@@ -3059,7 +3061,7 @@ function mount(root,opts={}){
 
   const acts={
     menu(){menu.hidden=!menu.hidden;},
-    new(){confirmNew();},open(){guard('membuka berkas lain',()=>fin.click());},save:()=>saveXlsx(),savecsv:()=>saveCsv(),print:()=>printSheet(),home(){guard('kembali ke menu utama',()=>opts.onHome&&opts.onHome());},
+    new(){confirmNew();},open(){guard('membuka berkas lain',()=>fin.click());},save:()=>saveXlsx(),saveas:()=>saveAsDlg(),print:()=>printSheet(),home(){guard('kembali ke menu utama',()=>opts.onHome&&opts.onHome());},
     undo,redo,
     async paste(){
       if(clip){pasteMode('all');return;}
@@ -4948,6 +4950,15 @@ function mount(root,opts={}){
   addEventListener('office:done',saved);
   addEventListener('beforeunload',function f(e){if(!root.isConnected){removeEventListener('beforeunload',f);return;}if(dirty){e.preventDefault();e.returnValue='';}});
   const dl=(blob,fn)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Tersimpan: '+fn);};
+  /* Simpan Sebagai: pilih format dulu, lalu nama berkas diminta oleh native-bridge (forceAs) */
+  function saveAsDlg(){
+    if(ed&&!commitEdit())return;
+    dlg('Simpan Sebagai',`<label style="display:block;padding:8px 0"><input type="radio" name="xlfmt" value="xlsx" checked> Buku Kerja Excel (.xlsx)</label><label style="display:block;padding:8px 0"><input type="radio" name="xlfmt" value="csv"> CSV, hanya lembar aktif (.csv)</label>`,d=>{
+      const csv=d.querySelector('input[name=xlfmt]:checked').value==='csv';
+      if(window.OfficeNative)window.OfficeNative.forceAs=true;
+      if(csv)saveCsv();else saveXlsx();
+    },'Lanjut');
+  }
   async function saveXlsx(){
     try{
       if(ed&&!commitEdit())return;

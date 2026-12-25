@@ -108,7 +108,7 @@ const CSS=`
  .wd select{height:34px;font-size:16px}.wd .clr{min-width:40px;height:34px}.wd .dd.vl{height:34px}.wd .wpop .mi{padding:11px 18px 11px 14px;font-size:15px}.wd .wpop .sw{width:28px;height:28px}
  .wd .gal{height:84px}.wd .sty{height:78px}
  .wd .status{height:30px}.wd .status button{width:28px;height:28px;font-size:16px}
- .wd .menu{top:72px;bottom:30px}.wd .menu button{padding:16px 24px}
+ .wd.wd .menu{top:72px;bottom:30px}.wd .menu button{padding:16px 24px}
  .wd .find input[type=text],.wd .db input,.wd .db select,.wd input[type=number]{font-size:16px;height:34px}
  .wd .find button,.wd .dbt button,.wd .db button{height:34px;padding:0 14px}
 }
@@ -119,7 +119,8 @@ const CSS=`
 
  .wd .menu{width:min(260px,86vw)}
  .wd .status .s{gap:10px}.wd .status{font-size:10px;white-space:nowrap}.wd .status .s{white-space:nowrap;flex:none}.wd .status .s:first-child>span:nth-child(n+2){display:none}.wd .zr{width:56px!important;vertical-align:middle}.wd .status button{width:26px}.wd .status .zv{display:inline-block;min-width:28px;text-align:right}
- .wd .find{left:8px;right:8px;top:auto;bottom:40px;grid-template-columns:auto 1fr}
+ .wd.wd .find{left:8px;right:8px;top:auto;bottom:40px;grid-template-columns:auto 1fr}
+ .wd.wd .find input[type=text]{width:100%;min-width:0}
  .wd .find .fb{flex-wrap:wrap}
  .wd .sp{right:8px;top:80px;width:min(220px,80vw)}
  .wd .desk{padding:8px 0 16px}
@@ -538,10 +539,9 @@ function mount(root,opts={}){
     <div class="status"><div class="s"><span class="pg">Halaman 1 dari 1</span><span class="wc">0 kata</span><span>Bahasa Indonesia</span></div>
       <div class="s"><button class="on" data-a="edit" data-m="edit" title="Mode edit (tata letak cetak)">${WM.edit}</button><button data-a="read" data-m="read" title="Mode baca">${WM.read}</button>
       <span><button data-a="zoomd:-10">−</button><input type="range" min="20" max="200" value="100" class="zr"><button data-a="zoomd:10">+</button> <span class="zv">100%</span></span></div></div>
-    <div class="menu" hidden>
+    <div class="menu" hidden><button data-a="home">${WM.mback}<span>Kembali ke menu utama</span></button><hr>
       <button data-a="new">${WM.mnew}<span>Dokumen kosong baru</span></button><button data-a="open">${WM.mopen}<span>Buka…</span></button>
-      <button data-a="save">${WM.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${WM.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${WM.mprint}<span>Cetak / simpan PDF</span></button>
-      <hr><button data-a="home">${WM.mback}<span>Kembali ke menu utama</span></button></div>
+      <button data-a="save">${WM.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${WM.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${WM.mprint}<span>Cetak / simpan PDF</span></button></div>
     <input type="file" class="fin" accept=".docx,.html,.htm,.txt" hidden><input type="file" class="img" accept="image/*" hidden>
   </div>`;
 
@@ -723,7 +723,10 @@ function mount(root,opts={}){
 
   /* cari & ganti */
   const f1=$('.f1'),f2=$('.f2');
+  /* layar sentuh: pilih hasil pencarian tanpa memunculkan keyboard; ketuk teks untuk mengetik lagi */
+  const noKb=el=>{if(!matchMedia('(pointer:coarse)').matches)return;el.setAttribute('inputmode','none');el.addEventListener('pointerdown',()=>el.removeAttribute('inputmode'),{once:true});};
   function findNext(){const t=f1.value;if(!t)return;
+    noKb(page);
     for(let i=0;i<40;i++){if(!window.find(t,false,false,true)){toast('Tidak ditemukan');return;}const n=getSelection().anchorNode;if(n&&page.contains(n))return;}}
   function replaceAll(){const t=f1.value;if(!t)return;let c=0;const re=new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),w=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);
     for(let n;n=w.nextNode();)n.nodeValue=n.nodeValue.replace(re,()=>{c++;return f2.value;});toast(c+' penggantian dibuat');stats();}

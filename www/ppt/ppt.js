@@ -144,7 +144,7 @@ const CSS=`
  .pp .ribbon{height:148px}.pp .row{height:36px}.pp .b{min-width:34px;height:34px}.pp .b.rw{height:34px}
  .pp select{height:34px;font-size:16px}.pp .dd.vl{height:34px}.pp .pm .sw{width:28px;height:28px}.pp .clr{height:34px;width:36px}.pp .clr.lb{width:120px}
  .pp .shg{grid-template-columns:repeat(6,34px);grid-auto-rows:34px;width:210px;height:106px}.pp .shg .b{width:34px;height:34px}
- .pp .status{height:30px}.pp .menu button{padding:16px 24px}
+ .pp .status{height:30px}.pp .menu{top:72px;bottom:30px;overflow:auto}.pp .menu button{padding:16px 24px}
 }
 @media (max-width:700px){
  .pp .main{flex-direction:column}
@@ -950,7 +950,7 @@ function mount(root,opts={}){
       <button data-a="vnormal" class="on vb" title="Normal">${PX.sb_normal}</button><button data-a="vsorter" class="vb" title="Penyortir Slide">${PX.sb_sorter}</button><button data-a="show" title="Slide Show">${PX.sb_show}</button>
       <span><button data-a="zoomd:-10">−</button><input type="range" min="10" max="200" value="80" class="zr"><button data-a="zoomd:10">+</button> <span class="zv">80%</span> <button data-a="fit" title="Sesuaikan ke jendela">${PX.sb_fit}</button></span></div></div>
     <input type="file" class="fin" accept=".pptx" hidden>
-    <div class="menu" hidden><button data-a="new">${PX.mnew}<span>Presentasi kosong baru</span></button><button data-a="open">${PX.mopen}<span>Buka…</span></button><button data-a="save">${PX.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${PX.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${PX.mprint}<span>Cetak / simpan PDF</span></button><hr><button data-a="home">${PX.mback}<span>Kembali ke menu utama</span></button></div>
+    <div class="menu" hidden><button data-a="home">${PX.mback}<span>Kembali ke menu utama</span></button><hr><button data-a="new">${PX.mnew}<span>Presentasi kosong baru</span></button><button data-a="open">${PX.mopen}<span>Buka…</span></button><button data-a="save">${PX.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${PX.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${PX.mprint}<span>Cetak / simpan PDF</span></button></div>
   </div>`;
 
   const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
@@ -1154,10 +1154,12 @@ function mount(root,opts={}){
     while(n=w.nextNode()){const L=n.data.length;if(!a&&start<pos+L){r.setStart(n,start-pos);a=true;}if(a&&start+len<=pos+L){r.setEnd(n,start+len-pos);break;}pos+=L;}
     el.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r);
   }
+  /* layar sentuh: pilih hasil pencarian tanpa memunculkan keyboard; ketuk teks untuk mengetik lagi */
+  const noKb=el=>{if(!matchMedia('(pointer:coarse)').matches)return;el.setAttribute('inputmode','none');el.addEventListener('pointerdown',()=>el.removeAttribute('inputmode'),{once:true});};
   function findNext(){
     sync();const q=f1.value;if(!q)return;const m=matches(q);if(!m.length)return toast('Tidak ditemukan');
     fk=(fk+1)%m.length;const x=m[fk];if(x.si!==cur)go(x.si);
-    sel=[x.id];decorate();const t=elOf(x.id).querySelector('.tx');selText(t,x.i,q.length);
+    sel=[x.id];decorate();const t=elOf(x.id).querySelector('.tx');noKb(t);selText(t,x.i,q.length);
   }
   function replaceAll(){
     sync();const q=f1.value;if(!q)return;const re=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');let n=0;
@@ -1315,27 +1317,106 @@ function mount(root,opts={}){
 
   /* ===== berkas .pptx ===== */
   const PH={title:'Klik untuk menambahkan judul',sub:'Klik untuk menambahkan subjudul',body:'Klik untuk menambahkan teks'};
+  /* ===== penanda perubahan, konfirmasi, draf otomatis ===== */
+  let saved=null,pending=null,drafted=null,off=true,chkT=0,queue=Promise.resolve(),warned=false;   /* off: draf belum boleh ditulis */
+  const child=(()=>{try{return !!window.opener&&window.opener.location.hash==='#ppt';}catch(e){return false;}})();   /* "Jendela Baru" hanya salinan: jangan sentuh draf */
+  const normHTML=h=>{const t=document.createElement('template');t.innerHTML=h||'';return t.content.textContent.trim()||t.content.querySelector('table')?t.innerHTML:'';};
+  /* isi presentasi saat ini, termasuk ketikan yang belum masuk model; model tidak diubah */
+  function content(){
+    const live=view==='normal';
+    return slides.map((s,i)=>{const here=live&&i===cur;
+      return Object.assign({},s,{notes:normHTML(here?notes.innerHTML:s.notes),objs:s.objs.map(o=>{const t=here&&stg.querySelector(`.ob[data-id="${o.id}"] .tx`);
+        return Object.assign({},o,{html:normHTML(t?t.innerHTML:o.html)});})});});
+  }
+  /* rv/cid hanya penanda internal; nomor slide & tanggal otomatis berubah sendiri */
+  const sig=l=>JSON.stringify(l.map(s=>Object.assign({},s,{rv:undefined,cid:undefined,objs:s.objs.map(o=>o.auto||o.hf==='num'?Object.assign({},o,{html:''}):o)})),
+    (k,v)=>{if(k==='img'&&typeof v==='string'){let i=imgReg.get(v);if(i==null){i=imgList.push(v)-1;imgReg.set(v,i);}return '@img'+i;}return v;});
+  const idb=(mode,fn)=>new Promise((ok,no)=>{const q=indexedDB.open('alethra-ppt',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onerror=()=>no(q.error);
+    q.onsuccess=()=>{const db=q.result,t=db.transaction('d',mode),r=fn(t.objectStore('d'));
+      t.oncomplete=()=>{db.close();ok(r.result);};t.onerror=t.onabort=()=>{db.close();no(t.error);};};});
+  const draft=(mode,fn)=>child?queue:queue=queue.then(()=>idb(mode,fn)).catch(()=>{if(!warned){warned=true;toast('Draf otomatis tidak bisa disimpan');}});
+  const dropDraft=()=>{drafted=null;draft('readwrite',s=>s.delete('draft'));};
+  const flag=d=>$('.fn').classList.toggle('dirty',d);
+  function writeDraft(list,key){
+    if(key===drafted)return;drafted=key;
+    /* berkas video/audio/narasi berupa blob: hilang saat aplikasi ditutup, jadi tidak bisa ikut draf */
+    const gone=m=>m&&/^blob:/.test(m.src||'');let lost=0;
+    const data=list.map(s=>{const n=Object.assign({},s,{objs:s.objs.filter(o=>!(gone(o.media)&&++lost))});if(gone(n.narr)){delete n.narr;lost++;}return n;});
+    const d={name,cur,slides:JSON.parse(JSON.stringify(data)),lost,at:Date.now()};
+    draft('readwrite',s=>s.put(d,'draft'));
+  }
+  function check(){
+    clearTimeout(chkT);chkT=0;if(off||saved===null)return false;
+    const list=content(),key=sig(list),dirty=key!==saved;flag(dirty);
+    if(dirty)writeDraft(list,key);else if(drafted!==null)dropDraft();
+    return dirty;
+  }
+  const mark=()=>{saved=sig(content());off=false;flag(false);dropDraft();};
+  /* dialog yang tidak bisa ditutup dengan mengetuk latar */
+  function ask(msg,buttons){
+    const bg=document.createElement('div');bg.className='dlgbg';
+    bg.innerHTML='<div class="dlg" role="alertdialog"><div class="am"></div><div class="bt" style="flex-wrap:wrap"></div></div>';
+    bg.querySelector('.am').textContent=msg;
+    buttons.forEach(([l,fn,pri])=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=()=>{bg.remove();if(fn)fn();};bg.querySelector('.bt').appendChild(b);});
+    pp.appendChild(bg);bg.querySelector('button').focus({preventScroll:true});
+  }
+  function guard(next){
+    fm.hidden=true;if(!check())return next();
+    ask('Perubahan pada presentasi ini belum disimpan.',[['Batal'],['Buang perubahan',next],['Simpan dulu',savePptx,1]]);
+  }
+  function restoreDraft(d){
+    slides=d.slides;cur=Math.min(d.cur||0,slides.length-1);let mx=0;
+    slides.forEach(s=>s.objs.forEach(o=>{const k=parseInt(String(o.id).replace(/\D/g,''),10);if(k>mx)mx=k;}));if(mx>=uid)uid=mx+1;
+    sel=[];hist=[];hi=-1;name=d.name;setName();draw();thumbs();notes.innerHTML=S0().notes||'';commit();
+    saved='';off=false;check();
+  }
+  async function begin(){
+    const d=child?null:await idb('readonly',s=>s.get('draft')).catch(()=>null);
+    const go=async()=>{mark();if(opts.file)await openFile(opts.file);};
+    if(!d||!root.isConnected)return go();
+    ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`+(d.lost?` ${d.lost} video/audio/narasi tidak bisa dipulihkan.`:''),
+      [['Pulihkan',()=>restoreDraft(d),1],['Buang draf',go]]);
+  }
+  const alive=()=>{if(root.isConnected)return true;check();off=true;clearInterval(watch);mo.disconnect();
+    removeEventListener('office:done',gDone);removeEventListener('pagehide',flush);removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',flush);return false;};
+  const gDone=e=>{if(alive()&&pending&&e.detail===pending.fn){saved=pending.key;pending=null;check();}},
+    flush=()=>{if(alive())check();},unload=e=>{if(alive()&&check()){e.preventDefault();e.returnValue='';}};
+  const soon=()=>{if(!chkT)chkT=setTimeout(check,800);};
+  const mo=new MutationObserver(soon);mo.observe(pp,{subtree:true,childList:true,characterData:true,attributes:true});
+  addEventListener('office:done',gDone);addEventListener('pagehide',flush);addEventListener('beforeunload',unload);document.addEventListener('visibilitychange',flush);
+  const watch=setInterval(alive,1000);
+  const st0=document.createElement('style');st0.textContent='.pp .fn.dirty::before{content:"\\25CF  "}';root.appendChild(st0);
+
   async function openFile(file){
     if(!/\.pptx$/i.test(file.name))return toast('Hanya berkas .pptx yang bisa dibuka');
     try{
       toast('Membuka '+file.name+'…',60000);
       await lib('jszip',()=>window.JSZip);await lib('pptxio',()=>window.PptxIO);
-      const r=await PptxIO.read(await file.arrayBuffer(),window.JSZip);
+      const buf=await file.arrayBuffer(),r=await PptxIO.read(buf,window.JSZip);
+      /* diperiksa sebelum isi dipasang: berkas yang tidak bisa disimpan utuh tidak pernah memakai nama aslinya */
+      const lost=await OfficeNative.lossy(buf,'pptx',window.JSZip);
+      if(r.warn.media)lost.push('gambar (format tidak didukung)');
+      if(r.warn.other&&!lost.some(x=>x==='SmartArt'||x==='objek tersemat'))lost.push('objek lain');
+      const target=lost.length?OfficeNative.copyName(file.name,'pptx'):file.name;
       slides=r.slides.map(s=>{const n={layout:s.layout,notes:s.notes||'',objs:s.objs.map(o=>mk(o.k==='ph'?Object.assign({},o,{ph:PH[o.role]||PH.body}):o))};
         if(s.bg)n.bg=s.bg;if(s.tr)n.tr=s.tr;if(s.hid)n.hid=1;if(s.sec!=null)n.sec=s.sec;return n;});
-      themeOn=false;customShows=[];cur=0;sel=[];lastR=null;name=file.name;setName();hist=[];hi=-1;
-      draw();thumbs();notes.innerHTML=S0().notes||'';commit();
-      const w=r.warn,skip=[w.table&&w.table+' tabel',w.chart&&w.chart+' bagan',w.media&&w.media+' gambar (format tidak didukung)',w.other&&w.other+' objek lain'].filter(Boolean);
-      if(skip.length)toast('Dibuka: '+file.name+'. Belum didukung dan dilewati: '+skip.join(', '),7000);else toast('Dibuka: '+file.name);
+      themeOn=false;customShows=[];cur=0;sel=[];lastR=null;name=target;setName();hist=[];hi=-1;
+      draw();thumbs();notes.innerHTML=S0().notes||'';commit();mark();
+      toast('Dibuka: '+file.name);
+      if(lost.length)ask(`Sebagian isi "${file.name}" belum didukung dan tidak akan ikut tersimpan: ${lost.join(', ')}. Agar berkas asli aman, hasil simpan menjadi berkas baru "${target}".`,[['Mengerti',null,1]]);
     }catch(e){toast('Tidak bisa membuka berkas: '+e.message,6000);}
   }
   async function savePptx(){
     try{
-      sync();toast('Menyiapkan .pptx…',60000);
+      sync();const key=sig(content());toast('Menyiapkan .pptx…',60000);
       await lib('jszip',()=>window.JSZip);await lib('pptx',()=>window.PptxGenJS);await lib('pptxio',()=>window.PptxIO);
       const blob=await PptxIO.write({name,slides:await bakeAll()},window.PptxGenJS,window.JSZip);
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=/\.pptx$/i.test(name)?name:name+'.pptx';
-      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);const nm=slides.reduce((c,s)=>c+s.objs.filter(o=>o.media).length,0),nx=slides.reduce((c,s)=>c+s.objs.filter(o=>o.img&&!/^data:/.test(o.img)).length,0),na=slides.reduce((c,s)=>c+s.objs.filter(o=>o.an&&o.an.t&&o.an.t!=='none').length,0);
+      pending={fn:a.download,key};document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      /* di Android, simpan baru dianggap berhasil setelah office:done (dialog nama bisa dibatalkan) */
+      if(!(window.OfficeNative&&OfficeNative.isNative)){saved=key;pending=null;check();}
+      const nm=slides.reduce((c,s)=>c+s.objs.filter(o=>o.media).length,0),nx=slides.reduce((c,s)=>c+s.objs.filter(o=>o.img&&!/^data:/.test(o.img)).length,0),na=slides.reduce((c,s)=>c+s.objs.filter(o=>o.an&&o.an.t&&o.an.t!=='none').length,0);
       toast('Tersimpan: '+a.download+(nm?' — '+nm+' video/audio tidak ikut tersimpan':'')+(nx?' — '+nx+' gambar online tidak ikut tersimpan':'')+(na?' — '+na+' animasi tidak ikut tersimpan':'')+(slides.some(x=>x.narr)?' — narasi tidak ikut tersimpan':''),nm||nx||na||slides.some(x=>x.narr)?7000:3000);
     }catch(e){toast('Gagal menyimpan: '+e.message,6000);}
   }
@@ -1378,9 +1459,9 @@ function mount(root,opts={}){
     ck:v=>{const[t,k]=v.split('=');const c=$(`[data-${t}="${k}"]`);if(!c)return;c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));},
     menu(){fm.hidden=!fm.hidden;},
     new(){hfs.all=0;customShows=[];slides=[mkSlide('title')];cur=0;sel=[];name='Presentasi1.pptx';setName();hist=[];hi=-1;draw();thumbs();notes.innerHTML='';commit();},
-    open(){fin.click();},
+    open(){guard(()=>fin.click());},
     save:savePptx,
-    print:printAll,home(){opts.onHome&&opts.onHome();},undo,redo,
+    print:printAll,home(){guard(()=>{off=true;dropDraft();opts.onHome&&opts.onHome();});},undo,redo,
     showfirst(){show();},show(){show(cur);},
     cut(){if(selectedText()){target(()=>document.execCommand('cut'));}else if(copyObjs()){delSel();}},
     copy(){if(selectedText()){target(()=>document.execCommand('copy'));}else if(!copyObjs())toast('Pilih teks atau objek untuk disalin');},
@@ -1752,7 +1833,7 @@ function mount(root,opts={}){
   const _lay=acts.layout,_rst=acts.reset,_new=acts.new;
   acts.layout=l=>{_lay(l);if(themeOn){styleSlide(S0());draw();commit();}};
   acts.reset=()=>{_rst();if(themeOn){styleSlide(S0());draw();commit();}};
-  acts.new=()=>{_new();themeOn=false;curT=0;curV=0;refreshDesign();};
+  acts.new=()=>guard(()=>{_new();themeOn=false;curT=0;curV=0;refreshDesign();mark();});
   refreshDesign();
 
   /* ===== tab TRANSISI ===== */
@@ -2802,7 +2883,7 @@ function mount(root,opts={}){
     const d=JSON.parse(json);slides=d.slides;cur=Math.min(d.cur||0,slides.length-1);let mx=0;
     slides.forEach(s=>s.objs.forEach(o=>{const k=parseInt(String(o.id).replace(/\D/g,''),10);if(k>mx)mx=k;}));if(mx>=uid)uid=mx+1;
     themeOn=false;sel=[];hist=[];hi=-1;name=d.name;setName();$('.fn').textContent+=' : '+n;document.title=$('.fn').textContent;
-    draw();thumbs();notes.innerHTML=S0().notes||'';commit();
+    draw();thumbs();notes.innerHTML=S0().notes||'';commit();mark();
   };
   vwLayout();updView();
 
@@ -2811,7 +2892,7 @@ function mount(root,opts={}){
   $('[data-s=font]').value='Calibri';$('[data-s=size]').value=18;
   if(matchMedia('(max-width:700px),(max-height:500px)').matches){pp.classList.add('rc');$$('.tab[data-tab]').forEach(x=>x.classList.remove('on'));}
   setName();draw();thumbs();fit();commit();
-  if(opts.file)openFile(opts.file);
+  begin();
 }
 
 window.Apps=window.Apps||{};
