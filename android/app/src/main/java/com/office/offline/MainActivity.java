@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
         });
         registerPlugin(FileSaverPlugin.class);
         registerPlugin(FilesPlugin.class);
+        registerPlugin(TtsPlugin.class);
         registerPlugin(UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         // Matikan efek melar bawaan WebView di ujung geseran

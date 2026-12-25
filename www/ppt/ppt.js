@@ -111,6 +111,9 @@ const CSS=`
 .pp .ed.l{top:0;bottom:0;left:calc(-6px*var(--inv));width:calc(12px*var(--inv))}
 .pp .ed.r{top:0;bottom:0;right:calc(-6px*var(--inv));width:calc(12px*var(--inv))}
 .pp .mq{position:absolute;border:calc(1px*var(--inv)) dashed #4a7ec8;background:rgba(74,126,200,.12);z-index:5;pointer-events:none}
+.pp .find .fw{display:flex;align-items:center;gap:6px;min-width:0}
+.pp.pp .find .fw input{flex:0 0 70%;width:70%;min-width:0}
+.pp .find .fcnt,.pp .find .fsp{flex:1;min-width:0;text-align:center;color:#555;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pp .find{position:absolute;right:24px;top:52px;z-index:9;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:10px;display:grid;grid-template-columns:auto 170px;gap:6px;align-items:center}
 @media (pointer:coarse){.pp.pp .find{top:72px}}
 .pp .find input{height:24px;border:1px solid #aaa;padding:0 4px}
@@ -944,7 +947,7 @@ function mount(root,opts={}){
       <div class="vview" hidden></div>
       <div class="apane" hidden><div class="ah"><span>Panel Animasi</span><span><button data-a="anprev" title="Putar semua">▶ Putar</button> <button data-a="anpane" title="Tutup">✕</button></span></div><div class="apl"></div></div>
       <div class="cpane" hidden><div class="ah"><span class="cph">Komentar</span><span><button data-a="rvpane" title="Tutup">✕</button></span></div><div class="cpl"></div></div></div>
-    <div class="find" hidden><span>Cari:</span><input type="text" class="f1"><span>Ganti:</span><input type="text" class="f2">
+    <div class="find" hidden><span>Cari:</span><span class="fw"><input type="text" class="f1"><span class="fcnt"></span></span><span>Ganti:</span><span class="fw"><input type="text" class="f2"><span class="fsp"></span></span>
       <div class="fb"><button data-a="fnext">Berikutnya</button><button data-a="frep">Ganti</button><button data-a="frall">Ganti semua</button><button data-a="fclose">Tutup</button></div></div>
     <div class="status"><div class="s"><span class="sn"><span class="snw">SLIDE </span>1<span class="snw"> DARI </span><span class="snx">/</span>1</span><span>BAHASA INDONESIA</span></div>
       <div class="s"><button data-a="notes" class="on" title="Catatan">${PX.sb_notes}<span class="bt"> CATATAN</span></button><button data-a="comments" title="Komentar">${PX.sb_cm}<span class="bt"> KOMENTAR</span></button>
@@ -1150,6 +1153,7 @@ function mount(root,opts={}){
 
   /* ===== cari & ganti ===== */
   function matches(q){const r=[],lq=q.toLowerCase();slides.forEach((s,si)=>s.objs.forEach(o=>{const t=textOf(o.html).toLowerCase();let i=t.indexOf(lq);while(i>=0){r.push({si,id:o.id,i});i=t.indexOf(lq,i+Math.max(1,lq.length));}}));return r;}
+  function showCount(){const q=f1.value;$('.fcnt').textContent=q?(fk+1)+'/'+matches(q).length:'';}
   function selText(el,start,len){
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),r=document.createRange();let n,pos=0,a=false;
     while(n=w.nextNode()){const L=n.data.length;if(!a&&start<pos+L){r.setStart(n,start-pos);a=true;}if(a&&start+len<=pos+L){r.setEnd(n,start+len-pos);break;}pos+=L;}
@@ -1158,17 +1162,17 @@ function mount(root,opts={}){
   /* layar sentuh: pilih hasil pencarian tanpa memunculkan keyboard; ketuk teks untuk mengetik lagi */
   const noKb=el=>{if(!matchMedia('(pointer:coarse)').matches)return;el.setAttribute('inputmode','none');el.addEventListener('pointerdown',()=>el.removeAttribute('inputmode'),{once:true});};
   function findNext(){
-    sync();const q=f1.value;if(!q)return;const m=matches(q);if(!m.length)return toast('Tidak ditemukan');
+    sync();const q=f1.value;if(!q)return;const m=matches(q);if(!m.length){fk=-1;showCount();return toast('Tidak ditemukan');}
     fk=(fk+1)%m.length;const x=m[fk];if(x.si!==cur)go(x.si);
-    sel=[x.id];decorate();const t=elOf(x.id).querySelector('.tx');noKb(t);selText(t,x.i,q.length);
+    sel=[x.id];decorate();const t=elOf(x.id).querySelector('.tx');noKb(t);selText(t,x.i,q.length);showCount();
   }
   function replaceAll(){
     sync();const q=f1.value;if(!q)return;const re=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');let n=0;
     slides.forEach(s=>s.objs.forEach(o=>{const d=document.createElement('div');d.innerHTML=o.html;const w=document.createTreeWalker(d,NodeFilter.SHOW_TEXT);let t;
       while(t=w.nextNode()){t.data=t.data.replace(re,()=>{n++;return f2.value;});}o.html=d.innerHTML;}));
-    draw();commit();toast(n+' penggantian');
+    draw();commit();fk=-1;showCount();toast(n+' penggantian');
   }
-  const showFind=()=>{fd.hidden=false;f1.focus();f1.select();};
+  const showFind=()=>{fd.hidden=false;showCount();f1.focus();f1.select();};
 
   /* ===== slide show & cetak ===== */
   const fmtT=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0');};
@@ -2290,7 +2294,11 @@ function mount(root,opts={}){
     if(!e.target.closest('.pm'))closePop();
     if(e.target.closest('.b,.tab,.status button,.pm button,.menu button,.clr,.pm .sw,.pm .mo'))e.preventDefault();
   });
+  /* sentuhan di baris tab langsung menutup menu Berkas, walau jari sedikit bergeser (tanpa event click) */
+  let menuClosedAt=0;
+  root.addEventListener('pointerdown',e=>{if(!fm.hidden&&e.target.closest('.tabs')&&!e.target.closest('[data-a=menu]')){fm.hidden=true;menuClosedAt=Date.now();}},true);
   root.addEventListener('click',e=>{
+    const fileOpen=!fm.hidden||Date.now()-menuClosedAt<700;if(!e.target.closest('.menu,[data-a=menu]'))fm.hidden=true;  /* klik di luar menu Berkas = tutup */
     const dd=e.target.closest('[data-dd]');if(dd){openDD(dd);return;}
     const ckb=e.target.closest('[data-ckm]');if(ckb){openCK(ckb);return;}
     const cl=e.target.closest('.clr');if(cl&&!e.target.closest('input')){openCP(cl);return;}
@@ -2298,7 +2306,7 @@ function mount(root,opts={}){
     const t=e.target.closest('[data-a],[data-tab]');if(!t)return;
     if(t.dataset.tab){
       const small=matchMedia('(max-width:700px),(max-height:500px)').matches;
-      if(small&&t.classList.contains('on')&&!pp.classList.contains('rc')){pp.classList.add('rc');t.classList.remove('on');return;}
+      if(small&&!fileOpen&&t.classList.contains('on')&&!pp.classList.contains('rc')){pp.classList.add('rc');t.classList.remove('on');return;}
       pp.classList.remove('rc');pp.classList.toggle('ant',t.dataset.tab==='anim');$$('.tab[data-tab]').forEach(x=>x.classList.toggle('on',x===t));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);return;}
     const i=t.dataset.a.indexOf(':'),k=i<0?t.dataset.a:t.dataset.a.slice(0,i),v=i<0?undefined:t.dataset.a.slice(i+1);
     closePop();
@@ -2483,7 +2491,7 @@ function mount(root,opts={}){
       if(k==='c'){e.preventDefault();copyObjs();}else if(k==='x'){e.preventDefault();if(copyObjs())delSel();}
       else if(k==='v'&&clip){e.preventDefault();pasteObjs();}else if(k==='d'){e.preventDefault();if(copyObjs())pasteObjs();}}
   });
-  f1.addEventListener('keydown',e=>{if(e.key==='Enter')findNext();});f1.addEventListener('input',()=>fk=-1);
+  f1.addEventListener('keydown',e=>{if(e.key==='Enter')findNext();});f1.addEventListener('input',()=>{fk=-1;sync();showCount();});
   if(window.ResizeObserver){let rt=0;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(root.isConnected&&autoFit&&view==='normal')fit();},80);}).observe(desk);}
 
   /* ===== menu TINJAU ===== */

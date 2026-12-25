@@ -904,7 +904,7 @@ const CSS=`
 .xl .sht input{width:90px;height:18px;border:1px solid var(--g);padding:0 3px;user-select:text}
 .xl .shadd{width:28px;background:none;border:0;cursor:pointer;font-size:16px;color:#555;border-radius:50%;margin:1px 4px;width:22px;height:22px;align-self:center;border:1px solid #aaa;line-height:1;padding:0}
 .xl .shadd:hover{background:#e0e0e0}
-.xl .menu{position:absolute;z-index:10;top:52px;left:0;bottom:22px;width:260px;background:var(--g);color:#fff;padding:8px 0}
+.xl .menu{position:absolute;z-index:35;top:52px;left:0;bottom:22px;width:260px;background:var(--g);color:#fff;padding:8px 0}
 .xl .menu button{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:12px 24px;cursor:pointer;font-size:14px}
 .xl .menu button:hover{background:rgba(255,255,255,.18)}
 .xl .menu hr{border:0;border-top:1px solid rgba(255,255,255,.3);margin:6px 0}
@@ -957,6 +957,9 @@ const CSS=`
 .xl .prev{border:1px solid #aaa;height:54px;display:grid;place-items:center;font:11pt Calibri,Carlito,sans-serif;background:#fff;color:#000;min-width:200px}
 .xl .fl{max-height:180px;overflow:auto;border:1px solid #bbb;padding:4px;background:#fff}
 .xl .fl label{display:flex;gap:6px;padding:1px 0}
+.xl .find .fw{display:flex;align-items:center;gap:6px;min-width:0}
+.xl.xl .find .fw input{flex:0 0 70%;width:70%;min-width:0}
+.xl .find .fcnt,.xl .find .fsp{flex:1;min-width:0;text-align:center;color:#555;white-space:nowrap;font-variant-numeric:tabular-nums}
 .xl .find{position:absolute;right:24px;top:52px;z-index:20;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:10px;display:grid;grid-template-columns:auto 190px;gap:6px;align-items:center;user-select:text}
 @media (pointer:coarse){.xl.xl .find{top:72px}}
 .xl .find input[type=text]{height:24px;border:1px solid #aaa;padding:0 4px}
@@ -1562,7 +1565,7 @@ function mount(root,opts={}){
     <div class="stbar"><div class="s"><span class="mode">SIAP</span><span class="calcs"></span></div><div class="s"><span class="sum"></span></div>
       <div class="s"><span><button class="on" data-a="view:normal" title="Normal">${XI.vnormM}</button><button data-a="view:plv" title="Tata Letak Halaman">${XI.vplvM}</button><button data-a="view:pbp" title="Pratinjau Sela Halaman">${XI.vpbpM}</button></span>
       <span><button data-a="zoomd:-10">−</button><input type="range" min="20" max="200" step="10" value="100" class="zr"><button data-a="zoomd:10">+</button> <span class="zv" style="display:inline-block;min-width:34px;text-align:right">100%</span></span></div></div>
-    <div class="find" hidden><span>Cari:</span><input type="text" class="f1"><span>Ganti:</span><input type="text" class="f2">
+    <div class="find" hidden><span>Cari:</span><span class="fw"><input type="text" class="f1"><span class="fcnt"></span></span><span>Ganti:</span><span class="fw"><input type="text" class="f2"><span class="fsp"></span></span>
       <div class="fo"><label><input type="checkbox" class="fcase"> Cocokkan huruf besar/kecil</label><label><input type="checkbox" class="fwhole"> Seluruh isi sel</label></div>
       <div class="fb"><button data-a="fnext">Cari Berikutnya</button><button data-a="frep">Ganti</button><button data-a="frall">Ganti Semua</button><button data-a="fclose">Tutup</button></div></div>
     <div class="menu" hidden><button data-a="home">${XI.mback}<span>Kembali ke menu utama</span></button><hr>
@@ -2880,7 +2883,7 @@ function mount(root,opts={}){
 
   /* ===== cari & ganti ===== */
   const f1=$('.f1'),f2=$('.f2');
-  const showFind=()=>{fd.hidden=false;f1.focus();f1.select();};
+  const showFind=()=>{fd.hidden=false;showCount();f1.focus();f1.select();};
   function matcher(){
     const t=f1.value;if(!t)return null;const cs=$('.fcase').checked,wh=$('.fwhole').checked;
     const q=cs?t:t.toLowerCase();
@@ -2888,15 +2891,19 @@ function mount(root,opts={}){
   }
   /* layar sentuh: tutup keyboard saat mencari/mengganti */
   const hideKb=()=>{const a=document.activeElement;if((a===f1||a===f2)&&matchMedia('(pointer:coarse)').matches)a.blur();};
+  function hits(m){
+    return [...cur.cells.keys()].sort((a,b)=>a-b).filter(k=>{const cl=cur.cells.get(k),v=cellVal(cur,Math.floor(k/MAXC),k%MAXC);return m(fmtValue(v,cl.st&&cl.st.fmt).t)||m(rawText(cl));});
+  }
+  function showCount(at){
+    const m=matcher(),l=m?hits(m):[];
+    $('.fcnt').textContent=m?(at?l.indexOf(key(cur.sel.ar,cur.sel.ac))+1:0)+'/'+l.length:'';
+  }
   function findNext(){
     const m=matcher();if(!m)return false;
     hideKb();
-    const ks=[...cur.cells.keys()].sort((a,b)=>a-b);if(!ks.length){toast('Tidak ditemukan');return false;}
-    const s=cur.sel,here=key(s.ar,s.ac);
-    const test=k=>{const r=Math.floor(k/MAXC),c=k%MAXC,cl=cur.cells.get(k);const v=cellVal(cur,r,c);const t=fmtValue(v,cl.st&&cl.st.fmt).t;return m(t)||m(rawText(cl));};
-    let start=ks.findIndex(k=>k>here);if(start<0)start=0;
-    for(let i=0;i<ks.length;i++){const k=ks[(start+i)%ks.length];if(test(k)){select(Math.floor(k/MAXC),k%MAXC);return true;}}
-    toast('Tidak ditemukan');return false;
+    const ks=hits(m),here=key(cur.sel.ar,cur.sel.ac),k=ks.find(x=>x>here)??ks[0];
+    if(k===undefined){showCount();toast('Tidak ditemukan');return false;}
+    select(Math.floor(k/MAXC),k%MAXC);showCount(true);return true;
   }
   function replaceOne(){
     const m=matcher();if(!m)return;const s=cur.sel,cl=cellAt(cur,s.ar,s.ac);
@@ -2910,8 +2917,9 @@ function mount(root,opts={}){
     hideKb();
     const re=new RegExp(f1.value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$('.fcase').checked?'g':'gi');
     tx(()=>{for(const [k,cl] of [...cur.cells]){const t=rawText(cl);if(!m(t))continue;const nt=$('.fwhole').checked?f2.value:t.replace(re,()=>f2.value);n++;putCell(cur,Math.floor(k/MAXC),k%MAXC,mkInput(nt,cl));}});
-    toast(n+' penggantian dibuat');
+    toast(n+' penggantian dibuat');showCount();
   }
+  f1.addEventListener('input',()=>showCount());$$('.fcase,.fwhole').forEach(x=>x.addEventListener('change',()=>showCount()));
   f1.addEventListener('keydown',e=>{if(e.key==='Enter')findNext();if(e.key==='Escape')fd.hidden=true;});
   f2.addEventListener('keydown',e=>{if(e.key==='Enter')replaceOne();if(e.key==='Escape')fd.hidden=true;});
 
@@ -5089,13 +5097,17 @@ function mount(root,opts={}){
   })();
   /* ===== event ===== */
   root.addEventListener('mousedown',e=>{if(e.target.closest('.b,.tab,.stbar button,.gal button,.gmore button,.fb,.shbar button,.shadd')){e.preventDefault();}});
+  /* sentuhan di baris tab langsung menutup menu Berkas, walau jari sedikit bergeser (tanpa event click) */
+  let menuClosedAt=0;
+  root.addEventListener('pointerdown',e=>{if(!menu.hidden&&e.target.closest('.tabs')&&!e.target.closest('[data-a=menu]')){menu.hidden=true;menuClosedAt=Date.now();}},true);
   root.addEventListener('click',e=>{
+    const fileOpen=!menu.hidden||Date.now()-menuClosedAt<700;if(!e.target.closest('.menu,[data-a=menu]'))menu.hidden=true;  /* klik di luar menu Berkas = tutup */
     const ogb=e.target.closest('[data-og]');if(ogb){ogClick(ogb.dataset.og);return;}
     const t=e.target.closest('[data-a],[data-tab]');
     if(!t){const sh=e.target.closest('[data-sh]');if(sh&&!e.target.closest('input'))switchSheet(+sh.dataset.sh);return;}
     if(t.dataset.tab){
       const small=matchMedia('(max-width:700px),(max-height:500px)').matches;
-      if(small&&t.classList.contains('on')&&!X.classList.contains('rc')){X.classList.add('rc');t.classList.remove('on');return;}
+      if(small&&!fileOpen&&t.classList.contains('on')&&!X.classList.contains('rc')){X.classList.add('rc');t.classList.remove('on');return;}
       X.classList.remove('rc');
       $$('.tab[data-tab]').forEach(x=>x.classList.toggle('on',x===t));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);return;}
     const a=t.dataset.a;
