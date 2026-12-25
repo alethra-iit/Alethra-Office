@@ -111,7 +111,8 @@ const CSS=`
 .pp .ed.l{top:0;bottom:0;left:calc(-6px*var(--inv));width:calc(12px*var(--inv))}
 .pp .ed.r{top:0;bottom:0;right:calc(-6px*var(--inv));width:calc(12px*var(--inv))}
 .pp .mq{position:absolute;border:calc(1px*var(--inv)) dashed #4a7ec8;background:rgba(74,126,200,.12);z-index:5;pointer-events:none}
-.pp .find{position:absolute;right:24px;top:150px;z-index:5;background:#fff;border:1px solid #aaa;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:auto 170px;gap:6px;align-items:center}
+.pp .find{position:absolute;right:24px;top:52px;z-index:9;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:10px;display:grid;grid-template-columns:auto 170px;gap:6px;align-items:center}
+@media (pointer:coarse){.pp.pp .find{top:72px}}
 .pp .find input{height:24px;border:1px solid #aaa;padding:0 4px}
 .pp .find .fb{grid-column:1/3;display:flex;gap:4px;justify-content:flex-end}
 .pp .find button{height:24px;border:1px solid #aaa;background:#f3f3f3;cursor:pointer;padding:0 8px}
@@ -154,7 +155,7 @@ const CSS=`
  .pp .status{padding:0 4px;font-size:10px}.pp .status .s{gap:2px;white-space:nowrap;flex:none}
  .pp .status button{min-width:26px;padding:0 2px;font-size:15px}.pp .status .bt,.pp .status .snw+.snw{display:none}.pp .status .snx{display:inline}
  .pp .status .zv{display:inline-block;min-width:30px;text-align:right}
- .pp .find{left:8px;right:8px;top:auto;bottom:40px;grid-template-columns:auto 1fr}
+ .pp .find{left:8px;right:8px;grid-template-columns:auto 1fr}
 }
 @media print{
  body>*:not(.pp-print){display:none!important}

@@ -107,7 +107,7 @@ const CSS=`
  .wd .b.big{height:78px;min-width:56px}
  .wd select{height:34px;font-size:16px}.wd .clr{min-width:40px;height:34px}.wd .dd.vl{height:34px}.wd .wpop .mi{padding:11px 18px 11px 14px;font-size:15px}.wd .wpop .sw{width:28px;height:28px}
  .wd .gal{height:84px}.wd .sty{height:78px}
- .wd .status{height:30px}.wd .status button{width:28px;height:28px;font-size:16px}
+ .wd.wd .status{height:30px}.wd.wd .status button{width:28px;height:28px;font-size:16px}
  .wd.wd .menu{top:72px;bottom:30px}.wd .menu button{padding:16px 24px}
  .wd .find input[type=text],.wd .db input,.wd .db select,.wd input[type=number]{font-size:16px;height:34px}
  .wd .find button,.wd .dbt button,.wd .db button{height:34px;padding:0 14px}
@@ -118,8 +118,8 @@ const CSS=`
 @media (max-width:700px){
 
  .wd .menu{width:min(260px,86vw)}
- .wd .status .s{gap:10px}.wd .status{font-size:10px;white-space:nowrap}.wd .status .s{white-space:nowrap;flex:none}.wd .status .s:first-child>span:nth-child(n+2){display:none}.wd .zr{width:56px!important;vertical-align:middle}.wd .status button{width:26px}.wd .status .zv{display:inline-block;min-width:28px;text-align:right}
- .wd.wd .find{left:8px;right:8px;top:auto;bottom:40px;grid-template-columns:auto 1fr}
+ .wd.wd .status .s{gap:10px}.wd.wd .status{font-size:10px;white-space:nowrap}.wd.wd .status .s{white-space:nowrap;flex:none}.wd.wd .status .s:first-child>span:nth-child(n+2){display:none}.wd .zr{width:56px!important;vertical-align:middle}.wd.wd .status button{width:26px}.wd.wd .status .zv{display:inline-block;min-width:28px;text-align:right}
+ .wd.wd .find{left:8px;right:8px;grid-template-columns:auto 1fr}
  .wd.wd .find input[type=text]{width:100%;min-width:0}
  .wd .find .fb{flex-wrap:wrap}
  .wd .sp{right:8px;top:80px;width:min(220px,80vw)}
@@ -146,7 +146,8 @@ const CSS=`
 .wd .page blockquote{margin:8pt 36pt;font-style:italic;color:#404040}
 .wd .page .fnote{font-size:9pt;margin:0}
 .wd .page.marks p::after,.wd .page.marks h1::after,.wd .page.marks h2::after,.wd .page.marks h3::after,.wd .page.marks li::after{content:"¶";color:#2b579a;font-size:10pt}
-.wd .find{position:absolute;right:24px;top:150px;z-index:5;background:#fff;border:1px solid #aaa;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:auto 170px;gap:6px;align-items:center}
+.wd .find{position:absolute;right:24px;top:52px;z-index:9;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:10px;display:grid;grid-template-columns:auto 170px;gap:6px;align-items:center}
+@media (pointer:coarse){.wd.wd .find{top:72px}}
 .wd .find input[type=text]{height:24px;border:1px solid #aaa;padding:0 4px}
 .wd .find .fb{grid-column:1/3;display:flex;gap:4px;justify-content:flex-end}
 .wd .find button{height:24px;border:1px solid #aaa;background:#f3f3f3;cursor:pointer;padding:0 8px}
@@ -155,6 +156,11 @@ const CSS=`
 .wd .status button{background:none;border:0;color:#fff;cursor:pointer;width:20px;height:20px;font-size:13px;text-transform:none}
 .wd .status button.on{background:rgba(255,255,255,.25)}
 .wd .status input{width:130px}
+.wd.reading .status{background:#f3f3f3;color:var(--blue);border-top:1px solid #c6c6c6}
+.wd.reading .status .s:first-child::before{content:"Mode baca ·";font-weight:700;margin-right:-6px}
+.wd.wd.reading .status .s:first-child{gap:10px}
+.wd.reading .status button{color:var(--blue)}
+.wd.reading .status button.on{background:var(--blue);color:#fff}
 .wd .menu{position:absolute;z-index:10;top:52px;left:0;bottom:22px;width:260px;background:#2b579a;color:#fff;padding:8px 0}
 .wd .menu button{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:12px 24px;cursor:pointer;font-size:14px}
 .wd .menu button:hover{background:rgba(255,255,255,.18)}
@@ -620,7 +626,7 @@ function mount(root,opts={}){
     const v=Math.max(20,Math.min(100,Math.floor(avail/(dims()[0]+2)*100)));
     if(v!==zoom)setZoom(v);
   }
-  function setMode(edit){page.contentEditable=edit?'true':'false';$$('.status [data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='edit')===edit));$$('.b[data-a="read"]').forEach(b=>b.classList.toggle('on',!edit));}
+  function setMode(edit){page.contentEditable=edit?'true':'false';$('.wd').classList.toggle('reading',!edit);$$('.status [data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='edit')===edit));$$('.b[data-a="read"]').forEach(b=>b.classList.toggle('on',!edit));}
   function setZoom(v){zoom=v;sheet.style.zoom=ruler.style.zoom=v/100;$('.zr').value=v;$('.zv').textContent=v+'%';place();}
 
   /* berkas */

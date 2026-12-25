@@ -818,7 +818,8 @@ const CSS=`
 .pd .t-hand .tl,.pd .t-zoom .tl,.pd .t-edit .tl,.pd .t-text .tl,.pd .t-sign .tl{pointer-events:none}
 .pd .t-hand{cursor:grab}.pd .t-hand.drag{cursor:grabbing}.pd .t-zoom{cursor:zoom-in}.pd .t-text,.pd .t-sign{cursor:crosshair}
 .pd .t-hand .pg,.pd .t-zoom .pg{user-select:none}
-.pd .find{position:absolute;right:24px;top:150px;z-index:5;background:#fff;border:1px solid #aaa;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:8px 10px;display:flex;gap:6px;align-items:center}
+.pd .find{position:absolute;right:24px;top:52px;z-index:9;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:8px 10px;display:flex;gap:6px;align-items:center}
+@media (pointer:coarse){.pd.pd .find{top:72px}}
 .pd .find input{height:24px;border:1px solid #aaa;padding:0 4px;width:170px}
 .pd .find button{height:24px;border:1px solid #aaa;background:#f3f3f3;cursor:pointer;padding:0 8px}
 .pd .find .fc{min-width:48px;text-align:center;color:#666}
@@ -870,7 +871,7 @@ const CSS=`
  .pd .status{padding:0 4px;font-size:10px}.pd .status .s{gap:2px;white-space:nowrap;flex:none}
  .pd .status button{min-width:26px;padding:0 2px}.pd .status input[type=number]{width:34px}
  .pd .status input[type=range]{width:56px}.pd .status .zv{display:inline-block;min-width:30px;text-align:right}
- .pd .find{left:8px;right:8px;top:auto;bottom:40px}.pd .find input{width:100%;min-width:0}
+ .pd .find{left:8px;right:8px;}.pd .find input{width:100%;min-width:0}
 }
 .pd .b.dim{color:#8a8a8a}.pd .b.dim svg{opacity:.55}
 .pd .b:disabled{opacity:.4;cursor:default}.pd .b:disabled:hover{background:none;border-color:transparent}

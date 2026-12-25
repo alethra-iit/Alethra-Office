@@ -957,7 +957,8 @@ const CSS=`
 .xl .prev{border:1px solid #aaa;height:54px;display:grid;place-items:center;font:11pt Calibri,Carlito,sans-serif;background:#fff;color:#000;min-width:200px}
 .xl .fl{max-height:180px;overflow:auto;border:1px solid #bbb;padding:4px;background:#fff}
 .xl .fl label{display:flex;gap:6px;padding:1px 0}
-.xl .find{position:absolute;right:24px;top:118px;z-index:20;background:#fff;border:1px solid #aaa;box-shadow:0 2px 8px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:auto 190px;gap:6px;align-items:center;user-select:text}
+.xl .find{position:absolute;right:24px;top:52px;z-index:20;background:#fff;border:1px solid #aaa;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:10px;display:grid;grid-template-columns:auto 190px;gap:6px;align-items:center;user-select:text}
+@media (pointer:coarse){.xl.xl .find{top:72px}}
 .xl .find input[type=text]{height:24px;border:1px solid #aaa;padding:0 4px}
 .xl .find .fo{grid-column:1/3;display:flex;gap:10px;font-size:11px;flex-wrap:wrap}
 .xl .find .fb{grid-column:1/3;display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
@@ -1010,7 +1011,7 @@ const CSS=`
 
  .xl .menu{width:min(260px,86vw)}
  .xl .stbar .s{gap:10px}.xl .stbar .sum{display:none}.xl .stbar input{width:70px}
- .xl .find{left:8px;right:8px;top:auto;bottom:70px;grid-template-columns:auto 1fr}
+ .xl .find{left:8px;right:8px;grid-template-columns:auto 1fr}
  .xl .nb{width:64px}
 }
 @media print{body *{visibility:hidden}#xl-print,#xl-print *{visibility:visible}#xl-print{position:absolute;left:0;top:0}}
