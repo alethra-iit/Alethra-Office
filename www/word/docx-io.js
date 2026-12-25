@@ -277,7 +277,7 @@ async function toBlob(c){
     return{top:one('Top'),bottom:one('Bottom'),left:one('Left'),right:one('Right')};
   }
   function table(el,c0){
-    const rows=[...el.rows];if(!rows.length)return new X.Paragraph({});
+    const rows=[...el.rows].filter(r=>!r.classList.contains('pgap'));if(!rows.length)return new X.Paragraph({});
     const grid=rows.map(r=>[...r.cells]);
     const ncols=Math.max(1,...grid.map(r=>r.reduce((a,cl)=>a+(cl.colSpan||1),0)));
     let widths=null;
@@ -289,7 +289,7 @@ async function toBlob(c){
     const trs=rows.map(r=>{
       let ci=0;
       const row=new X.TableRow({
-      tableHeader:r.parentNode&&r.parentNode.tagName==='THEAD'||undefined,cantSplit:true,
+      tableHeader:r.parentNode&&r.parentNode.tagName==='THEAD'||rows.indexOf(r)<(+el.dataset.rep||0)||undefined,cantSplit:true,
       children:[...r.cells].map(cl=>{
         while(ci<ncols&&occ[ci]>0)ci++;
         const span=Math.max(1,cl.colSpan||1),cw=widths.slice(ci,ci+span).reduce((x,y)=>x+y,0);

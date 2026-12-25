@@ -164,7 +164,8 @@ async function read(buf,JSZip,DP){
       const va=val(c.p,'vAlign');if(va)css.push('vertical-align:'+(va==='center'?'middle':va));
       return `<td${c.span>1?` colspan="${c.span}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''} style="${css.join(';')}">${blocks(c.tc,{...ctx,tbl:ts})}</td>`;
     }).join('')+'</tr>').join('');
-    return `<table><tbody>${html}</tbody></table>`;
+    const trs=kids(t,'tr');let rep=0;while(rep<trs.length){const h=kid(kid(trs[rep],'trPr'),'tblHeader');if(!h||/^(0|false|off)$/.test(at(h,'val')||''))break;rep++;}
+    return `<table${rep?` data-rep="${rep}"`:''}><tbody>${html}</tbody></table>`;
   }
   function blocks(el,ctx){
     let out='';const open=[];
