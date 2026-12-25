@@ -1,7 +1,7 @@
 /* Excel editor (gaya Excel 2013). Mengekspos Apps.excel.mount(root,{file,onHome}) */
 (function(){
 'use strict';
-const CDN={exceljs:'lib/exceljs.min.js'};
+const CDN={exceljs:'lib/exceljs.min.js',jszip:'lib/jszip.min.js'};
 const libs={};
 function lib(n,test){
   if(test()) return Promise.resolve();
@@ -173,12 +173,15 @@ const str=v=>{
   return String(v);
 };
 const truthy=v=>{if(isErr(v))return v;if(typeof v==='string'){const u=v.toUpperCase();if(u==='TRUE')return true;if(u==='FALSE')return false;return E.VAL;}return !!num(v);};
+/* angka yang akan rusak bila dijadikan number: nol di depan hilang, atau presisi hilang di atas 15 digit */
+const isIdNumber=t=>{const s=String(t).trim();return /^\d+$/.test(s)&&((s.length>1&&s[0]==='0')||s.length>15);};
 /* tebak tipe dari masukan pengguna */
 function parseInput(t){
   if(t==='')return {v:null};
   const s=t.trim();
+  /* titik ribuan didahulukan (locale Indonesia); berawalan 0 seperti 0.125 tetap desimal */
+  if(/^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s))return {v:parseFloat(s.replace(/\./g,'').replace(',','.')),fmt:'#,##0'+(s.includes(',')?'.'+'0'.repeat(s.split(',')[1].length):'')};
   if(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s))return {v:parseFloat(s)};
-  if(/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))return {v:parseFloat(s.replace(/\./g,'').replace(',','.')),fmt:'#,##0'+(s.includes(',')?'.'+'0'.repeat(s.split(',')[1].length):'')};
   if(/^[-+]?\d+,\d+$/.test(s))return {v:parseFloat(s.replace(',','.'))};
   let m;
   if(m=/^([-+]?\d+(?:[.,]\d+)?)\s*%$/.exec(s))return {v:parseFloat(m[1].replace(',','.'))/100,fmt:/[.,]/.test(m[1])?'0.00%':'0%'};
@@ -319,13 +322,16 @@ function calcCell(wb,sh,cell,r,c){
   if(cell.pass===PASS.n)return cell.cv;
   if(cell.busy){wb.circ=true;return 0;}
   cell.busy=true;
-  let v;
+  let v;const unk=wb.unk;wb.unk=false;
   try{
     if(cell.ast===undefined){try{cell.ast=parseFormula(cell.f);}catch(e){cell.ast=null;}}
     v=cell.ast===null?E.NAME:evalAst(cell.ast,{wb,sh,cell:{r,c}});
-    if(v instanceof Rng)v=v.rows*v.cols===1?rawVal(wb,v.sh,v.r1,v.c1):E.VAL;
+    /* xv = hasil tersimpan di berkas: dipakai bila fungsinya belum ada, atau hasilnya array (belum ada spill) */
+    if(v instanceof Rng)v=v.rows*v.cols===1?rawVal(wb,v.sh,v.r1,v.c1):cell.xv!==undefined?cell.xv:v.sh.virt?new XErr('#SPILL!'):E.VAL;
     if(v===null||v===undefined)v=0;
   }catch(e){v=E.VAL;}
+  if((wb.unk||cell.ast===null)&&cell.xv!==undefined)v=cell.xv;
+  wb.unk=unk||wb.unk;
   cell.busy=false;cell.cv=v;cell.pass=PASS.n;
   return v;
 }
@@ -354,7 +360,9 @@ function evalAst(a,cx){
     case 'pct':{const v=scalar(evalAst(a.e,cx),cx);const n=num(v);return isErr(n)?n:n/100;}
     case 'un':{const n=num(scalar(evalAst(a.e,cx),cx));if(isErr(n))return n;return a.o==='-'?-n:n;}
     case 'bin':{
-      const l=scalar(evalAst(a.l,cx),cx),r=scalar(evalAst(a.r,cx),cx);
+      let l=evalAst(a.l,cx),r=evalAst(a.r,cx);
+      if(isArr(l)||isArr(r))return broadcast(a,l,r,cx);
+      l=scalar(l,cx);r=scalar(r,cx);
       if(isErr(l))return l;if(isErr(r))return r;
       if(a.o==='&')return str(l)+str(r);
       if(['=','<>','<','>','<=','>='].includes(a.o)){
@@ -368,6 +376,30 @@ function evalAst(a,cx){
     case 'fn':return callFn(a,cx);
   }
   return E.VAL;
+}
+const isArr=v=>v instanceof Rng&&v.rows*v.cols>1;
+function makeArr(rows){
+  if(!rows.length||!rows[0].length)return new XErr('#CALC!');
+  const cells=new Map();rows.forEach((row,r)=>row.forEach((v,c)=>cells.set(key(r,c),{v})));
+  return new Rng({cells,virt:true,name:''},0,0,rows.length-1,rows[0].length-1);
+}
+/* isi rentang sebagai larik 2D; kolom/baris penuh dipotong di data terakhir */
+function grid(v,cx){
+  if(!(v instanceof Rng))return [[v]];
+  let mr=v.r1,mc=v.c1;for(const k of v.sh.cells.keys()){mr=Math.max(mr,Math.floor(k/MAXC));mc=Math.max(mc,k%MAXC);}
+  const R=v.r2-v.r1>9999?Math.min(v.r2,mr):v.r2,C=v.c2-v.c1>255?Math.min(v.c2,mc):v.c2,out=[];
+  for(let r=v.r1;r<=R;r++){const row=[];for(let c=v.c1;c<=C;c++)row.push(rawVal(cx.wb,v.sh,r,c));out.push(row);}
+  return out;
+}
+function broadcast(a,l,r,cx){
+  const L=grid(l,cx),R=grid(r,cx),out=[];
+  const pick=(g,i,j)=>{const row=g[g.length===1?0:i];return row?row[row.length===1?0:j]:E.NA;};
+  const lit=v=>v instanceof XErr?{k:'err',v:v.code}:{k:'num',v};
+  for(let i=0;i<Math.max(L.length,R.length);i++){const row=[];
+    for(let j=0;j<Math.max(L[0].length,R[0].length);j++){const p=pick(L,i,j),q=pick(R,i,j);
+      row.push(p instanceof XErr?p:q instanceof XErr?q:evalAst({k:'bin',o:a.o,l:lit(p),r:lit(q)},cx));}
+    out.push(row);}
+  return makeArr(out);
 }
 function scalar(v,cx){
   if(v instanceof Rng){
@@ -405,8 +437,8 @@ function critFn(c){
 }
 const FN={};
 function callFn(a,cx){
-  const f=FN[a.n];
-  if(!f)return E.NAME;
+  const f=FN[a.n.replace(/^(_XLFN\.|_XLWS\.)+/i,'')];
+  if(!f){cx.wb.unk=true;return E.NAME;}
   const lazy=f.lazy;
   if(lazy)return f(a.a,cx);
   const args=a.a.map(x=>evalAst(x,cx));
@@ -645,6 +677,31 @@ fin('RATE',(a,cx)=>{const n=FA(a,0,0,cx),p=FA(a,1,0,cx),pv=FA(a,2,0,cx),fv=FA(a,
   const tt=t?1:0,f=r=>r===0?pv+p*n+fv:pv*pw(r,n)+p*(1+r*tt)*(pw(r,n)-1)/r+fv;let r=g;
   for(let i=0;i<100;i++){const y=f(r),h=1e-7,d=(f(r+h)-y)/h;if(!d||!isFinite(d))break;const nr=r-y/d;if(Math.abs(nr-r)<1e-10)return nr;r=nr;if(r<=-1)r=-0.99;}return E.NUM;});
 def('TRANSPOSE',(a,cx)=>E.VAL);
+const opt=(a,i,d,cx)=>a[i]===undefined||a[i]===null?d:num(scalar(a[i],cx));
+def('OFFSET',(a,cx)=>{const t=a[0];if(!(t instanceof Rng)||t.sh.virt)return E.VAL;
+  const n=[opt(a,1,0,cx),opt(a,2,0,cx),opt(a,3,t.rows,cx),opt(a,4,t.cols,cx)];for(const v of n)if(isErr(v))return v;
+  const [dr,dc,h,w]=n.map(Math.trunc),r=t.r1+dr,c=t.c1+dc;
+  return r<0||c<0||h<1||w<1?E.REF:new Rng(t.sh,r,c,r+h-1,c+w-1);});
+def('INDIRECT',(a,cx)=>{let s=scalar(a[0],cx);if(isErr(s))return s;let p;
+  try{p=parseFormula(String(s));}catch(e){return E.REF;}
+  if(p.k!=='ref'&&p.k!=='name')return E.REF;
+  const v=evalAst(p,cx);return v instanceof Rng?v:E.REF;});
+const flip=g=>g[0].map((_,j)=>g.map(r=>r[j]));
+def('FILTER',(a,cx)=>{let g=grid(a[0],cx),m=grid(a[1],cx);const byCol=m.length===1&&g[0].length>1&&m[0].length===g[0].length;
+  if(byCol){g=flip(g);m=flip(m);}
+  if(m.length!==g.length||m[0].length!==1)return E.VAL;
+  const bad=m.find(r=>r[0] instanceof XErr);if(bad)return bad[0];
+  const out=g.filter((_,i)=>!!m[i][0]);
+  if(!out.length)return a.length>2?a[2]:new XErr('#CALC!');
+  return makeArr(byCol?flip(out):out);});
+def('UNIQUE',(a,cx)=>{const byCol=!!opt(a,1,0,cx),once=!!opt(a,2,0,cx);let g=grid(a[0],cx);if(byCol)g=flip(g);
+  const seen=new Map();for(const r of g){const k=JSON.stringify(r.map(v=>typeof v==='string'?v.toLowerCase():v));const e=seen.get(k);if(e)e.n++;else seen.set(k,{r,n:1});}
+  const out=[...seen.values()].filter(e=>!once||e.n===1).map(e=>e.r);
+  return makeArr(byCol&&out.length?flip(out):out);});
+def('SORT',(a,cx)=>{const i=opt(a,1,1,cx),dir=opt(a,2,1,cx),byCol=!!opt(a,3,0,cx);let g=grid(a[0],cx);if(byCol)g=flip(g);
+  if(!(i>=1&&i<=g[0].length)||(dir!==1&&dir!==-1))return E.VAL;
+  g=[...g].sort((p,q)=>{const x=p[i-1],y=q[i-1];return x===null||y===null?(x===null)-(y===null):dir*compare(x,y);});
+  return makeArr((byCol?flip(g):g).map(r=>r.map(v=>v===null?0:v)));});
 
 /* ---------- evaluasi seluruh buku kerja ---------- */
 function recalc(wb){
@@ -1544,6 +1601,8 @@ function mount(root,opts={}){
     if(text===''||text==null)return st?{v:null,st}:null;
     if(text[0]==='='&&text.length>1)return {f:text.slice(1),raw:text,st};
     if(text[0]==="'")return {v:text.slice(1),st};
+    /* sel berformat Teks, dan nomor identitas (diawali 0 atau lebih dari 15 digit: NIK, no. HP, rekening, kode), disimpan apa adanya */
+    if((st&&st.fmt==='@')||isIdNumber(text))return {v:text,st};
     const p=parseInput(text);
     let ns=st;
     if(p.fmt&&(!st||!st.fmt||st.fmt==='General'))ns={...(st||{}),fmt:p.fmt};
@@ -1552,7 +1611,7 @@ function mount(root,opts={}){
   const rawText=cell=>!cell?'':cell.f!==undefined&&cell.f!==null?'='+cell.f:cell.v===null||cell.v===undefined?'':typeof cell.v==='boolean'?(cell.v?'TRUE':'FALSE'):typeof cell.v==='number'?(isDateCode(cell.st&&cell.st.fmt||'')?fmtValue(cell.v,cell.st.fmt).t:String(cell.v).replace('.',',')):String(cell.v);
   const recalcAll=()=>{wb.ver++;if(wb.manual){wb.stale=true;updCalcLabel();return;}recalc(wb);};
   const updCalcLabel=()=>{const e=$('.calcs');if(e)e.textContent=wb.manual&&wb.stale?'Hitung':'';};
-  function shotSheet(s){return {name:s.name,cells:new Map(s.cells),cw:s.cw.clone(),rh:s.rh.clone(),merges:s.merges.map(m=>({...m})),cf:[...s.cf],filter:s.filter?{...s.filter,crit:{...s.filter.crit}}:null,tab:s.tab,freeze:s.freeze?{...s.freeze}:null,cm:(s.cm||[]).map(x=>({...x})),prot:s.prot?JSON.parse(JSON.stringify(s.prot)):null,allow:(s.allow||[]).map(x=>({...x})),showAllCm:s.showAllCm,og:s.og?{rows:s.og.rows.map(g=>({...g})),cols:s.og.cols.map(g=>({...g})),hr:new Set(s.og.hr),hc:new Set(s.og.hc)}:{rows:[],cols:[],hr:new Set(),hc:new Set()},dv:(s.dv||[]).map(d=>({...d})),adv:s.adv?new Set(s.adv):null,circ:s.circ,grid:s.grid,showF:s.showF,head:s.head,bg:s.bg,page:JSON.parse(JSON.stringify(s.page||newPage())),objs:(s.objs||[]).map(o=>({...o,src:o.src&&typeof o.src==='object'?{...o.src}:o.src})),spark:(s.spark||[]).map(o=>({...o,src:{...o.src}})),sel:{...s.sel}};}
+  function shotSheet(s){return {name:s.name,state:s.state,cfRaw:s.cfRaw,cells:new Map(s.cells),cw:s.cw.clone(),rh:s.rh.clone(),merges:s.merges.map(m=>({...m})),cf:[...s.cf],filter:s.filter?{...s.filter,crit:{...s.filter.crit}}:null,tab:s.tab,freeze:s.freeze?{...s.freeze}:null,cm:(s.cm||[]).map(x=>({...x})),prot:s.prot?JSON.parse(JSON.stringify(s.prot)):null,allow:(s.allow||[]).map(x=>({...x})),showAllCm:s.showAllCm,og:s.og?{rows:s.og.rows.map(g=>({...g})),cols:s.og.cols.map(g=>({...g})),hr:new Set(s.og.hr),hc:new Set(s.og.hc)}:{rows:[],cols:[],hr:new Set(),hc:new Set()},dv:(s.dv||[]).map(d=>({...d})),adv:s.adv?new Set(s.adv):null,circ:s.circ,grid:s.grid,showF:s.showF,head:s.head,bg:s.bg,page:JSON.parse(JSON.stringify(s.page||newPage())),objs:(s.objs||[]).map(o=>({...o,src:o.src&&typeof o.src==='object'?{...o.src}:o.src})),spark:(s.spark||[]).map(o=>({...o,src:{...o.src}})),sel:{...s.sel}};}
   const snapshot=()=>({sheets:wb.sheets.map(shotSheet),active:wb.active,names:wb.names.map(n=>({...n,ast:undefined,depth:0}))});
   function restore(sn){
     wb.sheets=sn.sheets.map(shotSheet);if(sn.names)wb.names=sn.names.map(n=>({...n,ast:undefined}));wb.active=Math.min(sn.active,wb.sheets.length-1);
@@ -1649,6 +1708,8 @@ function mount(root,opts={}){
         else if(rule.op==='ge')ok=nv&&typeof A==='number'&&v>=A;
         else if(rule.op==='le')ok=nv&&typeof A==='number'&&v<=A;
         else if(rule.op==='eq')ok=typeof A==='number'?v===A:String(v).toLowerCase()===String(A).toLowerCase();
+        else if(rule.op==='ne')ok=typeof A==='number'?v!==A:String(v).toLowerCase()!==String(A).toLowerCase();
+        else if(rule.op==='nbtw')ok=nv&&(v<Math.min(A,Bv)||v>Math.max(A,Bv));
         else if(rule.op==='btw')ok=nv&&v>=Math.min(A,Bv)&&v<=Math.max(A,Bv);
         if(ok)Object.assign(o,rule.fmt);
       }else if(t==='text'){if(typeof v==='string'&&v.toLowerCase().includes(String(rule.a).toLowerCase()))Object.assign(o,rule.fmt);}
@@ -2887,7 +2948,7 @@ function mount(root,opts={}){
   /* ===== lembar ===== */
   function drawTabs(){
     const box=$('.shs');
-    box.innerHTML=wb.sheets.map((s,i)=>`<div class="sht${i===wb.active?' on':''}" data-sh="${i}"${s.tab?` style="border-bottom:3px solid ${s.tab}"`:''}>${s.prot?'🔒 ':''}${esc(s.name)}</div>`).join('');
+    box.innerHTML=wb.sheets.map((s,i)=>`<div class="sht${i===wb.active?' on':''}" data-sh="${i}"${s.tab?` style="border-bottom:3px solid ${s.tab}"`:''}>${s.prot?'🔒 ':''}${esc(s.name)}${s.state&&s.state!=='visible'?' <i>(tersembunyi)</i>':''}</div>`).join('');
     const on=box.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function switchSheet(i){
@@ -2998,7 +3059,7 @@ function mount(root,opts={}){
 
   const acts={
     menu(){menu.hidden=!menu.hidden;},
-    new(){confirmNew();},open(){fin.click();},save:()=>saveXlsx(),savecsv:()=>saveCsv(),print:()=>printSheet(),home(){opts.onHome&&opts.onHome();},
+    new(){confirmNew();},open(){guard('membuka berkas lain',()=>fin.click());},save:()=>saveXlsx(),savecsv:()=>saveCsv(),print:()=>printSheet(),home(){guard('kembali ke menu utama',()=>opts.onHome&&opts.onHome());},
     undo,redo,
     async paste(){
       if(clip){pasteMode('all');return;}
@@ -3108,8 +3169,8 @@ function mount(root,opts={}){
     const g=rg();tx(()=>{cur.cf=all?[]:cur.cf.filter(r=>r.r2<g.r1||r.r1>g.r2||r.c2<g.c1||r.c1>g.c2);});
   }
   const cfDesc=r=>{const rg2=addr(r.r1,r.c1)+':'+addr(r.r2,r.c2);
-    const T={cell:{gt:'Nilai sel > ',lt:'Nilai sel < ',ge:'Nilai sel ≥ ',le:'Nilai sel ≤ ',eq:'Nilai sel = ',btw:'Nilai sel antara '}[r.op]+(r.a!==undefined?r.a:'')+(r.op==='btw'?' dan '+r.b:''),text:'Teks berisi "'+r.a+'"',dup:'Nilai duplikat',uniq:'Nilai unik',
-      top:'Teratas '+r.n+(r.pct?'%':''),bottom:'Terbawah '+r.n+(r.pct?'%':''),above:'Di atas rata-rata',below:'Di bawah rata-rata',bar:'Bilah data',scale:'Skala warna',icons:'Set ikon'};
+    const T={cell:{gt:'Nilai sel > ',lt:'Nilai sel < ',ge:'Nilai sel ≥ ',le:'Nilai sel ≤ ',eq:'Nilai sel = ',btw:'Nilai sel antara ',ne:'Nilai sel ≠ ',nbtw:'Nilai sel di luar '}[r.op]+(r.a!==undefined?r.a:'')+(r.op==='btw'||r.op==='nbtw'?' dan '+r.b:''),text:'Teks berisi "'+r.a+'"',dup:'Nilai duplikat',uniq:'Nilai unik',
+      top:'Teratas '+r.n+(r.pct?'%':''),bottom:'Terbawah '+r.n+(r.pct?'%':''),above:'Di atas rata-rata',below:'Di bawah rata-rata',bar:'Bilah data',scale:'Skala warna',icons:'Set ikon',raw:'Aturan dari berkas (tidak ditampilkan)'};
     return `${T[r.type]||r.type} — ${rg2}`;};
   function cfManage(){
     const body=()=>cur.cf.length?cur.cf.map((r,i)=>`<div class="sli" style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #eee;padding:3px 0"><span>${esc(cfDesc(r))}</span><button class="bt" data-d="${i}">✕</button></div>`).join(''):'<i>Belum ada aturan</i>';
@@ -4593,7 +4654,7 @@ function mount(root,opts={}){
     const m=mergeAt(h.r,h.c),r=m?m.r1:h.r,c=m?m.c1:h.c;
     const cm=cmAt(r,c),ch=wb.changes.find(x=>x.sh===cur.name&&x.r===r&&x.c===c);
     let html='';
-    if(cm&&!(cm.show||cur.showAllCm))html+=`<b>${esc(cm.author)}:</b><br>${esc(cm.text)}`;
+    if(cm&&!(cm.show||cur.showAllCm))html+=(cm.author?`<b>${esc(cm.author)}:</b><br>`:'')+esc(cm.text);
     if(ch)html+=(html?'<hr style="margin:4px 0">':'')+`<b>${esc(ch.user)}, ${ch.time.toLocaleString('id-ID')}:</b><br>Sel ${addr(r,c)} diubah dari "${esc(ch.old)}" menjadi "${esc(ch.nw)}".`;
     if(!html){tipEl.hidden=true;return;}
     tipEl.innerHTML=html;tipEl.style.width='200px';
@@ -4747,7 +4808,7 @@ function mount(root,opts={}){
     const sheets=[];
     try{const nm=[];for(const d of (w.definedNames.model||[])){if(!d.name||!d.ranges||!d.ranges.length||/^_xlnm/.test(d.name))continue;const rr=d.ranges[0];if(/^'?[^!]+'?!\$?[A-Za-z]+\$?\d+(:\$?[A-Za-z]+\$?\d+)?$/.test(rr)&&validName(d.name))nm.push({name:d.name,ref:'='+rr});}wb.names=nm;}catch(e){wb.names=[];}
     for(const ws of w.worksheets){
-      const s=newSheet(ws.name);
+      const s=newSheet(ws.name);s.state=ws.state;
       try{const v=ws.views&&ws.views[0];if(v){if(v.showGridLines===false)s.grid=false;if(v.showRowColHeaders===false)s.head=false;if(v.state==='frozen'&&(v.xSplit||v.ySplit))s.freeze={r:v.ySplit||0,c:v.xSplit||0};}
         const ps=ws.pageSetup;if(ps){const P=s.page;P.paper={9:'A4',8:'A3',11:'A5',1:'Letter',5:'Legal'}[ps.paperSize]||'A4';P.orient=ps.orientation==='landscape'?'landscape':'portrait';
           if(ps.margins){for(const [k,n] of [['t','top'],['b','bottom'],['l','left'],['r','right']])if(typeof ps.margins[n]==='number')P.m[k]=ps.margins[n];}
@@ -4768,7 +4829,8 @@ function mount(root,opts={}){
           if(val&&typeof val==='object'&&!(val instanceof Date)){
             if(val.richText)val=val.richText.map(x=>x.text).join('');
             else if('formula' in val||'sharedFormula' in val){let f=cell.formula;
-              if(f){o.f=f.replace(/^=/,'');}else{val=val.result!==undefined?val.result:null;if(val&&val.error)val=val.error;}
+              if(f){o.f=f.replace(/^=/,'');let h=val.result;
+                if(h!==undefined&&h!==null)o.xv=h instanceof Date?dateToSerial(h):h.error?new XErr(h.error):typeof h==='object'?undefined:h;}else{val=val.result!==undefined?val.result:null;if(val&&val.error)val=val.error;}
               if(o.f!==undefined)val=null;}
             else if(val.hyperlink){link=val.hyperlink;val=typeof val.text==='string'?val.text:val.hyperlink;}
             else if(val.error){val=val.error;}
@@ -4782,7 +4844,7 @@ function mount(root,opts={}){
           const b=cell.border;if(b){const bd={};for(const [k,n] of [['t','top'],['r','right'],['b','bottom'],['l','left']])if(b[n]&&b[n].style)bd[k]=[BTYPES[b[n].style]?b[n].style:'thin',colorOf(b[n].color)||'#000000'];if(Object.keys(bd).length)st.bd=bd;}
           if(cell.numFmt&&cell.numFmt!=='General')st.fmt=cell.numFmt;
           {const pr=cell.protection;if(pr){if(pr.locked===false)st.lock=false;if(pr.hidden)st.hide=1;}
-           const nt=cell.note;if(nt){const t=typeof nt==='string'?nt:(nt.texts||[]).map(z=>z.text).join('');const mm=/^([^\n:]{1,40}):\n([\s\S]*)$/.exec(t);s.cm.push({r:rn-1,c:cn-1,author:mm?mm[1]:'Pengguna',text:mm?mm[2]:t,w:200,h:70,show:false});}}
+           const nt=cell.note;if(nt){const t=typeof nt==='string'?nt:(nt.texts||[]).map(z=>z.text).join('');const mm=/^([^\n:]{1,40}):\n([\s\S]*)$/.exec(t);s.cm.push({r:rn-1,c:cn-1,author:mm?mm[1]:'',text:mm?mm[2]:t,w:200,h:70,show:false});}}
           if(link)st.link=String(link);if(Object.keys(st).length)o.st=st;
           if(o.v!==null||o.f!==undefined||o.st)s.cells.set(key(rn-1,cn-1),o);
         });
@@ -4821,15 +4883,16 @@ function mount(root,opts={}){
         s.dv=arr.map(x=>x.r);}catch(e){}
       try{const sp=ws.sheetProtection;if(sp&&(sp.sheet===true||sp.sheet==='1'||sp.sheet===1)){const al=k=>sp[k]===true;s.prot={pw:null,h:null,o:{formatCells:al('formatCells'),formatCols:al('formatColumns'),formatRows:al('formatRows'),insCols:al('insertColumns'),insRows:al('insertRows'),delCols:al('deleteColumns'),delRows:al('deleteRows'),sort:al('sort'),filter:al('autoFilter'),objects:sp.objects===true}};}}catch(e){}
       const tc=ws.properties&&ws.properties.tabColor;if(tc)s.tab=colorOf(tc);
-      try{for(const cf of (ws.conditionalFormattings||[])){const p=cf.ref.split(':');const a=parseAddr(p[0]),b=parseAddr(p[1]||p[0]);if(!a||!b)continue;
+      try{for(const cf of (ws.conditionalFormattings||[])){if(/\s/.test(cf.ref.trim())){(s.cfRaw=s.cfRaw||[]).push(cf);continue;}const p=cf.ref.split(':');const a=parseAddr(p[0]),b=parseAddr(p[1]||p[0]);if(!a||!b)continue;
         for(const rl of cf.rules||[]){const fm={};const sty=rl.style||{};if(sty.fill){const c=colorOf(sty.fill.bgColor)||colorOf(sty.fill.fgColor);if(c)fm.fill=c;}if(sty.font){const c=colorOf(sty.font.color);if(c)fm.color=c;if(sty.font.bold)fm.b=1;}
-          const base={r1:a.r,c1:a.c,r2:b.r,c2:b.c,sh:s};
-          if(rl.type==='cellIs'){const op={greaterThan:'gt',lessThan:'lt',greaterThanOrEqual:'ge',lessThanOrEqual:'le',equal:'eq',between:'btw'}[rl.operator];if(op)s.cf.push({...base,type:'cell',op,a:isNaN(+rl.formulae[0])?String(rl.formulae[0]).replace(/^"|"$/g,''):+rl.formulae[0],b:rl.formulae[1]!==undefined?+rl.formulae[1]:undefined,fmt:fm});}
+          const base={r1:a.r,c1:a.c,r2:b.r,c2:b.c,sh:s,raw:rl},before=s.cf.length;
+          if(rl.type==='cellIs'){const op={greaterThan:'gt',lessThan:'lt',greaterThanOrEqual:'ge',lessThanOrEqual:'le',equal:'eq',notEqual:'ne',between:'btw',notBetween:'nbtw'}[rl.operator];if(op)s.cf.push({...base,type:'cell',op,a:isNaN(+rl.formulae[0])?String(rl.formulae[0]).replace(/^"|"$/g,''):+rl.formulae[0],b:rl.formulae[1]!==undefined?+rl.formulae[1]:undefined,fmt:fm});}
           else if(rl.type==='containsText')s.cf.push({...base,type:'text',a:rl.text,fmt:fm});
           else if(rl.type==='top10')s.cf.push({...base,type:rl.bottom?'bottom':'top',n:rl.rank||10,pct:!!rl.percent,fmt:fm});
           else if(rl.type==='aboveAverage')s.cf.push({...base,type:rl.aboveAverage===false?'below':'above',fmt:fm});
           else if(rl.type==='colorScale'){const cs=(rl.color||[]).map(colorOf).filter(Boolean);if(cs.length>=2)s.cf.push({...base,type:'scale',colors:cs});}
           else if(rl.type==='dataBar'){s.cf.push({...base,type:'bar',color:colorOf(rl.color)||'#638ec6'});}
+          if(s.cf.length===before)s.cf.push({...base,type:'raw',fmt:fm});   /* belum bisa ditampilkan, tetapi tetap disimpan */
         }}}catch(e){}
       sheets.push(s);
     }
@@ -4860,12 +4923,30 @@ function mount(root,opts={}){
       sheets.forEach(s=>{const rs=[];for(const [k,cl] of s.cells)if(cl.st&&cl.st.wrap)rs.push(Math.floor(k/MAXC));if(rs.length){const save=cur;cur=s;fitRows([...new Set(rs)].filter(r=>!(s.rh.ov.has(r))));cur=save;}if(s.filter){const save=cur;cur=s;applyFilter(true);cur=save;}});
       recalcAll();setName(file.name.replace(/\.(csv|tsv|txt|xlsm)$/i,'.xlsx'));updUndo();drawTabs();
       vp.scrollLeft=0;vp.scrollTop=0;select(0,0);
-    }catch(e){console.error(e);toast('Tidak bisa membuka berkas: '+e.message);}
+      const first=sheets.findIndex(s=>!s.state||s.state==='visible');if(first>0)switchSheet(first);
+      if(ext==='xlsx'||ext==='xlsm'){
+        await lib('jszip',()=>window.JSZip).catch(()=>{});
+        const lost=await OfficeNative.lossy(await file.arrayBuffer(),'xlsx',window.JSZip);
+        if(lost.length){setName(OfficeNative.copyName(file.name,'xlsx'));toast('Disimpan sebagai salinan agar asli aman. Belum didukung: '+lost.join(', '));}
+      }
+    }catch(e){console.error(e);setName(OfficeNative.copyName(file.name,'xlsx'));toast('Tidak bisa membuka berkas: '+e.message);}
   }
   function confirmNew(){
     const run=()=>{wb.conns=[];wb.names=[];wb.watch=[];wb.manual=false;wb.sheets=[newSheet('Sheet1')];wb.active=0;cur=wb.sheets[0];undoS=[];redoS=[];clip=null;dirty=false;setName('Buku1.xlsx');recalcAll();updUndo();drawTabs();vp.scrollLeft=0;vp.scrollTop=0;select(0,0);};
-    if(dirty)confirmDlg('Perubahan belum disimpan akan hilang. Lanjutkan membuat buku kerja baru?',run);else run();
+    guard('membuat buku kerja baru',run);
   }
+  function guard(aksi,next){
+    if(ed&&!commitEdit())return;   /* isian sel yang belum di-Enter ikut dihitung */
+    if(dirty)confirmDlg(`Perubahan belum disimpan akan hilang. Lanjutkan ${aksi}?`,next);else next();
+  }
+  /* di Android, simpan baru dianggap berhasil setelah office:done (dialog nama bisa dibatalkan) */
+  let pending=null;
+  const saved=e=>{
+    if(!root.isConnected){removeEventListener('office:done',saved);return;}
+    if(pending&&e.detail===pending.fn){if(undoS[undoS.length-1]===pending.top)dirty=false;pending=null;}
+  };
+  addEventListener('office:done',saved);
+  addEventListener('beforeunload',function f(e){if(!root.isConnected){removeEventListener('beforeunload',f);return;}if(dirty){e.preventDefault();e.returnValue='';}});
   const dl=(blob,fn)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Tersimpan: '+fn);};
   async function saveXlsx(){
     try{
@@ -4873,7 +4954,7 @@ function mount(root,opts={}){
       await lib('exceljs',()=>window.ExcelJS);
       const w=new ExcelJS.Workbook();w.creator='Office Web';let unsup=0;
       for(const s of wb.sheets){
-        const ws=w.addWorksheet(s.name,{properties:s.tab?{tabColor:{argb:argb(s.tab)}}:{},views:[{...(s.freeze&&(s.freeze.r||s.freeze.c)?{state:'frozen',xSplit:s.freeze.c,ySplit:s.freeze.r}:{}),showGridLines:s.grid!==false,showRowColHeaders:s.head!==false}]});
+        const ws=w.addWorksheet(s.name,{state:s.state||'visible',properties:s.tab?{tabColor:{argb:argb(s.tab)}}:{},views:[{...(s.freeze&&(s.freeze.r||s.freeze.c)?{state:'frozen',xSplit:s.freeze.c,ySplit:s.freeze.r}:{}),showGridLines:s.grid!==false,showRowColHeaders:s.head!==false}]});
         if(s.cw.def!==DW)ws.properties.defaultColWidth=(s.cw.def-5)/7;
         {const P=s.page||newPage();
           ws.pageSetup={paperSize:{A4:9,A3:8,A5:11,Letter:1,Legal:5}[P.paper]||9,orientation:P.orient==='landscape'?'landscape':'portrait',margins:{left:P.m.l,right:P.m.r,top:P.m.t,bottom:P.m.b,header:.3,footer:.3},showGridLines:!!P.pg,showRowColHeaders:!!P.ph,
@@ -4885,7 +4966,7 @@ function mount(root,opts={}){
         for(const r of s.rh.hid)ws.getRow(r+1).hidden=true;
         for(const [k,cl] of s.cells){
           const r=Math.floor(k/MAXC),c=k%MAXC,x=ws.getCell(r+1,c+1);
-          if(cl.f!==undefined&&cl.f!==null){const v=rawVal(wb,s,r,c);x.value={formula:cl.f,result:isErr(v)?{error:v.code}:v};}
+          if(cl.f!==undefined&&cl.f!==null){const v=rawVal(wb,s,r,c);x.value={formula:cl.f.replace(/(^|[^\w.])(FILTER|SORT|UNIQUE)\(/gi,(m,p,n)=>p+(n.toUpperCase()==='UNIQUE'?'_xlfn.':'_xlfn._xlws.')+n.toUpperCase()+'('),result:isErr(v)?{error:v.code}:v};}
           else if(cl.v!==null&&cl.v!==undefined)x.value=cl.v;
           if(cl.st&&cl.st.link&&(cl.f===undefined||cl.f===null))x.value={text:String(cl.v??''),hyperlink:cl.st.link};
           const st=cl.st;if(!st)continue;
@@ -4915,15 +4996,17 @@ function mount(root,opts={}){
         }
         for(const g of (s.og?s.og.rows:[])){for(let r=g.a;r<=Math.min(g.b,g.a+100000);r++){const row=ws.getRow(r+1);row.outlineLevel=(row.outlineLevel||0)+1;}}
         for(const g of (s.og?s.og.cols:[])){for(let c=g.a;c<=Math.min(g.b,g.a+2000);c++){const col=ws.getColumn(c+1);col.outlineLevel=(col.outlineLevel||0)+1;}}
-        for(const cm of s.cm)try{ws.getCell(cm.r+1,cm.c+1).note=cm.author+':\n'+cm.text;}catch(e){}
+        for(const cm of s.cm)try{ws.getCell(cm.r+1,cm.c+1).note=cm.author?cm.author+':\n'+cm.text:cm.text;}catch(e){}
         if(s.prot){const o=s.prot.o;try{await ws.protect(s.prot.pw||'',{selectLockedCells:true,selectUnlockedCells:true,formatCells:!!o.formatCells,formatColumns:!!o.formatCols,formatRows:!!o.formatRows,insertColumns:!!o.insCols,insertRows:!!o.insRows,deleteColumns:!!o.delCols,deleteRows:!!o.delRows,sort:!!o.sort,autoFilter:!!o.filter,objects:!!o.objects});}catch(e){}}
         for(const m of s.merges)try{ws.mergeCells(m.r1+1,m.c1+1,m.r2+1,m.c2+1);}catch(e){}
         if(s.filter)ws.autoFilter={from:{row:s.filter.r1+1,column:s.filter.c1+1},to:{row:s.filter.r2+1,column:s.filter.c2+1}};
+        for(const cf of s.cfRaw||[])try{ws.addConditionalFormatting(cf);}catch(e){}
         for(const rl of s.cf){
           const ref=addr(rl.r1,rl.c1)+':'+addr(rl.r2,rl.c2);
           const sty=rl.fmt?{...(rl.fmt.fill?{fill:{type:'pattern',pattern:'solid',bgColor:{argb:argb(rl.fmt.fill)}}}:{}),font:{...(rl.fmt.color?{color:{argb:argb(rl.fmt.color)}}:{}),...(rl.fmt.b?{bold:true}:{})}}:undefined;
           let rule=null;
-          if(rl.type==='cell'&&typeof rl.a!=='string')rule={type:'cellIs',operator:{gt:'greaterThan',lt:'lessThan',ge:'greaterThanOrEqual',le:'lessThanOrEqual',eq:'equal',btw:'between'}[rl.op],formulae:rl.op==='btw'?[rl.a,rl.b]:[rl.a],style:sty};
+          if(rl.raw)rule=rl.raw;
+          else if(rl.type==='cell'&&typeof rl.a!=='string')rule={type:'cellIs',operator:{gt:'greaterThan',lt:'lessThan',ge:'greaterThanOrEqual',le:'lessThanOrEqual',eq:'equal',btw:'between'}[rl.op],formulae:rl.op==='btw'?[rl.a,rl.b]:[rl.a],style:sty};
           else if(rl.type==='text')rule={type:'containsText',operator:'containsText',text:rl.a,style:sty};
           else if(rl.type==='top'||rl.type==='bottom')rule={type:'top10',rank:rl.n,percent:!!rl.pct,bottom:rl.type==='bottom',style:sty};
           else if(rl.type==='above'||rl.type==='below')rule={type:'aboveAverage',aboveAverage:rl.type==='above',style:sty};
@@ -4934,15 +5017,19 @@ function mount(root,opts={}){
         }
       }
       try{for(const n of wb.names){const t=nameTarget(n);if(t&&/^[^!]+![$A-Za-z0-9:']+$/.test(n.ref.slice(1)))w.definedNames.add(n.ref.slice(1),n.name);}}catch(e){}
+      const vis=Math.max(0,wb.sheets.findIndex(s=>!s.state||s.state==='visible'));
+      w.views=[{x:0,y:0,width:20000,height:10000,firstSheet:0,activeTab:vis,visibility:'visible'}];
       const buf=await w.xlsx.writeBuffer();
-      dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),/\.xlsx$/i.test(name)?name:name.replace(/\.[^.]+$/,'')+'.xlsx');
-      dirty=false;
+      const fn=/\.xlsx$/i.test(name)?name:name.replace(/\.[^.]+$/,'')+'.xlsx';
+      pending={fn,top:undoS[undoS.length-1]};
+      dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),fn);
+      if(!(window.OfficeNative&&OfficeNative.isNative)){dirty=false;pending=null;}
       if(unsup)setTimeout(()=>toast(unsup+' objek (bagan, bentuk, kotak teks, atau sparkline) belum bisa disimpan ke .xlsx dan tidak ikut tersimpan.'),600);
     }catch(e){console.error(e);toast('Gagal menyimpan: '+e.message);}
   }
   function saveCsv(){
     const u=usedRange(cur);const lines=[];
-    if(u.any)for(let r=0;r<=u.r2;r++){const row=[];for(let c=0;c<=u.c2;c++){const cl=cellAt(cur,r,c);const v=cl?cellVal(cur,r,c):null;let t=v===null?'':typeof v==='number'?String(v):fmtValue(v,cl&&cl.st&&cl.st.fmt).t;row.push(/[",\n;]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t);}lines.push(row.join(','));}
+    if(u.any)for(let r=0;r<=u.r2;r++){const row=[];for(let c=0;c<=u.c2;c++){const cl=cellAt(cur,r,c);const v=cl?cellVal(cur,r,c):null;let t=v===null?'':typeof v==='number'?String(v).replace(/^(-?[1-9]\d{0,2}\.\d{3})$/,'$10'):fmtValue(v,cl&&cl.st&&cl.st.fmt).t;row.push(/[",\n;]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t);}lines.push(row.join(','));}
     dl(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),name.replace(/\.[^.]+$/,'')+'.csv');
   }
   const printCell=(r,c,gl)=>{

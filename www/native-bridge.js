@@ -9,6 +9,73 @@
 (function(){
   const C = window.Capacitor;
   const N = window.OfficeNative = { isNative:false, access:false, paths:{}, toast:function(m){ console.log(m); } };
+
+  /* --- Pengaman: jangan menimpa berkas asli yang isinya tidak bisa disimpan utuh --- */
+  N.copyName = function(name, ext){
+    const out = String(name || 'Dokumen').replace(/\.[A-Za-z0-9]{1,5}$/, '') + ' (salinan).' + ext;
+    /* lupakan lokasi lama agar simpan pertama bertanya nama dan membuat berkas baru */
+    delete N.paths[out.toLowerCase()];
+    if (N.named) delete N.named[out.toLowerCase()];
+    return out;
+  };
+  /* daftar isi yang akan hilang saat disimpan ulang; [] = tidak terdeteksi */
+  N.lossy = async function(buf, kind, JSZip){
+    try{
+      const zip = await JSZip.loadAsync(buf), files = Object.keys(zip.files), found = [];
+      const has = re => files.some(f => re.test(f));
+      const text = async re => (await Promise.all(files.filter(f => re.test(f)).map(f => zip.file(f).async('string')))).join('');
+      const check = (xml, list) => list.forEach(([label, re]) => { if (re.test(xml)) found.push(label); });
+      if (kind === 'docx'){
+        check(await text(/^word\/document\.xml$/), [
+          ['format huruf', /<w:(color|sz|rFonts|u|highlight)[ \/>]/], ['perataan/indentasi', /<w:(jc|ind)[ \/>]/],
+          ['pemisah halaman', /w:type="page"|<w:pageBreakBefore/], ['warna sel', /<w:shd[ \/>]/],
+          ['perubahan terlacak', /<w:(ins|del) /], ['kotak teks/bentuk', /<w:txbxContent|<wps:wsp/],
+          ['daftar isi/bidang', /<w:(fldChar|fldSimple)[ \/>]/], ['bagian ganda', /<w:sectPr[\s\S]*<w:sectPr/]]);
+        /* format yang datang dari styles.xml: hanya gaya yang benar-benar dipakai (beserta induknya) dan bawaan dokumen */
+        const sx = await text(/^word\/styles\.xml$/);
+        if (sx){
+          const used = await text(/^word\/(document|header\d*|footer\d*|footnotes|endnotes|numbering)\.xml$/);
+          const fmt = /<w:(color|sz|rFonts|u|highlight|b|i|caps|smallCaps|strike|dstrike|vertAlign|jc|ind|spacing|shd|numPr|pBdr|tblBorders|pageBreakBefore)[ \/>]/;
+          const styles = {}, todo = [...used.matchAll(/<w:(?:pStyle|rStyle|tblStyle) [^>]*w:val="([^"]*)"/g)].map(m => m[1]);
+          for (const [xml] of sx.matchAll(/<w:style\b[^>]*?(?:\/>|>[\s\S]*?<\/w:style>)/g)){
+            const head = xml.slice(0, xml.indexOf('>') + 1), id = (/w:styleId="([^"]*)"/.exec(head) || [])[1];
+            styles[id] = xml;
+            if (/w:default="(1|true|on)"/.test(head)) todo.push(id);
+          }
+          const seen = new Set();
+          let hit = fmt.test((/<w:docDefaults>[\s\S]*?<\/w:docDefaults>/.exec(sx) || [''])[0]);
+          while (!hit && todo.length){
+            const id = todo.pop(), xml = styles[id];
+            if (!xml || seen.has(id)) continue;
+            seen.add(id); hit = fmt.test(xml);
+            const up = /<w:basedOn [^>]*w:val="([^"]*)"/.exec(xml);
+            if (up) todo.push(up[1]);
+          }
+          if (hit) found.push('format dari style');
+        }
+        if (has(/^word\/(comments|footnotes|endnotes)\.xml$/) && /<w:(commentReference|footnoteReference|endnoteReference)/.test(await text(/^word\/document\.xml$/))) found.push('komentar/catatan kaki');
+        if (has(/^word\/charts\//)) found.push('bagan');
+      } else {
+        if (has(/^xl\/charts\//)) found.push('bagan');
+        if (has(/^xl\/pivotTables\//)) found.push('tabel pivot');
+        if (has(/^xl\/tables\//)) found.push('tabel terformat');
+        if (has(/vbaProject\.bin$/)) found.push('makro');
+        if (has(/^xl\/(slicers|externalLinks)\//)) found.push('slicer/tautan eksternal');
+        /* yang diratakan atau tidak ditulis ulang oleh pembaca/penulis .xlsx aplikasi ini */
+        if (has(/^xl\/threadedComments\//)) found.push('komentar berutas');
+        check(await text(/^xl\/(sharedStrings\.xml|worksheets\/[^/]+\.xml)$/), [['format campuran dalam sel', /<(?:\w+:)?(si|is)>\s*<(?:\w+:)?r>/]]);
+        check(await text(/^xl\/worksheets\/[^/]+\.xml$/), [['header/footer cetak', /<(?:\w+:)?(odd|even|first)(Header|Footer)>[^<]/]]);
+        check(await text(/^xl\/styles\.xml$/), [
+          ['garis diagonal', /<(?:\w+:)?diagonal\b[^>]*\bstyle=/],
+          ['isian pola/gradasi', /<(?:\w+:)?gradientFill\b|patternType="(?!none"|solid"|gray125")/],
+          ['teks susut otomatis', /shrinkToFit="(1|true)"/]]);
+        check(await text(/^xl\/drawings\/[^/]+\.xml$/), [['bentuk/kotak teks', /<(xdr:)?(sp|grpSp|cxnSp)[ >]/]]);
+        check(await text(/^xl\/worksheets\/[^/]+\.xml$/), [['sparkline', /sparklineGroup/], ['rumus array dinamis', /<f[^>]*>[^<]*\b(FILTER|SORT|UNIQUE)\(/], ['pemformatan bersyarat lanjutan', /x14:conditionalFormatting/]]);
+      }
+      return found;
+    }catch(e){ return ['isi yang tidak bisa diperiksa']; }
+  };
+
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
 
   const reg = n => (C.registerPlugin ? C.registerPlugin(n) : (C.Plugins && C.Plugins[n]));
@@ -108,6 +175,7 @@
         toast('Tersimpan di Download: ' + finalName);
       }
       N.named[key] = true; N.named[finalName.toLowerCase()] = true;
+      window.dispatchEvent(new CustomEvent('office:done', { detail: name }));
       if (finalName !== name) window.dispatchEvent(new CustomEvent('office:renamed', { detail: { from: name, to: finalName } }));
     }catch(e){ toast('Gagal menyimpan: ' + (e && e.message || e)); }
   }

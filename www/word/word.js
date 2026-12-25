@@ -4,7 +4,7 @@ const CDN={
   mammoth:'lib/mammoth.browser.min.js',
   docx:'lib/docx.iife.js',
   jszip:'lib/jszip.min.js',
-  docxio:'word/docx-io.js',
+  docxio:'word/docx-io.js',docxread:'word/docx-read.js',clean:'word/sanitize.js',
   omml:'word/omml.js',
   eqedit:'word/eqedit.js'
 };
@@ -624,11 +624,12 @@ function mount(root,opts={}){
   function setZoom(v){zoom=v;sheet.style.zoom=ruler.style.zoom=v/100;$('.zr').value=v;$('.zv').textContent=v+'%';place();}
 
   /* berkas */
-  const setContent=h=>{page.innerHTML=h||'<p><br></p>';pick(null);stats();};
+  const setContent=h=>{page.innerHTML=(h&&window.WordClean(h))||'<p><br></p>';pick(null);stats();};
   async function openFile(file){
     const ext=file.name.split('.').pop().toLowerCase();
     try{
-      hdr=ftr='';
+      await lib('clean',()=>window.WordClean);
+      hdr=ftr='';cfg.hf={};
       if(ext==='docx'){
         const buf=await file.arrayBuffer();
         await lib('mammoth',()=>window.mammoth);
@@ -637,13 +638,15 @@ function mount(root,opts={}){
           await lib('jszip',()=>window.JSZip);await lib('omml',()=>window.WordMath);
           const pr=await WordMath.prepare(buf,window.JSZip);mbuf=pr.buf;maths=pr.maths;
         }catch(e){mbuf=buf;maths=[];toast('Rumus tidak terbaca: '+e.message);}
-        let html=(await mammoth.convertToHtml({arrayBuffer:mbuf})).value;
+        let html;
+        try{await lib('jszip',()=>window.JSZip);await lib('docxread',()=>window.WordRead);html=await WordRead.read(mbuf,window.JSZip);}
+        catch(e){html=(await mammoth.convertToHtml({arrayBuffer:mbuf})).value;toast('Format asli tidak terbaca: '+e.message);}
         if(maths.length)html=window.WordMath.inject(html,maths);
         setContent(html);
         try{  /* header, footer, dan tata letak halaman asli dibaca terpisah dari isi */
           await lib('jszip',()=>window.JSZip);await lib('docxio',()=>window.WordDocx);
           const r=await WordDocx.readDocx(buf,window.JSZip);
-          hdr=r.hdr;ftr=r.ftr;
+          hdr=r.hdr;ftr=r.ftr;cfg.hf=r.hf;
           if(r.size){cfg.size=r.size;cfg.land=r.land;}
           if(r.m)cfg.m=r.m;
           cfg.cols=r.cols||1;
@@ -651,19 +654,70 @@ function mount(root,opts={}){
         apply();
       }
       else if(ext==='txt'){setContent((await file.text()).split(/\n/).map(l=>'<p>'+(esc(l)||'<br>')+'</p>').join(''));}
-      else setContent(new DOMParser().parseFromString(await file.text(),'text/html').body.innerHTML);
+      else setContent(new DOMParser().parseFromString(await file.text(),'text/html').body.innerHTML);   /* dibersihkan di setContent */
       setName(file.name.replace(/\.(html?|txt)$/i,'.docx'));
-    }catch(e){toast('Tidak bisa membuka berkas: '+e.message);}
+      if(ext==='docx'){
+        await lib('jszip',()=>window.JSZip).catch(()=>{});
+        const lost=await OfficeNative.lossy(await file.arrayBuffer(),'docx',window.JSZip);
+        if(lost.length){setName(OfficeNative.copyName(file.name,'docx'));toast('Disimpan sebagai salinan agar asli aman. Belum didukung: '+lost.join(', '));}
+      }
+    }catch(e){setName(OfficeNative.copyName(file.name,'docx'));toast('Tidak bisa membuka berkas: '+e.message);}
   }
+  /* ===== penanda perubahan, konfirmasi, draf otomatis ===== */
+  let saved=null,dirty=false,pending=null,timer=0,off=true,queue=Promise.resolve();   /* off: draf belum boleh ditulis */
+  const sig=()=>[cleanHTML().replace(/ class="(sel)?"| sel(?=")/g,''),hdr,ftr,JSON.stringify(cfg),paper.style.background].join('\u0001');
+  const idb=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('alethra-word',1);
+    o.onupgradeneeded=()=>o.result.createObjectStore('d');o.onerror=()=>no(o.error);
+    o.onsuccess=()=>{const db=o.result,t=db.transaction('d',mode),r=fn(t.objectStore('d'));
+      t.oncomplete=()=>{db.close();ok(r.result);};t.onerror=t.onabort=()=>{db.close();no(t.error);};};});
+  let warned=false;
+  const draft=(mode,fn)=>queue=queue.then(()=>idb(mode,fn)).catch(()=>{if(!warned){warned=true;toast('Draf otomatis tidak bisa disimpan');}});
+  function check(){
+    clearTimeout(timer);timer=0;if(off||saved===null)return;
+    const now=sig();dirty=now!==saved;$('.fn').classList.toggle('dirty',dirty);
+    if(dirty){const d={name,html:cleanHTML(),hdr,ftr,cfg:JSON.parse(JSON.stringify(cfg)),bg:paper.style.background,at:Date.now()};draft('readwrite',s=>s.put(d,'draft'));}
+    else draft('readwrite',s=>s.delete('draft'));
+  }
+  const mark=()=>{saved=sig();off=false;dirty=false;$('.fn').classList.remove('dirty');};
+  function ask(msg,buttons){
+    const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:999;background:#0006;display:flex;align-items:center;justify-content:center;padding:16px';
+    const box=document.createElement('div');box.style.cssText='background:#fff;color:#222;padding:18px;border-radius:8px;max-width:340px;font:14px sans-serif';
+    box.textContent=msg;const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px';
+    for(const[label,fn]of buttons){const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:8px 12px';b.onclick=()=>{m.remove();if(fn)fn();};row.appendChild(b);}
+    box.appendChild(row);m.appendChild(box);$('.wd').appendChild(m);
+  }
+  function guard(next){
+    check();if(!dirty)return next();
+    ask('Perubahan pada dokumen ini belum disimpan.',[['Batal'],['Buang perubahan',()=>next(true)],['Simpan dulu',saveDocx]]);
+  }
+  const savedNow=()=>{if(pending!==null){saved=pending;pending=null;check();}};
+  async function begin(){
+    mark();off=true;
+    const d=await idb('readonly',s=>s.get('draft')).catch(()=>null);
+    const go=async()=>{if(opts.file)await openFile(opts.file);mark();focus();};
+    if(!d)return go();
+    ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`,[
+      ['Buang draf',()=>{draft('readwrite',s=>s.delete('draft'));go();}],
+      ['Pulihkan',async()=>{await lib('clean',()=>window.WordClean);setName(d.name);hdr=WordClean(d.hdr);ftr=WordClean(d.ftr);Object.assign(cfg,d.cfg);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=WordClean(cfg.hf[k]);paper.style.background=d.bg;setContent(d.html);apply();saved='';off=false;check();}]]);
+  }
+  const alive=()=>{if(root.isConnected)return true;check();off=true;
+    removeEventListener('office:done',gDone);removeEventListener('pagehide',flush);removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',flush);mo.disconnect();return false;};
+  const gDone=()=>{if(alive())savedNow();},flush=()=>{if(alive())check();},unload=e=>{if(alive()){check();if(dirty){e.preventDefault();e.returnValue='';}}};
+  const mo=new MutationObserver(()=>{if(!timer)timer=setTimeout(check,1500);});
+  mo.observe($('.wd'),{subtree:true,childList:true,characterData:true,attributes:true});
+  addEventListener('office:done',gDone);addEventListener('pagehide',flush);addEventListener('beforeunload',unload);document.addEventListener('visibilitychange',flush);
+  const watch=setInterval(()=>{if(!alive())clearInterval(watch);},1000);
+  const st0=document.createElement('style');st0.textContent='.wd .fn.dirty::before{content:"\\25CF  "}';root.appendChild(st0);
+
   async function saveDocx(){
     try{
       pick(null);if(eqc)eqc.hide();await lib('docx',()=>window.docx);await lib('docxio',()=>window.WordDocx);
       if(page.querySelector('.eq[data-omml]'))await lib('jszip',()=>window.JSZip);   /* perlu untuk menyimpan rumus */
-      const bs=$('[data-s=bsty]').value;
-      const blob=await WordDocx.toBlob({JSZip:window.JSZip,page,name,cfg,D,hdr,ftr,rtl:page.dir==='rtl',lineNumbers:page.classList.contains('ln'),
+      const bs=$('[data-s=bsty]').value,snap=sig();
+      const blob=await WordDocx.toBlob({JSZip:window.JSZip,page,name,cfg,D,hdr,ftr,hfx:cfg.hf,rtl:page.dir==='rtl',lineNumbers:page.classList.contains('ln'),
         border:bs?{style:bs,w:+$('[data-s=bw]').value,color:$('[data-s=bcol]').value}:null,pageColor:paper.style.background});
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-      a.download=/\.docx$/i.test(name)?name:name+'.docx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Tersimpan: '+a.download);
+      a.download=/\.docx$/i.test(name)?name:name+'.docx';pending=snap;a.click();if(!(window.OfficeNative&&OfficeNative.isNative))savedNow();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Tersimpan: '+a.download);
     }catch(e){toast('Gagal menyimpan: '+e.message);}
   }
 
@@ -723,40 +777,44 @@ function printDoc(){
 
 /* ===== Header, Footer, Nomor Halaman, tanda sudut tiap halaman ===== */
 let hdr='',ftr='';
+/* varian: cfg.hf = {t: halaman pertama beda, e: ganjil/genap beda, h1,f1: pertama, h2,f2: genap} */
+const hfVar=k=>{const x=cfg.hf||{};return x.t&&k===0?'1':x.e&&k%2===1?'2':'';};
+const hfGet=(t,v)=>v?(cfg.hf[t+v]||''):t==='h'?hdr:ftr;
+const hfPut=(t,v,html)=>{if(v)cfg.hf[t+v]=html;else if(t==='h')hdr=html;else ftr=html;};
 const pnHTML=(html,k,n)=>{const t=document.createElement('div');t.innerHTML=html;t.querySelectorAll('.pn').forEach(x=>x.textContent=k+1);t.querySelectorAll('.pt').forEach(x=>x.textContent=n);return t.innerHTML;};
 function renderHF(n,G){
   const L=$('.hfl');if(!L||L.contains(document.activeElement))return;
   const[w,h]=dims(),[mt,mr,mb,ml]=cfg.m;let o='';
   const cm=(x,y,bw)=>`<i class="cm" style="left:${x}px;top:${y}px;border-width:${bw}"></i>`;
   for(let k=0;k<n;k++){
-    const b=k*(h+G),bx=`left:${ml}px;width:${Math.max(40,w-ml-mr)}px;`;
+    const v=hfVar(k),b=k*(h+G),bx=`left:${ml}px;width:${Math.max(40,w-ml-mr)}px;`;
     o+=cm(ml-30,b+mt-30,'0 1px 1px 0')+cm(w-mr,b+mt-30,'0 0 1px 1px')+cm(ml-30,b+h-mb,'1px 1px 0 0')+cm(w-mr,b+h-mb,'1px 0 0 1px');
-    o+=`<div class="hf" data-t="h" contenteditable="true" data-ph="Header" style="${bx}top:${b+36}px;max-height:${Math.max(20,mt-44)}px">${pnHTML(hdr,k,n)}</div>`;
-    o+=`<div class="hf" data-t="f" contenteditable="true" data-ph="Footer" style="${bx}top:${b+h-mb+14}px;max-height:${Math.max(20,mb-20)}px">${pnHTML(ftr,k,n)}</div>`;
+    o+=`<div class="hf" data-t="h" data-v="${v}" data-k="${k}" contenteditable="true" data-ph="${['Header','Header hal. pertama','Header hal. genap'][+v]}" style="${bx}top:${b+36}px;max-height:${Math.max(20,mt-44)}px">${pnHTML(hfGet('h',v),k,n)}</div>`;
+    o+=`<div class="hf" data-t="f" data-v="${v}" data-k="${k}" contenteditable="true" data-ph="${['Footer','Footer hal. pertama','Footer hal. genap'][+v]}" style="${bx}top:${b+h-mb+14}px;max-height:${Math.max(20,mb-20)}px">${pnHTML(hfGet('f',v),k,n)}</div>`;
   }
   L.innerHTML=o;
 }
 $('.hfl').addEventListener('input',e=>{
   const el=e.target.closest('.hf');if(!el)return;
   const c=el.cloneNode(true);c.querySelectorAll('.pn,.pt').forEach(x=>x.textContent='#');
-  const html=c.innerHTML==='<br>'?'':c.innerHTML;if(el.dataset.t==='h')hdr=html;else ftr=html;
-  [...$('.hfl').querySelectorAll(`.hf[data-t="${el.dataset.t}"]`)].forEach((o,k)=>{if(o!==el)o.innerHTML=pnHTML(html,k,pgCount);});
+  const html=c.innerHTML==='<br>'?'':c.innerHTML;hfPut(el.dataset.t,el.dataset.v,html);
+  $('.hfl').querySelectorAll(`.hf[data-t="${el.dataset.t}"][data-v="${el.dataset.v}"]`).forEach(o=>{if(o!==el)o.innerHTML=pnHTML(html,+o.dataset.k,pgCount);});
 });
 const HFT={blank:'<div><br></div>',title:()=>`<div style="text-align:center">${esc(name.replace(/\.docx$/i,''))}</div>`,three:'<div style="display:flex;justify-content:space-between"><span>[Kiri]</span><span>[Tengah]</span><span>[Kanan]</span></div>'};
 const redoHF=()=>renderHF(pgCount,cfg.cols>1?0:PG_GAP);
 function setHF(t,v){
   if(!v)return;const html=v==='rm'?'':typeof HFT[v]==='function'?HFT[v]():HFT[v];
-  if(t==='h')hdr=html;else ftr=html;redoHF();
+  hfPut(t,'',html);if(v==='rm'){if(cfg.hf){delete cfg.hf[t+'1'];delete cfg.hf[t+'2'];}}else if(cfg.hf&&cfg.hf.e)hfPut(t,'2',html);redoHF();
   const el=$(`.hf[data-t="${t}"]`);if(el&&html){el.scrollIntoView({block:'center'});el.focus();}
 }
 const PNM={bc:['f','center'],br:['f','right'],bl:['f','left'],tr:['h','right'],pc:['f','center',1]};
 function pageNum(v){
   if(!v)return;
   const strip=html=>{const d=document.createElement('div');d.innerHTML=html;[...d.children].forEach(c=>{if(c.querySelector('.pn')||c.classList.contains('pn'))c.remove();});return d.innerHTML;};
-  if(v==='rm'){hdr=strip(hdr);ftr=strip(ftr);}
+  if(v==='rm'){hdr=strip(hdr);ftr=strip(ftr);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=strip(cfg.hf[k]);}
   else{const[t,al,tot]=PNM[v],pn='<span class="pn" contenteditable="false">#</span>',
     row=`<div style="text-align:${al}">${tot?`Halaman ${pn} dari <span class="pt" contenteditable="false">#</span>`:pn}</div>`;
-    if(t==='h')hdr=strip(hdr)+row;else ftr=strip(ftr)+row;}
+    hfPut(t,'',strip(hfGet(t,''))+row);if(cfg.hf&&cfg.hf.e)hfPut(t,'2',strip(hfGet(t,'2'))+row);}
   redoHF();
 }
 
@@ -969,8 +1027,8 @@ function bib(){
     menu(){menu.hidden=!menu.hidden;},
     eq(){eqLoad().then(c=>c.openNew()).catch(eqFail);},
     eqedit(){eqLoad().then(c=>c.editCurrent()).catch(eqFail);},
-    new(){setName('Dokumen1.docx');hdr=ftr='';setContent('');focus();},
-    open(){fin.click();},save:saveDocx,print(){pick(null);if(eqc)eqc.hide();printDoc();},home(){opts.onHome&&opts.onHome();},
+    new(){guard(()=>{setName('Dokumen1.docx');hdr=ftr='';cfg.hf={};setContent('');apply();mark();focus();});},
+    open(){guard(()=>fin.click());},save:saveDocx,print(){pick(null);if(eqc)eqc.hide();printDoc();},home(){guard(()=>{off=true;draft('readwrite',s=>s.delete('draft'));opts.onHome&&opts.onHome();});},
     async paste(){focus();try{document.execCommand('insertText',false,await navigator.clipboard.readText());}catch{toast('Gunakan Ctrl+V untuk menempel');}},
     painter(){painting={bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline'),
       font:(document.queryCommandValue('fontName')||'Calibri').replace(/["']/g,''),size:curSize(),color:document.queryCommandValue('foreColor')};toast('Pilih teks untuk menerapkan format');},
@@ -1461,7 +1519,7 @@ function bib(){
   $('.desk').addEventListener('mousedown',()=>menu.hidden=true);
   $('.zr').oninput=e=>{autoFit=false;setZoom(+e.target.value);};
   if(window.ResizeObserver){let rt=0;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!root.isConnected)return;if(autoFit)fit();},80);}).observe(desk);}
-  fin.onchange=()=>{if(fin.files[0])openFile(fin.files[0]);fin.value='';};
+  fin.onchange=()=>{if(fin.files[0])openFile(fin.files[0]).then(()=>{mark();check();});fin.value='';};
   $('.img').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>exec('insertImage',r.result);r.readAsDataURL(f);e.target.value='';};
   page.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.eq'))eqLoad().then(c=>c.tap(e)).catch(eqFail);});
   page.addEventListener('input',stats);
@@ -1483,7 +1541,7 @@ function bib(){
   setName(opts.file?opts.file.name:'Dokumen1.docx');
   setContent('');apply();
   applyDesign(store.get('design',{}));setSel('cstyle',cstyle);
-  if(opts.file)openFile(opts.file);else focus();
+  begin();
 }
 
 window.Apps=window.Apps||{};

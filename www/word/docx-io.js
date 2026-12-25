@@ -354,8 +354,12 @@ async function toBlob(c){
   if(colCount>1)props.column={count:colCount,space:colSpace,equalWidth:true};
   if(c.lineNumbers)props.lineNumbers={countBy:1,restart:X.LineNumberRestartFormat.CONTINUOUS};
   const section={properties:props,children:body};
-  if(header)section.headers={default:header};
-  if(footer)section.footers={default:footer};
+  const x=c.hfx||{},hs1={},fs1={};
+  const put=(o,k,p)=>{if(p)o[k]=p;};
+  put(hs1,'default',header);put(fs1,'default',footer);
+  if(x.t){props.titlePage=true;put(hs1,'first',hf(x.h1,X.Header));put(fs1,'first',hf(x.f1,X.Footer));}
+  if(x.e){put(hs1,'even',hf(x.h2,X.Header));put(fs1,'even',hf(x.f2,X.Footer));}
+  section.headers=hs1;section.footers=fs1;
 
   const docOpts={
     creator:'Office Web',title:(c.name||'Dokumen').replace(/\.docx$/i,''),
@@ -364,7 +368,8 @@ async function toBlob(c){
       heading1:hs(32,hc,240),heading2:hs(26,hc,40),heading3:hs(24,'1F3763',40)
     }},
     numbering:{config:[{reference:'ul',levels:lvls(false)},{reference:'ol',levels:lvls(true)}]},
-    sections:[section]
+    sections:[section],
+    evenAndOddHeaderAndFooters:!!x.e
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
@@ -400,7 +405,7 @@ async function readDocx(buf,JSZip,DP){
     for(const seg of target.split('/')){if(seg==='..')parts.pop();else if(seg!=='.')parts.push(seg);}
     return parts.join('/');
   };
-  const res={hdr:'',ftr:'',size:null,land:false,m:null,cols:1};
+  const res={hdr:'',ftr:'',hf:{},size:null,land:false,m:null,cols:1};
   const doc=await parse('word/document.xml');if(!doc)return res;
   const bodyEl=doc.getElementsByTagNameNS(W_NS,'body')[0];if(!bodyEl)return res;
   const sect=kid(bodyEl,'sectPr')||[...doc.getElementsByTagNameNS(W_NS,'sectPr')].pop();
@@ -510,9 +515,16 @@ async function readDocx(buf,JSZip,DP){
     while(lines.length&&lines[0]==='<div><br></div>')lines.shift();
     return lines.join('');
   }
-  const pick=name=>kids(sect,name).find(r=>(wa(r,'type')||'default')==='default');
+  const pick=(name,type='default')=>kids(sect,name).find(r=>(wa(r,'type')||'default')===type);
   res.hdr=await partHTML(pick('headerReference'));
   res.ftr=await partHTML(pick('footerReference'));
+  /* halaman pertama (titlePg di sectPr) dan genap (evenAndOddHeaders di settings.xml) */
+  const flag=el=>!!el&&!/^(0|false|off)$/.test(wa(el,'val')||'');
+  const set=await parse('word/settings.xml');
+  res.hf.t=flag(kid(sect,'titlePg'));res.hf.e=flag(set&&set.getElementsByTagNameNS(W_NS,'evenAndOddHeaders')[0]);
+  for(const [on,v,type] of [[res.hf.t,'1','first'],[res.hf.e,'2','even']])if(on){
+    res.hf['h'+v]=await partHTML(pick('headerReference',type));res.hf['f'+v]=await partHTML(pick('footerReference',type));
+  }
   return res;
 }
 
