@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FilesPlugin.class);
         registerPlugin(TtsPlugin.class);
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(ScreenPlugin.class);
         super.onCreate(savedInstanceState);
         // Matikan efek melar bawaan WebView di ujung geseran
         getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -37,5 +38,13 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().setBackgroundColor(getColor(R.color.app_bg));
         // Cadangan: splash tidak boleh tertahan bila halaman gagal dimuat
         getWindow().getDecorView().postDelayed(() -> ready = true, 3000);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus || getBridge() == null) return;
+        com.getcapacitor.PluginHandle h = getBridge().getPlugin("Screen");
+        if (h != null) ((ScreenPlugin) h.getInstance()).reapply();
     }
 }

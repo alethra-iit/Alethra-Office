@@ -1,0 +1,1 @@
+latinmodern-math.otf: Latin Modern Math, (c) GUST e-foundry, GUST Font License (https://www.gust.org.pl/projects/e-foundry/licenses).

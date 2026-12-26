@@ -959,7 +959,7 @@ function ensureCSS(){
   st.textContent=`
 .wd .eqdg{width:min(560px,96%);max-width:96%;max-height:96%;overflow:auto;padding:12px 14px;box-sizing:border-box}
 .wd .eqdg .eqpv{min-height:56px;max-height:26vh;overflow:auto;border:1px solid #c8c8c8;background:#fafafa;display:grid;place-items:center;padding:6px 8px;margin-bottom:8px;color:#222}
-.wd .eqdg .eqpv math{font-family:"Cambria Math","STIX Two Math","Noto Sans Math","Latin Modern Math",math;font-size:1.45em}
+.wd .eqdg .eqpv math{font-family:'AlMath',"Cambria Math","STIX Two Math","Noto Sans Math","Latin Modern Math",math;font-size:1.45em}
 .wd .eqdg .eqpv .e{color:#a4262c;font-size:12px;text-align:left;white-space:pre-wrap}
 .wd .eqdg .eqpv .h{color:#999;font-size:12px}
 .wd .eqdg textarea{width:100%;font:15px/1.35 Consolas,"Courier New",monospace;border:1px solid #aaa;padding:5px 6px;resize:none;min-height:48px;display:block;box-sizing:border-box}
@@ -994,7 +994,7 @@ function ensureCSS(){
 .wd .eqdg .eqpal:not(.sym) button{min-height:58px}
 .wd .eqdg .eqpal button:hover,.wd .eqdg .eqpal button:active{background:#dbe7f7;border-color:var(--blue)}
 .wd .eqdg .eqpal button small{font-size:9.5px;line-height:1.1;color:#555;text-align:center;overflow:hidden;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.wd .eqdg .eqpal math{font-size:15px;font-family:"Cambria Math","STIX Two Math","Noto Sans Math",math;pointer-events:none}
+.wd .eqdg .eqpal math{font-size:15px;font-family:'AlMath',"Cambria Math","STIX Two Math","Noto Sans Math",math;pointer-events:none}
 .wd .eqdg .eqpal.ex math{font-size:14px}
 .wd .eqdg .eqpal .gh{grid-column:1/-1;font-size:11px;font-weight:600;color:var(--blue);padding:4px 2px 0;border-bottom:1px solid #e1e1e1}
 .wd .eqdg .eqmode{display:flex;gap:14px;margin-top:8px;font-size:12px;flex-wrap:wrap}
@@ -1435,7 +1435,51 @@ function attach(ctx){
   }
   document.addEventListener('pointerdown',onDown,true);
   page.addEventListener('keydown',()=>hide());
+  /* gabungkan beberapa baris rumus yang diblok menjadi satu deret (m:eqArr) yang sejajar pada '=' pertama */
+  function align(){
+    const s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null;
+    const eqs=r&&!r.collapsed?[...page.querySelectorAll('.eq')].filter(x=>r.intersectsNode(x)):[];
+    if(eqs.length<2){toast('Blok dulu minimal dua baris rumus');return;}
+    /* hanya paragraf yang isinya rumus saja, supaya teks biasa tidak ikut terhapus */
+    const kids=[...page.children],top=el=>{while(el.parentElement!==page)el=el.parentElement;return el;};
+    const a=kids.indexOf(top(eqs[0])),z=kids.indexOf(top(eqs[eqs.length-1]));
+    const plainOnly=b=>{if(b.classList.contains('pgap'))return true;if(b.tagName!=='P'&&b.tagName!=='DIV')return false;
+      const c=b.cloneNode(true);c.querySelectorAll('.eq').forEach(x=>x.remove());return !clean(c.textContent)&&!c.querySelector('img,table');};
+    if(!kids.slice(a,z+1).every(plainOnly)){toast('Setiap baris yang diblok harus berisi rumus saja, tanpa teks lain');return;}
+    const MNS='http://schemas.openxmlformats.org/officeDocument/2006/math',out=document.implementation.createDocument(MNS,'m:oMathPara',null);
+    const om=out.createElementNS(MNS,'m:oMath'),arr=out.createElementNS(MNS,'m:eqArr');
+    out.documentElement.appendChild(om);om.appendChild(arr);
+    let found=false;
+    const addRow=nodes=>{
+      const e=out.createElementNS(MNS,'m:e');nodes.forEach(n=>e.appendChild(out.importNode(n,true)));arr.appendChild(e);
+      if(e.textContent.includes('&')){found=true;return;}
+      for(const run of e.children){
+        if(run.localName!=='r')continue;
+        const t=[...run.getElementsByTagNameNS(MNS,'t')].find(x=>x.textContent.includes('='));
+        if(t){t.textContent=t.textContent.replace('=','&=');found=true;break;}
+      }
+    };
+    try{
+      for(const eq of eqs){
+        const root0=parseXML(eq.getAttribute('data-omml')),maths=root0.localName==='oMath'?[root0]:[...root0.getElementsByTagNameNS(MNS,'oMath')];
+        for(const m of maths){
+          const k=[...m.children];
+          if(k.length===1&&k[0].localName==='eqArr')[...k[0].children].filter(x=>x.localName==='e').forEach(x=>addRow([...x.childNodes]));
+          else addRow(k);
+        }
+      }
+    }catch(e){toast('Rumus tidak bisa diratakan: '+e.message);return;}
+    if(!found){toast('Tidak ada tanda = pada rumus yang diblok');return;}
+    const omml=new XMLSerializer().serializeToString(out.documentElement);
+    hide();focus();
+    const all=document.createRange();/* Chromium menolak mengganti seleksi yang ujungnya menempel pada rumus: beri jangkar teks tak terlihat */
+    const p0=document.createTextNode('\u200b'),p1=document.createTextNode('\u200b');kids[a].prepend(p0);kids[z].append(p1);
+    all.setStart(p0,0);all.setEnd(p1,1);
+    s.removeAllRanges();s.addRange(all);
+    put(omml,true);refresh();stats();
+  }
   return {
+    align,
     /* dipanggil dari klik di halaman; true bila klik mengenai rumus */
     tap(e){
       const q=e.target.closest&&e.target.closest('.eq');if(!q||!page.contains(q))return false;

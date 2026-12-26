@@ -724,6 +724,8 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
+    const show = document.querySelector('.pp .show');
+    if (show){ show.dispatchEvent(new Event('endshow')); return; }
     if (layer.innerHTML){ closeLayer(); return; }
     if (S.page){ closeAbout(); return; }
     if (S.inEditor){ toast('Gunakan menu Berkas > Kembali ke menu utama'); return; }

@@ -82,6 +82,31 @@ const arg=(p,name)=>`<mrow>${seq(kid(p,name))}</mrow>`;
 const hasContent=el=>!!(el&&el.textContent.trim()||el&&el.getElementsByTagNameNS(M_NS,'r').length);
 const mo=(c,attrs)=>`<mo${attrs||''}>${esc(ACCENT[c]||c)}</mo>`;
 
+/* Deret persamaan (m:eqArr). '&' pertama di tiap baris = titik perataan: kiri rata kanan, kanan rata kiri,
+   sehingga tanda '=' sejajar. Pada rumus kasus ( { tanpa penutup ) kedua kolom rata kiri dan diberi jarak. */
+function arrML(n){
+  const d=n.parentNode&&n.parentNode.parentNode,cases=!!d&&d.localName==='d'&&chrVal(kid(d,'dPr'),'begChr','(')==='{'&&!chrVal(kid(d,'dPr'),'endChr',')');
+  const rows=kids(n,'e').map(e=>{
+    const L=e.cloneNode(false),R=e.cloneNode(false);let cur=L;
+    for(const c of e.childNodes){
+      const ts=c.nodeType===1&&c.localName==='r'?[...c.getElementsByTagNameNS(M_NS,'t')]:[];
+      const txt=ts.map(t=>t.textContent).join('');
+      if(!txt.includes('&')){cur.appendChild(c.cloneNode(true));continue;}
+      txt.split('&').forEach((part,k)=>{
+        if(k&&cur===L)cur=R;
+        if(!part)return;
+        const r=c.cloneNode(true),t=[...r.getElementsByTagNameNS(M_NS,'t')];
+        t[0].textContent=part;t.slice(1).forEach(x=>x.textContent='');cur.appendChild(r);
+      });
+    }
+    return {L,R,split:cur===R};
+  });
+  const two=rows.some(r=>r.split),td=(html,align,pad)=>`<mtd style="text-align:-webkit-${align};padding-left:${pad};padding-right:0">${html}</mtd>`;
+  return `<mtable>${rows.map(r=>'<mtr>'+(two
+    ?td(seq(r.L),cases?'left':'right','0')+td((cases?'':'<mi></mi>')+seq(r.R),'left',cases?'1em':'0')   /* <mi> kosong: '=' tetap berjarak */
+    :td(seq(r.L),'left','0'))+'</mtr>').join('')}</mtable>`;
+}
+
 function node(n){
   const o=node0(n);
   if(!o||n.localName==='r')return o;
@@ -124,20 +149,24 @@ function node0(n){
       es.forEach((x,i)=>{if(i&&sp)s+=`<mo separator="true" stretchy="true">${esc(sp)}</mo>`;s+=`<mrow>${seq(x)}</mrow>`;});
       return `<mrow>${b?`<mo form="prefix" fence="true" stretchy="true">${esc(b)}</mo>`:''}${s}${e?`<mo form="postfix" fence="true" stretchy="true">${esc(e)}</mo>`:''}</mrow>`;
     }
-    case 'func':return `<mrow>${arg(n,'fName')}<mo>\u2061</mo>${arg(n,'e')}</mrow>`;
+    case 'func':{   /* beri jarak tipis antara nama fungsi dan argumen, kecuali argumennya dalam kurung */
+      const e=kid(n,'e'),paren=e&&kids(e).length&&kids(e)[0].localName==='d';
+      return `<mrow>${arg(n,'fName')}<mo>\u2061</mo>${paren?'':'<mspace width="0.17em"/>'}${arg(n,'e')}</mrow>`;
+    }
     case 'limLow':return `<munder>${arg(n,'e')}${arg(n,'lim')}</munder>`;
     case 'limUpp':return `<mover>${arg(n,'e')}${arg(n,'lim')}</mover>`;
     case 'acc':{
       const c=chrVal(kid(n,'accPr'),'chr','\u0302');
-      return `<mover accent="true">${arg(n,'e')}${mo(c,' stretchy="true"')}</mover>`;
+      const small=c==='\u20D7'&&[...(kid(n,'e')||{textContent:''}).textContent.trim()].length===1;   /* panah vektor satu huruf: kecil */
+      return `<mover accent="true">${arg(n,'e')}${mo(c,small?' stretchy="false" mathsize="70%"':' stretchy="true"')}</mover>`;
     }
-    case 'bar':{
-      const top=chrVal(kid(n,'barPr'),'pos','top')!=='bot';
-      return `<${top?'mover':'munder'}>${arg(n,'e')}<mo stretchy="true">\u00AF</mo></${top?'mover':'munder'}>`;
+    case 'bar':{   /* garis dibuat dengan border: karakter U+00AF tidak melar selebar isi */
+      const side=chrVal(kid(n,'barPr'),'pos','top')!=='bot'?'top':'bottom';
+      return `<mrow style="border-${side}:0.06em solid currentColor;padding-${side}:0.08em">${seq(kid(n,'e'))}</mrow>`;
     }
     case 'groupChr':{
       const pr=kid(n,'groupChrPr'),c=chrVal(pr,'chr','\u23DF'),top=chrVal(pr,'pos','bot')==='top';
-      return `<${top?'mover':'munder'}>${arg(n,'e')}<mo stretchy="true">${esc(c)}</mo></${top?'mover':'munder'}>`;
+      return `<${top?'mover accent="true"':'munder'}>${arg(n,'e')}<mo stretchy="true">${esc(c)}</mo></${top?'mover':'munder'}>`;
     }
     case 'box':return arg(n,'e');
     case 'phant':{
@@ -145,7 +174,7 @@ function node0(n){
       return show&&!on(show)?`<mphantom>${arg(n,'e')}</mphantom>`:arg(n,'e');
     }
     case 'borderBox':return `<mrow style="border:1px solid currentColor;padding:2px">${seq(kid(n,'e'))}</mrow>`;
-    case 'eqArr':return `<mtable columnalign="left">${kids(n,'e').map(x=>`<mtr><mtd>${seq(x).replace(/<mo>&amp;<\/mo>/g,'')}</mtd></mtr>`).join('')}</mtable>`;   // '&' = titik perataan Word, bukan karakter
+    case 'eqArr':return arrML(n);
     case 'm':return `<mtable>${kids(n,'mr').map(r=>`<mtr>${kids(r,'e').map(x=>`<mtd>${seq(x)}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
     case 'oMath':return seq(n);
     default:

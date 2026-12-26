@@ -80,7 +80,7 @@ const CSS=`
 .pp .th.on .tv,.pp .th2.on .tv{outline:2px solid var(--acc);outline-offset:-1px}
 .pp .th.dr .tv{box-shadow:0 -3px 0 var(--acc)}
 .pp .sec{display:flex;gap:4px;font-weight:600;margin:4px 0 8px 4px;cursor:pointer;color:#555}
-.pp .ws{flex:1;display:flex;flex-direction:column;min-width:0}
+.pp .ws{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 .pp .desk{flex:1;overflow:auto;padding:24px;display:flex;background:linear-gradient(#fafafa,#efefef)}
 .pp .holder{margin:auto;position:relative;flex:none}
 .pp .slide{position:absolute;left:0;top:0;width:${W}px;height:${H}px;background:#fff;transform-origin:0 0;box-shadow:0 0 0 1px #cfcfcf,0 2px 10px rgba(0,0,0,.12);outline:none}
@@ -119,7 +119,7 @@ const CSS=`
 .pp .find input{height:24px;border:1px solid #aaa;padding:0 4px}
 .pp .find .fb{grid-column:1/3;display:flex;gap:4px;justify-content:flex-end}
 .pp .find button{height:24px;border:1px solid #aaa;background:#f3f3f3;cursor:pointer;padding:0 8px}
-.pp .status{background:var(--acc);color:#fff;height:22px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:11px;text-transform:uppercase;flex:none}
+.pp .status{position:relative;z-index:8;background:var(--acc);color:#fff;height:22px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:11px;text-transform:uppercase;flex:none}
 .pp .status .s{display:flex;gap:16px;align-items:center}
 .pp .status button{background:none;border:0;color:#fff;cursor:pointer;min-width:20px;height:20px;font-size:12px;text-transform:uppercase;padding:0 4px}
 .pp .status button.on{background:rgba(255,255,255,.25)}
@@ -278,6 +278,7 @@ const CSS=`
 .pp .show.mv .shtb{opacity:1;pointer-events:auto}
 .pp .shrec{top:10px;left:50%;transform:translateX(-50%);gap:8px}
 .pp .shtb button,.pp .shrec button{background:none;border:0;color:#fff;font-size:15px;min-width:28px;height:26px;cursor:pointer;border-radius:3px}
+.pp .show.nat .shtb button,.pp .show.nat .shrec button{min-width:40px;height:40px;font-size:18px}
 .pp .shtb button:hover,.pp .shrec button:hover,.pp .shtb button.on{background:rgba(255,255,255,.25)}
 .pp .shrec .rt,.pp .shrec .rtt{font-variant-numeric:tabular-nums;min-width:38px;text-align:center}
 .pp .shrec .rtt{color:#bbb}
@@ -1253,9 +1254,14 @@ function mount(root,opts={}){W=1280;
     const lz=document.createElement('div');lz.className='shlz';ov.appendChild(lz);
     if(!rec&&!kiosk){const tb=document.createElement('div');tb.className='shtb';
       tb.innerHTML='<button data-k="prev" title="Sebelumnya">◀</button><button data-k="next" title="Berikutnya">▶</button><button data-k="pen" title="Pena (Ctrl+P)">✎</button><button data-k="laser" title="Penunjuk laser (Ctrl+L)">◉</button><button data-k="erase" title="Hapus coretan (E)">⌫</button><button data-k="blk" title="Layar hitam (B)">■</button><button data-k="end" title="Akhiri slide show (Esc)">✕</button>';ov.appendChild(tb);}
+    const scr=!win&&window.OfficeNative&&window.OfficeNative.Screen;   /* layar penuh & rotasi (APK) */
     let rb=null;
     if(rec){rb=document.createElement('div');rb.className='shrec';
       rb.innerHTML=`<button data-k="next" title="Slide berikutnya">➜</button><button data-k="pause" title="Jeda">⏸</button><span class="rt" title="Waktu slide ini">0:00</span><button data-k="repeat" title="Ulangi slide ini">↺</button><span class="rtt" title="Total waktu">0:00</span>${o.mic?'<b class="rdot" title="Merekam narasi">●</b>':''}<button data-k="end" title="Selesai (Esc)">✕</button>`;ov.appendChild(rb);}
+    if(scr){const rot='<button data-k="rotate" title="Putar layar (landscape/potrait)">⟳</button>';
+      ov.querySelectorAll('.shtb [data-k=end],.shrec [data-k=end]').forEach(b=>b.insertAdjacentHTML('beforebegin',rot));
+      if(kiosk)ov.insertAdjacentHTML('beforeend','<div class="shtb">'+rot+'</div>');
+      ov.classList.add('nat');}
     pp.appendChild(ov);
 
     let box=null,cancelTr=null,autoT=0,steps=[],si=0,aud=null,tool=null,ink=null,cv=null,mvT=0,closed=false;
@@ -1280,7 +1286,9 @@ function mount(root,opts={}){W=1280;
     const stopAud=()=>{if(aud){try{aud.pause();}catch{}aud=null;}};
     const dropInk=()=>{if(ink){ink.remove();ink=null;}};
     const place=()=>{if(!ink||!box)return;const a=box.getBoundingClientRect(),b=ov.getBoundingClientRect(),w=Math.round(a.width),h=Math.round(a.height);
-      ink.style.left=a.left-b.left+'px';ink.style.top=a.top-b.top+'px';ink.style.width=w+'px';ink.style.height=h+'px';if(ink.width!==w||ink.height!==h){ink.width=w;ink.height=h;}};
+      ink.style.left=a.left-b.left+'px';ink.style.top=a.top-b.top+'px';ink.style.width=w+'px';ink.style.height=h+'px';
+      if(ink.width!==w||ink.height!==h){const old=document.createElement('canvas');old.width=ink.width;old.height=ink.height;old.getContext('2d').drawImage(ink,0,0);
+        ink.width=w;ink.height=h;ink.getContext('2d').drawImage(old,0,0,w,h);}};   /* coretan tetap ada saat layar diputar */
     const pvUpd=()=>{if(!side)return;const nx=order[p+1],pn=side.querySelector('.pvn');pn.innerHTML='';
       if(nx!=null){pn.appendChild(svEl(slides[nx],(pn.clientWidth||280)/W,false));}else pn.textContent='Akhir slide show';
       side.querySelector('.pvx').innerHTML=slides[i].notes||'<i style="color:#888">(Tidak ada catatan untuk slide ini)</i>';
@@ -1298,7 +1306,7 @@ function mount(root,opts={}){W=1280;
     const finish=()=>{
       if(closed)return;closed=true;clearTimeout(autoT);clearTimeout(mvT);clearInterval(tick);if(cancelTr)cancelTr();stopAud();if(rec)leave();
       document.removeEventListener('fullscreenchange',fc);removeEventListener('resize',rs);
-      ov.remove();if(bk)bk.remove();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});go(i);
+      ov.remove();if(bk)bk.remove();if(scr)scr.exit().catch(()=>{});if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});go(i);
       if(rec)Promise.all(pend).then(()=>{if(o.mic)o.mic.getTracks().forEach(t=>t.stop());finishRec(T,Bl,o);});
     };
     const close=finish;
@@ -1325,7 +1333,8 @@ function mount(root,opts={}){W=1280;
       if(tool==='pen')mkInk();};
     const api={set:n=>{n=Math.max(0,Math.min(slides.length-1,n));let q=order.indexOf(n);if(q<0){order.splice(p+1,0,n);q=p+1;}leave();p=q;i=n;paint();},end:close};
     const act=k=>{
-      if(k==='next')next();else if(k==='prev')prev();else if(k==='end')close();
+      if(k==='rotate')scr.rotate().catch(()=>{});
+      else if(k==='next')next();else if(k==='prev')prev();else if(k==='end')close();
       else if(k==='pen')setTool('pen');else if(k==='laser')setTool('laser');else if(k==='erase'){dropInk();if(tool==='pen')mkInk();}else if(k==='blk')blank('#000');
       else if(k==='pause'){paused=!paused;if(paused)acc+=(performance.now()-t0)/1000;else t0=performance.now();
         const b=rb.querySelector('[data-k=pause]');b.textContent=paused?'▶':'⏸';b.title=paused?'Lanjutkan':'Jeda';if(mr){try{paused?mr.pause():mr.resume();}catch{}}}
@@ -1361,7 +1370,9 @@ function mount(root,opts={}){W=1280;
       if(rb){rb.querySelector('.rt').textContent=fmtT(elapsed());rb.querySelector('.rtt').textContent=fmtT(Object.keys(T).reduce((s,x)=>s+(+x===i?0:T[x]),0)+elapsed());}
       if(side)side.querySelector('.pvt').textContent=fmtT((Date.now()-t00)/1000);},250);
     paint(1);ov.focus();addEventListener('resize',rs);
-    if(!win&&ov.requestFullscreen){
+    ov.addEventListener('endshow',close);
+    if(scr){scr.enter().catch(()=>{});ov.onmousemove({clientX:0,clientY:0});}   /* tombol terlihat sebentar di awal */
+    else if(!win&&ov.requestFullscreen){
       const sc=ss.monitor!=='auto'&&ss.monitor!=='main'?scrList[+ss.monitor]:null;
       Promise.resolve().then(()=>ov.requestFullscreen(sc?{screen:sc}:undefined)).then(()=>document.addEventListener('fullscreenchange',fc)).catch(()=>{});}
   }
