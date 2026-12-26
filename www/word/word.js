@@ -142,6 +142,7 @@ const CSS=`
 .wd .page table{border-collapse:collapse;margin:0 0 8pt}
 .wd .page td,.wd .page th{border:1px solid #000;padding:2pt 5.4pt;min-width:60px;vertical-align:top}
 .wd .page img{max-width:100%}
+.wd .page ul,.wd .page ol{margin-top:0;margin-bottom:0}
 .wd .page .eq{display:inline-block;vertical-align:middle;user-select:all;-webkit-user-select:all}
 .wd .page .eq.eqd{display:block;text-align:center;margin:6pt 0}
 .wd .page .eq math{font-family:"Cambria Math","STIX Two Math","Noto Sans Math","Latin Modern Math",math;font-size:1.1em;color:inherit}
@@ -202,6 +203,7 @@ const CSS=`
 .wd .dropl{position:absolute;z-index:7;background:#2b579a;pointer-events:none}
 @media (pointer:coarse){.wd .hnd i{width:20px;height:20px;margin:-10px 0 0 -10px}.wd .hnd i[data-h=mv]{width:32px;height:32px;top:-38px;margin:0;font-size:20px}}
 @media print{.wd .hnd,.wd .dropl{display:none!important}}
+.wd .page.marks [data-kn="1"]{box-shadow:-6px 0 0 -3px #2b579a}
 .wd .page.marks .xe::after{content:" XE";color:#2b579a;font-size:8pt}
 .wd .page.marks .ta::after{content:" TA";color:#7030a0;font-size:8pt}
 .wd .page .xe,.wd .page .ta{border-bottom:1px dotted #999}
@@ -372,6 +374,8 @@ const WI={
  ruler:ICS('<rect x="2.5" y="8" width="19" height="8" fill="#fff"/><path d="M6 8v3.5M9.5 8v5M13 8v3.5M16.5 8v5"/>'),
  zin:ICS('<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5l6 6" stroke-width="2.2"/><path d="M7.3 10h5.4M10 7.3v5.4" stroke="'+WB+'"/>'),
  zout:ICS('<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5l6 6" stroke-width="2.2"/><path d="M7.3 10h5.4" stroke="'+WB+'"/>'),
+ kn:ICS('<rect x="5" y="3.5" width="14" height="7" fill="#fff"/><rect x="5" y="13.5" width="14" height="7" fill="#fff"/><path d="M12 10.5v3" stroke="'+WB+'" stroke-width="2.4"/>'),
+ cs:ICS('<path d="M5 6h14M5 10h14M5 14h14M5 18h14"/><path d="M2 8v8" stroke="'+WB+'" stroke-width="2"/>'),
  z100:ICS('<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5l6 6" stroke-width="2.2"/>'+ICX(10,12.2,6,'1:1',{w:700,f:WB})),
  zfit:ICS('<path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><path d="M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2" stroke="'+WB+'"/>'),
  save:ICS('<path d="M4.5 4.5h12l3 3v12h-15z"/><rect x="7.5" y="4.5" width="7" height="5"/><rect x="7.5" y="13.5" width="9" height="6" stroke="'+WB+'"/>'),
@@ -446,6 +450,7 @@ layout:
    S('ln',[['','Nomor baris: Tidak'],['1','Nomor baris: Kontinu']],130,'Nomor baris',0,'Nomor Baris')+
    S('hyph',[['','Tanpa tanda hubung'],['1','Hubung otomatis']],120,'Pemenggalan kata',0,'Pemenggalan')}</div>`)+
  G('Paragraf',R2(N('indl',0,'Indentasi kiri (cm)','0.5',ICS('<path d="M4 4h16M10 9h10M10 14h10M4 19h16M4 9l4 2.5L4 14z"/>'),'Kiri')+N('indr',0,'Indentasi kanan (cm)','0.5',ICS('<path d="M4 4h16M4 9h10M4 14h10M4 19h16M20 9l-4 2.5 4 2.5z"/>'),'Kanan'),N('spb',0,'Spasi sebelum (pt)','6',ICS('<path d="M5 4h14M12 20V8M8.5 11.5L12 8l3.5 3.5"/>'),'Sebelum')+N('spa',8,'Spasi sesudah (pt)','6',ICS('<path d="M5 20h14M12 4v12M8.5 12.5L12 16l3.5-3.5"/>'),'Sesudah')))+
+ G('Alur Paragraf',`<div class="rows">${B(WI.kn,'Jaga dengan paragraf berikutnya (judul tidak tertinggal di bawah halaman)','keepnext','rw','Jaga Berikutnya')}${B(WI.pgbrk,'Mulai paragraf ini di halaman baru','brkbefore','rw','Halaman Baru')}${B(WI.cs,'Hilangkan jarak antar paragraf sejenis','ctxsp','rw','Rapat Sejenis')}</div>`)+
  G('Susun (pilih gambar/tabel)',
   S('pos',[['','Posisi'],['i','Sebaris'],['l','Kiri (membungkus)'],['c','Tengah'],['r','Kanan (membungkus)']],118,'Posisi objek',1,'Posisi','big')+
   S('wrap',[['','Bungkus Teks'],['in','Sebaris dengan teks'],['sq','Persegi'],['tb','Atas dan bawah']],118,'Bungkus teks',1,'Bungkus<br>Teks','big')+
@@ -539,8 +544,9 @@ const CXH={
   G('Posisi Tabel',S('pos',[['','Posisi'],['i','Sebaris'],['l','Kiri (membungkus)'],['c','Tengah'],['r','Kanan (membungkus)']],118,'Posisi tabel',1,'Posisi','big')+
    S('wrap',[['','Bungkus Teks'],['in','Sebaris dengan teks'],['sq','Persegi'],['tb','Atas dan bawah']],118,'Bungkus teks',1,'Bungkus<br>Teks','big')+
    `<div class="rows">${B(CXI.up,'Pindahkan tabel ke atas satu blok','tmove:up','rw','Naikkan')}${B(CXI.down,'Pindahkan tabel ke bawah satu blok','tmove:down','rw','Turunkan')}<div class="row" style="height:20px">${N('tind',0,'Indentasi tabel (cm)','0.1',CXI.ind,'Geser')}</div></div>`)+
-  G('Gaya Tabel',S('tsty',[['','Gaya Tabel'],['grid','Kisi Sederhana'],['plain','Tanpa Garis'],['out','Garis Luar'],['hz','Garis Horizontal'],['blue','Biru'],['gray','Abu-abu'],['green','Hijau'],['orange','Oranye']],120,'Gaya tabel',1,'Gaya<br>Tabel','big')+
+  G('Gaya Tabel',S('tsty',[['','Gaya Tabel'],['grid','Kisi Sederhana'],['plain','Tanpa Garis'],['out','Garis Luar'],['hz','Garis Horizontal'],['blue','Biru'],['gray','Abu-abu'],['green','Hijau'],['orange','Oranye'],['ls1','Arsiran Terang Biru']],120,'Gaya tabel',1,'Gaya<br>Tabel','big')+
    `<div class="rows">${B(CXI.hdr,'Baris judul (tebal)','thead','rw','Baris Judul')}${B(CXI.band,'Baris belang','tband','rw','Baris Belang')}${B(CXI.fcol,'Kolom pertama (tebal)','tfc','rw','Kolom Pertama')}</div>`+
+   `<div class="rows">${B(CXI.hdr,'Baris total (tebal, baris terakhir)','tlr','rw','Baris Total')}${B(CXI.fcol,'Kolom terakhir (tebal)','tlc','rw','Kolom Terakhir')}${B(CXI.band,'Kolom belang','tvband','rw','Kolom Belang')}</div>`+
    `<div class="rows">${B(CXI.hdr,'Ulangi baris judul di setiap halaman','trep','rw','Ulangi Judul')}</div>`)+
   G('Garis & Warna',S('tbd',[['','Tepi'],['all','Semua Tepi'],['out','Tepi Luar'],['in','Tepi Dalam'],['none','Tanpa Tepi'],['top','Tepi Atas'],['bottom','Tepi Bawah'],['left','Tepi Kiri'],['right','Tepi Kanan']],100,'Terapkan garis tepi',1,'Tepi','big')+
    `<div class="rows"><div class="row">${S('tbs',[['solid','Garis Polos'],['dashed','Putus-putus'],['dotted','Titik-titik'],['double','Ganda']],96,'Jenis garis',0,'Jenis')}</div><div class="row">${N('tbw',1,'Tebal garis (px)','1',CXI.pen,'Tebal')}</div></div>`+
@@ -555,7 +561,8 @@ const CXH={
    S('rot',[['','Putar'],['cw','Kanan 90°'],['ccw','Kiri 90°'],['fh','Balik horizontal'],['fv','Balik vertikal']],90,'Putar objek',1,'Putar','big')+
    B(WI.fwd,'Majukan','fwd','big')+B(WI.bwd,'Mundurkan','bwd','big'))+
   G('Gaya Gambar',`<div class="rows"><div class="row">${N('ibw',0,'Tebal garis tepi (px)','1',CXI.pen,'Tepi')}</div><div class="row">${N('irad',0,'Sudut membulat (px)','2',CXI.rad,'Sudut')}</div></div>`+
-   `<div class="rows">${C('ibc','#2b579a','Warna garis tepi',CXI.pen,'Warna Tepi')}${B(CXI.shadow,'Bayangan','ishadow','rw','Bayangan')}${B(CXI.alt,'Teks alternatif','ialt','rw','Teks Alt')}</div>`)+
+   `<div class="rows">${C('ibc','#2b579a','Warna garis tepi',CXI.pen,'Warna Tepi')}${B(CXI.shadow,'Bayangan','ishadow','rw','Bayangan')}${B(CXI.alt,'Teks alternatif','ialt','rw','Teks Alt')}</div>`+
+   S('ishp',[['','Jenis Bayangan'],['none','Tanpa bayangan'],['br','Kanan bawah (Word)'],['bl','Kiri bawah'],['all','Menyebar'],['hard','Tegas']],100,'Jenis bayangan gambar',1,'Jenis<br>Bayangan','big'))+
   G('Hapus',B(CXI.del,'Hapus gambar','delobj','big','Hapus<br>Gambar')),
  hr:
   G('Garis',`<div class="rows"><div class="row">${N('hrw',1,'Tebal garis (px)','1',CXI.pen,'Tebal')}</div><div class="row">${N('hrp',100,'Lebar garis (%)','5',CXI.w,'Lebar')}</div></div>`+
@@ -889,21 +896,37 @@ function paginate(){
         g[0].before(c);}
     }
   };
-  let lastBot=mt;
-  for(const el of units){
+  /* celah sampai awal halaman berikutnya, disisipkan sebelum el */
+  const gapBefore=(el,k)=>{
+    const sp=document.createElement(el.parentNode===page?'div':'li');
+    sp.className='pgap';sp.contentEditable='false';sp.style.display='flow-root';el.before(sp);
+    const y0=Y(sp),hh=(k+1)*T+mt-Y(el),a=Math.max(0,k*T+h-y0);
+    if(hh>0)sp.style.cssText=`display:flow-root;height:${hh}px;`+(sp.tagName==='DIV'?`margin:0 -${mr}px 0 -${ml}px;`:'list-style:none;')+
+      `background:linear-gradient(to bottom,transparent ${a}px,#aaa ${a}px,#aaa ${a+1}px,#ececec ${a+1}px,#ececec ${a+G-1}px,#aaa ${a+G-1}px,#aaa ${a+G}px,transparent ${a+G}px)`;
+    else sp.remove();
+  };
+  const keeps=el=>el.dataset.kn==='1'||(/^H[1-6]$/.test(el.tagName)&&el.dataset.kn!=='0');
+  /* tinggi yang harus ikut satu halaman dengan el: rantai "jaga dengan berikutnya" + awal blok sesudahnya */
+  const chainBottom=i=>{
+    let j=i;while(j+1<units.length&&keeps(units[j]))j++;
+    const x=units[j];if(j===i||x.classList.contains('pb'))return 0;
+    if(x.tagName==='TABLE'){const r=x.rows[Math.min(1,x.rows.length-1)];return r?Y(r)+H(r):0;}
+    const line=parseFloat(getComputedStyle(x).lineHeight)||20;return Y(x)+Math.min(H(x),line*2);
+  };
+  let lastBot=mt,brk=false;
+  for(const[i,el] of units.entries()){
+    if(el.classList.contains('pb')){brk=true;continue;}
+    if(brk){brk=false;const k=Math.floor(Math.max(0,lastBot-1)/T);
+      if(Y(el)<(k+1)*T+mt)gapBefore(el,k);}
     const ht=H(el);if(!ht)continue;
+    if(keeps(el)){const k=Math.floor(Y(el)/T),end=chainBottom(i);
+      if(end>k*T+h-mb&&end-Y(el)<=ch&&Y(el)>k*T+mt+2){gapBefore(el,k);}}
     if(el.tagName==='TABLE'&&(ht>ch||Y(el)+ht>Math.floor(Y(el)/T)*T+h-mb)){splitTable(el);lastBot=Math.max(lastBot,Y(el)+H(el));continue;}
     const top=Y(el),k=Math.floor(top/T);
-    if(top+ht>k*T+h-mb&&ht<=ch&&top>k*T+mt+2){
-      const sp=document.createElement(el.parentNode===page?'div':'li');
-      sp.className='pgap';sp.contentEditable='false';sp.style.display='flow-root';el.before(sp);
-      const y0=Y(sp),hh=(k+1)*T+mt-Y(el),a=Math.max(0,k*T+h-y0);
-      if(hh>0)sp.style.cssText=`display:flow-root;height:${hh}px;`+(sp.tagName==='DIV'?`margin:0 -${mr}px 0 -${ml}px;`:'list-style:none;')+
-        `background:linear-gradient(to bottom,transparent ${a}px,#aaa ${a}px,#aaa ${a+1}px,#ececec ${a+1}px,#ececec ${a+G-1}px,#aaa ${a+G-1}px,#aaa ${a+G}px,transparent ${a+G}px)`;
-      else sp.remove();
-    }
+    if(top+ht>k*T+h-mb&&ht<=ch&&top>k*T+mt+2)gapBefore(el,k);
     lastBot=Math.max(lastBot,Y(el)+ht);
   }
+  if(brk){const k=Math.floor(Math.max(0,lastBot-1)/T);lastBot=(k+1)*T+mt;}   /* pemisah halaman di akhir dokumen */
   pgCount=Math.max(1,Math.ceil((lastBot+mb+G)/T));
   page.style.minHeight=(pgCount*T-G)+'px';
   paging=false;renderHF(pgCount,G);
@@ -916,7 +939,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sched);
 function printDoc(){
   const[w,h]=dims();let st=document.getElementById('wd-print');
   if(!st){st=document.createElement('style');st.id='wd-print';document.head.appendChild(st);}
-  st.textContent=`@page{size:${w}px ${h}px;margin:0}`;
+  st.textContent=`@page{size:${w}px ${h}px;margin:0}@media print{.wd .page .pb{page-break-after:auto!important;break-after:auto!important}}`;   /* pemisah sudah diwakili celah paginasi */
   PG_GAP=0;paginate();
   const done=()=>{removeEventListener('afterprint',done);PG_GAP=16;paginate();};
   addEventListener('afterprint',done);
@@ -1183,6 +1206,16 @@ function bib(){
     grow(){const n=SIZES.find(s=>s>curSize());if(n)setSize(n);},
     shrink(){const n=[...SIZES].reverse().find(s=>s<curSize());if(n)setSize(n);},
     marks(){page.classList.toggle('marks');},
+    keepnext(){const bl=blocks();if(!bl.length)return;const on=bl[0].dataset.kn!=='1'&&!(/^H[1-6]$/.test(bl[0].tagName)&&bl[0].dataset.kn!=='0');
+      bl.forEach(b=>b.dataset.kn=on?'1':'0');sched();toast(on?'Dijaga bersama paragraf berikutnya':'Tidak lagi dijaga');},
+    brkbefore(){let b=blocks()[0];if(!b)return;while(b.parentElement!==page)b=b.parentElement;
+      let p=b.previousElementSibling;while(p&&p.classList.contains('pgap'))p=p.previousElementSibling;
+      if(p&&p.classList.contains('pb')){p.remove();toast('Pemisah halaman dihapus');}
+      else{const d=document.createElement('div');d.className='pb';d.style.pageBreakAfter='always';d.contentEditable='false';b.before(d);toast('Dimulai di halaman baru');}
+      sched();},
+    ctxsp(){const bl=blocks();if(!bl.length)return;
+      const all=bl.length>1?bl:[bl[0],bl[0].nextElementSibling].filter(x=>x&&!x.classList.contains('pgap'));
+      all.forEach((b,i)=>{if(i)b.style.marginTop='0pt';if(i<all.length-1)b.style.marginBottom='0pt';});sched();},
     style(i){const[,k,c]=STY[i];
       if(k==='i'){const t=getSelection().toString();if(t)exec('insertHTML',`<span class="${c}">${esc(t)}</span>`);return;}
       exec('formatBlock',k==='p'?'P':k.toUpperCase());blocks().forEach(b=>b.className=c);},
@@ -1292,6 +1325,7 @@ function bib(){
       $$('[data-a=thead]').forEach(b=>b.classList.toggle('on',!!o.dataset.hdr));
       $$('[data-a=tband]').forEach(b=>b.classList.toggle('on',!!o.dataset.band));
       $$('[data-a=tfc]').forEach(b=>b.classList.toggle('on',!!o.dataset.fc));
+      for(const[a,k]of[['tlr','lr'],['tlc','lc'],['tvband','vband']])$$(`[data-a=${a}]`).forEach(b=>b.classList.toggle('on',!!o.dataset[k]));
       $$('[data-a=trep]').forEach(b=>b.classList.toggle('on',!!+o.dataset.rep));
     }else if(o.tagName==='HR'){
       sv('hrw',parseFloat(o.style.borderTopWidth)||parseFloat(o.style.height)||1);
@@ -1462,18 +1496,20 @@ function bib(){
   const STYLES={
     grid:{b:['#000000'],hd:0,band:0},plain:{b:null,hd:0,band:0},out:{b:['#000000'],outer:1,hd:0,band:0},hz:{b:['#7f7f7f'],hz:1,hd:1,band:0},
     blue:{b:['#8eaadb'],hd:'#4472c4',band:'#d9e2f3'},gray:{b:['#a6a6a6'],hd:'#d9d9d9',hdc:'#000000',band:'#f2f2f2'},
+    ls1:{b:['#4f81bd'],hz:1,hd:1,band:'#d3dfee',light:1},
     green:{b:['#a9d18e'],hd:'#70ad47',band:'#e2efd9'},orange:{b:['#f4b183'],hd:'#ed7d31',band:'#fbe5d6'}
   };
   function tableStyle(t,k){
     const d=STYLES[k];if(!d)return;
     allCells(t).forEach(c=>{c.style.border='';c.style.background='';c.style.color='';c.style.fontWeight='';});
-    t.dataset.hdr=t.dataset.band=t.dataset.fc='';
+    ['hdr','band','bandc','fc','lc','lr','vband'].forEach(k=>delete t.dataset[k]);
     if(d.b){bcfg.c=d.b[0];bcfg.w=1;bcfg.s='solid';sv('tbw',1);const ci=$('[data-s=tbc]');if(ci){ci.value=bcfg.c;ci.previousElementSibling.style.borderBottomColor=bcfg.c;}
       if(d.outer)applyBorders(t,'out',allCells(t));else if(d.hz){applyBorders(t,'top',allCells(t));applyBorders(t,'bottom',allCells(t));}else applyBorders(t,'all',allCells(t));
-      if(d.hz){allCells(t).forEach(c=>{c.style.borderLeft='none';c.style.borderRight='none';});}}
+      if(d.hz){allCells(t).forEach(c=>{c.style.borderLeft='none';c.style.borderRight='none';});}
+      if(d.light){allCells(t).forEach(c=>c.style.border='none');[...t.rows[0].cells].forEach(c=>{c.style.borderTop=c.style.borderBottom='1.3px solid '+d.b[0];});[...t.rows[t.rows.length-1].cells].forEach(c=>c.style.borderBottom='1.3px solid '+d.b[0]);}}
     else applyBorders(t,'none',allCells(t));
     if(d.hd){t.dataset.hdr='1';[...t.rows[0].cells].forEach(c=>{c.style.fontWeight='700';if(typeof d.hd==='string'){c.style.background=d.hd;c.style.color=d.hdc||'#ffffff';}});}
-    if(d.band){t.dataset.band='1';[...t.rows].forEach((r,i)=>{if(i>0&&i%2===1)[...r.cells].forEach(c=>c.style.background=d.band);});}
+    if(d.band){t.dataset.band='1';t.dataset.bandc=d.band;[...t.rows].forEach((r,i)=>{if(i>0&&i%2===1)[...r.cells].forEach(c=>c.style.background=d.band);});}
     done(1);
   }
   function setCellAlign(t,v){
@@ -1552,6 +1588,8 @@ function bib(){
     pick(o);
   }
 
+  /* tebal sel: teks hasil impor membawa font-weight sendiri, jadi ikut diubah */
+  const boldCells=(cells,on)=>cells.forEach(c=>{c.style.fontWeight=on?'700':'';c.querySelectorAll('p,h1,h2,h3,li,span').forEach(x=>x.style.fontWeight=on?'700':'400');});
   /* --- perintah (dipasang ke acts / sels) --- */
   const need2=()=>selObj;
   Object.assign(acts,{
@@ -1570,10 +1608,15 @@ function bib(){
         if(sel.has(0))while(sel.has(n))n++;
         t.dataset.rep=n;toast(n>1?n+' baris judul diulang di setiap halaman':'Baris judul diulang di setiap halaman');}
       done(1);sched();},
-    thead(){const t=selObj;if(!t)return;t.dataset.hdr=t.dataset.hdr?'':'1';[...t.rows[0].cells].forEach(c=>c.style.fontWeight=t.dataset.hdr?'700':'');done(1);},
+    thead(){const t=selObj;if(!t)return;t.dataset.hdr=t.dataset.hdr?'':'1';boldCells([...t.rows[0].cells],t.dataset.hdr);done(1);},
     tband(){const t=selObj;if(!t)return;t.dataset.band=t.dataset.band?'':'1';
-      [...t.rows].forEach((r,i)=>{if(i>0&&i%2===1)[...r.cells].forEach(c=>{if(t.dataset.band)c.style.background='#f2f2f2';else if(/^(#f2f2f2|rgb\(242, 242, 242\))$/i.test(c.style.backgroundColor||''))c.style.background='';});});done(1);},
-    tfc(){const t=selObj;if(!t)return;t.dataset.fc=t.dataset.fc?'':'1';[...t.rows].forEach(r=>{if(r.cells[0])r.cells[0].style.fontWeight=t.dataset.fc?'700':'';});done(1);},
+      const col=t.dataset.bandc||'#f2f2f2';t.dataset.bandc=col;
+      [...t.rows].filter(r=>!r.classList.contains('pgap')).forEach((r,i)=>{if(i>0&&i%2===1)[...r.cells].forEach(c=>{c.style.background=t.dataset.band?col:'';});});done(1);},
+    tvband(){const t=selObj;if(!t)return;t.dataset.vband=t.dataset.vband?'':'1';const{pos}=tgrid(t);
+      allCells(t).forEach(c=>{const p=pos.get(c);if(p&&p.c%2===1&&c.parentElement!==t.rows[0])c.style.background=t.dataset.vband?(t.dataset.bandc||'#f2f2f2'):'';});done(1);},
+    tfc(){const t=selObj;if(!t)return;t.dataset.fc=t.dataset.fc?'':'1';boldCells(tRows(t).map(r=>r.cells[0]).filter(Boolean),t.dataset.fc);done(1);},
+    tlc(){const t=selObj;if(!t)return;t.dataset.lc=t.dataset.lc?'':'1';boldCells(tRows(t).map(r=>r.cells[r.cells.length-1]).filter(Boolean),t.dataset.lc);done(1);},
+    tlr(){const t=selObj;if(!t)return;const rs=tRows(t),r=rs[rs.length-1];if(!r)return;t.dataset.lr=t.dataset.lr?'':'1';boldCells([...r.cells],t.dataset.lr);done(1);},
     tshn(){const t=selObj;if(t)selCells(t).forEach(c=>c.style.background='');},
     ilock(){imgLock=!imgLock;ctxFill();toast(imgLock?'Rasio aspek dikunci':'Rasio aspek dibuka');},
     ireset(){const o=selObj;if(!o)return;o.style.width=o.style.height='';o.removeAttribute('width');o.removeAttribute('height');done(1);setTimeout(()=>{place();ctxFill(true);},60);},
@@ -1593,6 +1636,7 @@ function bib(){
       else freezeCols(t);
       done(1);},
     tsty(v){if(v&&selObj)tableStyle(selObj,v);},
+    ishp(v){const o=selObj;if(!v||!o)return;o.style.boxShadow={none:'',br:'10.4px 10.4px 30.7px rgba(51,51,51,.65)',bl:'-6px 6px 14px rgba(0,0,0,.4)',all:'0px 0px 18px rgba(0,0,0,.4)',hard:'6px 6px 0px rgba(0,0,0,.35)'}[v];ctxFill();},
     tcal(v){if(v&&selObj)setCellAlign(selObj,v);},
     tbd(v){if(v&&selObj){applyBorders(selObj,v,cellsOrAll(selObj));done(1);}},
     tbs(v){bcfg.s=v;if(selObj)restyleBorders(selObj);},

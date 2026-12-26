@@ -61,17 +61,19 @@ function runML(r){
   const cx=rprCSS(wp),at=x=>x?` style="${x}"`:'';
   if(on(nor))return `<mtext${at(cx)}>${esc(txt)}</mtext>`;
   const bold=sty==='b'||sty==='bi',ital=sty==='i'||sty==='bi',plain=sty==='p'||sty==='b';
-  const sB=(bold?'font-weight:bold;':'')+cx,sN=sB+(ital?'font-style:italic;':'');   // mi/mn: tebal & miring; mo: hanya warna/ukuran/sorot
+  /* huruf miring otomatis MathML memakai glif yang tidak bisa ditebalkan: matikan (mathvariant=normal) lalu atur lewat CSS */
+  const face=bold?"font-family:Cambria,Caladea,'Noto Serif',serif;font-weight:bold;":'';
+  const sB=face+cx,sN=sB+(ital?'font-style:italic;':'');
   let out='';
   const re=/(\d+(?:[.,]\d+)?)|(\p{L}+)|(\s+)|([\s\S])/gu;
   for(let m;(m=re.exec(txt));){
     if(m[1])out+=`<mn${at(sN)}>${esc(m[1])}</mn>`;
     else if(m[2]){
       if(plain)out+=`<mi mathvariant="normal"${at(sB)}>${esc(m[2])}</mi>`;          // mis. sin, lim: satu token tegak
-      else for(const ch of m[2])out+=`<mi${at(sB)}>${esc(ch)}</mi>`;                 // variabel: huruf miring satu-satu
+      else for(const ch of m[2])out+=bold?`<mi mathvariant="normal"${at(sN)}>${esc(ch)}</mi>`:`<mi${at(sB)}>${esc(ch)}</mi>`;                 // variabel: huruf miring satu-satu
     }
     else if(m[3]){const w=/\u2003/.test(m[3])?1:/\u2002/.test(m[3])?.5:/\u2005|\u2004/.test(m[3])?.25:/\u2009/.test(m[3])?.17:0;if(w)out+=`<mspace width="${w}em"/>`;}
-    else out+=`<mo${at(cx)}>${esc(m[4]==='-'?'\u2212':m[4])}</mo>`;
+    else out+=`<mo${at(sB)}>${esc(m[4]==='-'?'\u2212':m[4])}</mo>`;
   }
   return out;
 }

@@ -51,6 +51,7 @@ async function toBlob(c){
   const colSpace=36*TW;
   const bodyW=colCount>1?Math.floor((contentW-colSpace*(colCount-1))/colCount):contentW;
   const st={ol:0,pendingBreak:false,rtl:c.rtl};
+  const shadows=[];
   let tabW=bodyW;
 
   /* --- konteks run --- */
@@ -113,7 +114,17 @@ async function toBlob(c){
         wrap:{type:X.TextWrappingType.SQUARE,side:X.TextWrappingSide.BOTH_SIDES},
         margins:{left:s.float==='right'?114300:0,right:s.float==='left'?114300:0,top:0,bottom:76200}};
     }
+    shadows.push(shadowXML(s.boxShadow));
     return new X.ImageRun(o);
+  }
+  /* bayangan CSS (x y blur warna) -> <a:outerShdw>; library docx tidak mendukungnya, jadi disisipkan sesudah dibuat */
+  function shadowXML(v){
+    if(!v||v==='none')return '';
+    const col=/rgba?\(([^)]+)\)|#[0-9a-f]{3,6}/i.exec(v);let rgb='000000',al=1;
+    if(col){if(col[1]){const p=col[1].split(/[\s,/]+/).filter(Boolean);rgb=p.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('').toUpperCase();if(p[3]!==undefined)al=+p[3];}else rgb=hex(col[0])||rgb;}
+    const[x=0,y=0,blur=0]=v.replace(col?col[0]:'','').trim().split(/\s+/).map(n=>len(n)||0);
+    const dir=Math.round(((Math.atan2(y,x)*180/Math.PI+360)%360)*60000);
+    return `<a:effectLst><a:outerShdw blurRad="${Math.round(blur*9525)}" dist="${Math.round(Math.hypot(x,y)*9525)}" dir="${dir}" algn="tl" rotWithShape="0"><a:srgbClr val="${rgb}"><a:alpha val="${Math.round(al*1e5)}"/></a:srgbClr></a:outerShdw></a:effectLst>`;
   }
   const imgAlign=img=>{const s=img.style;
     if(s.marginLeft==='auto'&&s.marginRight==='auto')return X.AlignmentType.CENTER;
@@ -163,11 +174,12 @@ async function toBlob(c){
     const sp={...(o.spacing||{})};
     const mt=len(s.marginTop),mb=len(s.marginBottom);
     if(mt!==null)sp.before=Math.round(mt*TW);if(mb!==null)sp.after=Math.round(mb*TW);
-    const lh=s.lineHeight;if(lh){if(/^[\d.]+$/.test(lh)){sp.line=Math.round(+lh*240);sp.lineRule=X.LineRuleType.AUTO;}
+    const lh=s.lineHeight;if(lh&&el.dataset.line&&lh===el.dataset.lh){sp.line=+el.dataset.line;sp.lineRule=X.LineRuleType.AUTO;}else if(lh){if(/^[\d.]+$/.test(lh)){sp.line=Math.round(+lh*240);sp.lineRule=X.LineRuleType.AUTO;}
       else{const px=len(lh);if(px){sp.line=Math.round(px*TW);sp.lineRule=X.LineRuleType.AT_LEAST;}}}
     if(el.classList.contains('s-nosp')){if(sp.after===undefined)sp.after=0;sp.line=240;sp.lineRule=X.LineRuleType.AUTO;}
     if(el.classList.contains('s-title')){if(sp.after===undefined)sp.after=160;sp.line=240;sp.lineRule=X.LineRuleType.AUTO;}
     if(Object.keys(sp).length)o.spacing=sp;
+    if(el.dataset.kn==='1')o.keepNext=true;
     const ind={...(o.indent||{})};
     const L=(len(s.marginLeft)||0)+(len(s.paddingLeft)||0),R=(len(s.marginRight)||0)+(len(s.paddingRight)||0);
     if(L)ind.left=(ind.left||0)+Math.round(L*TW);if(R)ind.right=(ind.right||0)+Math.round(R*TW);
@@ -328,6 +340,7 @@ async function toBlob(c){
 
   /* --- isi dokumen --- */
   const body=blocks(page,{});
+  const bodyShadows=shadows.slice();
   st.pendingBreak=false;
   if(!body.length)body.push(new X.Paragraph({}));
   const header=hf(c.hdr,X.Header),footer=hf(c.ftr,X.Footer);
@@ -373,12 +386,13 @@ async function toBlob(c){
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!eqs.length)return blob;
+  if(!eqs.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
   const f=zip.file('word/document.xml');if(!f)return blob;
-  const xml=(await f.async('string')).replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALEQ(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,
+  let k=0;
+  const xml=(await f.async('string')).replace(/<\/pic:spPr>/g,()=>(bodyShadows[k++]||'')+'</pic:spPr>').replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALEQ(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,
     (m,i)=>eqs[+i]?eqs[+i].replace(/^<\?xml[^>]*\?>\s*/,''):m);
   zip.file('word/document.xml',xml);
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
@@ -478,7 +492,7 @@ async function readDocx(buf,JSZip,DP){
                 else if(ty==='end')fld=null;
               }else if(cn==='instrText'){if(fld)fld.instr+=c.textContent;}
               else if(fld&&(fld.phase==='instr'||fld.skip)){continue;}
-              else if(cn==='t')add(wrap(esc(c.textContent),n));
+              else if(cn==='t')add(wrap(esc(c.textContent).replace(/ {2}/g,' \u00a0'),n));
               else if(cn==='tab')segs.push('');
               else if(cn==='br'&&wa(c,'type')!=='page')add('<br>');
               else if(cn==='drawing'||cn==='pict'){

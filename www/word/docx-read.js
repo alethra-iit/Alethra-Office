@@ -33,6 +33,8 @@ function pProps(p,o){
     else if(n==='spacing'||n==='ind')for(const a of e.attributes)o[a.localName||a.name.split(':').pop()]=a.value;
     else if(n==='shd')o.shd=hex(at(e,'fill'));
     else if(n==='pageBreakBefore')o.brk=!/^(0|false)$/.test(at(e,'val')||'');
+    else if(n==='keepNext')o.kn=!/^(0|false|off)$/.test(at(e,'val')||'');
+    else if(n==='contextualSpacing')o.cs=!/^(0|false|off)$/.test(at(e,'val')||'');
     else if(n==='outlineLvl')o.lvl=+at(e,'val');
     else if(n==='numPr'){const i=val(e,'numId'),l=val(e,'ilvl');if(i!==null)o.num=i;if(l!==null)o.ilvl=+l;}
   }
@@ -52,10 +54,13 @@ function rCss(o){
   if(o.va==='superscript'||o.va==='subscript')c.push('vertical-align:'+(o.va==='subscript'?'sub':'super'));
   return c.join(';');
 }
-function pCss(o,inList){
+/* tinggi "1 baris" Word per font; CSS line-height 1.0 jauh lebih rapat daripada Word */
+const SINGLE={arial:1.15,'times new roman':1.15,cambria:1.17,verdana:1.22,georgia:1.14,'courier new':1.13};
+const lineOf=(o,font)=>(o.lineRule||'auto')==='auto'?+((o.line||240)/240*(SINGLE[String(font||'').toLowerCase()]||1.22)).toFixed(3):null;
+function pCss(o,inList,font){
   const c=['margin-top:'+pt(+o.before||0),'margin-bottom:'+pt(+o.after||0)];
   if(o.jc)c.push('text-align:'+o.jc);
-  if(o.line)c.push('line-height:'+((o.lineRule||'auto')==='auto'?+(o.line/240).toFixed(3):pt(+o.line)));
+  const lh=lineOf(o,font);if(lh!==null)c.push('line-height:'+lh);else if(o.line)c.push('line-height:'+pt(+o.line));
   if(!inList){
     const l=+(o.left??o.start)||0,r=+(o.right??o.end)||0,f=o.hanging?-o.hanging:+o.firstLine||0;
     if(l)c.push('margin-left:'+pt(l));if(r)c.push('margin-right:'+pt(r));if(f)c.push('text-indent:'+pt(f));
@@ -107,7 +112,12 @@ async function read(buf,JSZip,DP){
       else if(n==='drawing'||n==='pict'){
         const tag=x=>c.getElementsByTagName(x)[0],b=tag('a:blip'),v=tag('v:imagedata'),x=tag('wp:extent');
         const src=imgs[b?at(b,'embed'):v&&at(v,'id')];
-        if(src)h+=`<img src="${src}"${x?` style="width:${Math.round(x.getAttribute('cx')/9525)}px;height:${Math.round(x.getAttribute('cy')/9525)}px"`:''}>`;
+        const css=x?[`width:${Math.round(x.getAttribute('cx')/9525)}px`,`height:${Math.round(x.getAttribute('cy')/9525)}px`]:[];
+        const sh=tag('a:outerShdw');
+        if(sh){const px=a=>(+sh.getAttribute(a)||0)/9525,d=px('dist'),ang=(+sh.getAttribute('dir')||0)/60000*Math.PI/180;
+          const clr=kids(sh)[0],al=clr&&kid(clr,'alpha'),rgb=clr&&/^[0-9a-f]{6}$/i.test(clr.getAttribute('val')||'')?clr.getAttribute('val'):'000000';
+          css.push(`box-shadow:${(d*Math.cos(ang)).toFixed(1)}px ${(d*Math.sin(ang)).toFixed(1)}px ${px('blurRad').toFixed(1)}px rgba(${[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)).join(',')},${al?+al.getAttribute('val')/1e5:1})`);}
+        if(src)h+=`<img src="${src}"${css.length?` style="${css.join(';')}"`:''}>`;
         const box=tag('w:txbxContent');if(box)st.after+=blocks(box,st);
       }
     };
@@ -127,6 +137,7 @@ async function read(buf,JSZip,DP){
     const pr=kid(p,'pPr'),id=val(pr,'pStyle')||defP,cs=chain(id);
     const own=pProps(pr,{}),styled={...baseP},r={...baseR};
     for(const s of ctx.tbl||[])pProps(kid(s,'pPr'),styled),rProps(kid(s,'rPr'),r,fonts);
+    for(const s of ctx.cond||[])pProps(kid(s,'pPr'),styled),rProps(kid(s,'rPr'),r,fonts);
     for(const s of cs)pProps(kid(s,'pPr'),styled),rProps(kid(s,'rPr'),r,fonts);
     const num=own.num??styled.num,ilvl=own.ilvl??styled.ilvl??0,lv=num&&num!=='0'?level(num,ilvl):null;
     const o={...styled,...(lv?pProps(kid(lv,'pPr'),{}):{}),...own};
@@ -135,7 +146,14 @@ async function read(buf,JSZip,DP){
     const name=(val(cs[cs.length-1],'name')||'').toLowerCase();
     const h=/^heading ([1-6])/.exec(name),tag=h?'h'+h[1]:o.lvl<6?'h'+(o.lvl+1):'p';
     const cls=name==='title'?' class="s-title"':'';
-    const css=pCss(o,!!lv)+';'+rCss(r);
+    /* paragraf kosong: tingginya mengikuti format tanda paragraf */
+    if(!st.out){const m=kid(pr,'rPr');if(m)rProps(m,r,fonts);}
+    /* "Jangan tambah spasi antar paragraf bergaya sama" */
+    if(o.cs){const same=x=>x&&x.localName==='p'&&(val(kid(x,'pPr'),'pStyle')||defP)===id;
+      if(same(p.previousElementSibling))o.before=0;if(same(p.nextElementSibling))o.after=0;}
+    const css=pCss(o,!!lv,r.font)+';'+rCss(r);
+    const lh=lineOf(o,r.font);
+    const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'');
     const body=st.out||'<br>';
     const brk=o.brk?'<div class="pb" style="page-break-after:always" contenteditable="false"></div>':'';
     if(lv){
@@ -143,9 +161,10 @@ async function read(buf,JSZip,DP){
       const type={lowerLetter:'lower-alpha',upperLetter:'upper-alpha',lowerRoman:'lower-roman',upperRoman:'upper-roman'}[fmt]||(ol?'decimal':'disc');
       const k=num+':'+ilvl,n=count[k]=(count[k]??(+val(lv,'start')||1)-1)+1;
       for(const x in count)if(x.startsWith(num+':')&&+x.split(':')[1]>ilvl)delete count[x];
-      return {li:`<li style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
+      const left=+(pProps(kid(lv,'pPr'),{}).left??0)||360*(ilvl+1);
+      return {left,li:`<li${data} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
     }
-    return {html:brk+(st.after&&!st.out?'':`<${tag}${cls} style="${css}">${body}</${tag}>`)+st.after};
+    return {html:brk+(st.after&&!st.out?'':`<${tag}${cls}${data} style="${css}">${body}</${tag}>`)+st.after};
   }
   function table(t,ctx){
     const tp=kid(t,'tblPr'),ts=chain(val(tp,'tblStyle'));
@@ -156,16 +175,45 @@ async function read(buf,JSZip,DP){
       const p=kid(tc,'tcPr'),span=+val(p,'gridSpan')||1,vm=kid(p,'vMerge');
       const c={tc,p,col,span,rs:1,cont:vm&&at(vm,'val')!=='restart'};col+=span;return c;});});
     rows.forEach((row,i)=>row.forEach(c=>{if(!c.cont)for(let j=i+1;j<rows.length&&rows[j].some(d=>d.col===c.col&&d.cont);j++)c.rs++;}));
+    /* opsi gaya tabel (tblLook): baris judul/total, kolom pertama/terakhir, belang */
+    const lk=kid(tp,'tblLook'),bits=parseInt(at(lk,'val')||'04A0',16);
+    const flag=(a,bit)=>{const v=at(lk,a);return v!==null&&v!==undefined?!/^(0|false|off)$/.test(v):!!(bits&bit);};
+    const look={fr:flag('firstRow',32),lr:flag('lastRow',64),fc:flag('firstColumn',128),lc:flag('lastColumn',256),hb:!flag('noHBand',512),vb:!flag('noVBand',1024)};
+    const conds={};for(const s of ts)for(const e of kids(s,'tblStylePr'))(conds[at(e,'type')]=conds[at(e,'type')]||[]).push(e);
+    const rowBand=+val(kid(ts[ts.length-1],'tblPr'),'tblStyleRowBandSize')||1,colBand=+val(kid(ts[ts.length-1],'tblPr'),'tblStyleColBandSize')||1;
+    const condFor=(i,c)=>{                       // urutan = prioritas naik
+      const a=[],firstR=look.fr&&i===0,lastR=look.lr&&i===rows.length-1,firstC=look.fc&&c.col===0,lastC=look.lc&&c.col+c.span>=grid.length;
+      if(look.vb&&!firstC&&!lastC)a.push(Math.floor((c.col-(look.fc?1:0))/colBand)%2?'band2Vert':'band1Vert');
+      if(look.hb&&!firstR&&!lastR)a.push(Math.floor((i-(look.fr?1:0))/rowBand)%2?'band2Horz':'band1Horz');
+      if(firstC)a.push('firstCol');if(lastC)a.push('lastCol');if(firstR)a.push('firstRow');if(lastR)a.push('lastRow');
+      return a;
+    };
+    let bandFill=null;
     const html=rows.map((row,i)=>'<tr>'+row.filter(c=>!c.cont).map(c=>{
-      const own=kid(c.p,'tcBorders'),w=grid.slice(c.col,c.col+c.span).reduce((a,b)=>a+b,0),fill=hex(val(c.p,'shd','fill'));
+      const own=kid(c.p,'tcBorders'),w=grid.slice(c.col,c.col+c.span).reduce((a,b)=>a+b,0);
+      const types=condFor(i,c),cond=types.flatMap(k=>conds[k]||[]);
+      const cb={};let cfill=null;
+      for(const k of types)for(const e of conds[k]||[]){
+        const tcp=kid(e,'tcPr'),sh=hex(val(tcp,'shd','fill'));if(sh){cfill=sh;if(k==='band1Horz')bandFill=sh;}
+        const row_=/Row|Horz/.test(k),b={};for(const x of kids(kid(tcp,'tcBorders')))b[x.localName]=x;
+        /* tepi dalam wilayah bersyarat memakai insideH / insideV */
+        const set=(side,x)=>{if(x)cb[side]=x;};
+        set('top',row_?b.top:b.top||b.insideH);set('bottom',row_?b.bottom:b.bottom||b.insideH);
+        set('left',row_?(c.col?b.insideV:b.left):b.left);set('right',row_?(c.col+c.span<grid.length?b.insideV:b.right):b.right);
+      }
+      const fill=kid(c.p,'shd')?hex(val(c.p,'shd','fill')):cfill||hex(val(kid(ts[ts.length-1],'tcPr'),'shd','fill'));
       const edge={top:i?'insideH':'top',bottom:i+c.rs<rows.length?'insideH':'bottom',left:c.col?'insideV':'left',right:c.col+c.span<grid.length?'insideV':'right'};
-      const css=Object.keys(edge).map(s=>`border-${s}:${border(kid(own,s)||bd[edge[s]])}`);
+      const css=Object.keys(edge).map(s=>`border-${s}:${border(kid(own,s)||cb[s]||bd[edge[s]])}`);
+      /* margin sel Word: atas/bawah 0, kiri/kanan 108 twip bila tidak ditentukan */
+      const mar=side=>{for(const e of [kid(c.p,'tcMar'),kid(tp,'tblCellMar'),...ts.map(s=>kid(kid(s,'tblPr'),'tblCellMar')).reverse()]){const m=kid(e,side)||kid(e,side==='left'?'start':side==='right'?'end':side);if(m)return +at(m,'w')||0;}return side==='left'||side==='right'?108:0;};
+      css.push('padding:'+['top','right','bottom','left'].map(x=>pt(mar(x))).join(' '));
       if(w)css.push('width:'+pt(w));if(fill)css.push('background-color:'+fill);
       const va=val(c.p,'vAlign');if(va)css.push('vertical-align:'+(va==='center'?'middle':va));
-      return `<td${c.span>1?` colspan="${c.span}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''} style="${css.join(';')}">${blocks(c.tc,{...ctx,tbl:ts})}</td>`;
+      return `<td${c.span>1?` colspan="${c.span}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''} style="${css.join(';')}">${blocks(c.tc,{...ctx,tbl:ts,cond})}</td>`;
     }).join('')+'</tr>').join('');
     const trs=kids(t,'tr');let rep=0;while(rep<trs.length){const h=kid(kid(trs[rep],'trPr'),'tblHeader');if(!h||/^(0|false|off)$/.test(at(h,'val')||''))break;rep++;}
-    return `<table${rep?` data-rep="${rep}"`:''}><tbody>${html}</tbody></table>`;
+    const flags=ts.length?(look.fr?' data-hdr="1"':'')+(look.hb&&bandFill?` data-band="1" data-bandc="${bandFill}"`:'')+(look.fc?' data-fc="1"':'')+(look.lr?' data-lr="1"':'')+(look.lc?' data-lc="1"':''):'';
+    return `<table${rep?` data-rep="${rep}"`:''}${flags}><tbody>${html}</tbody></table>`;
   }
   function blocks(el,ctx){
     let out='';const open=[];
@@ -181,8 +229,8 @@ async function read(buf,JSZip,DP){
         if(top&&(top.tag!==x.tag||top.num!==x.num))close(x.ilvl);
         if(open.length===x.ilvl+1)out+='</li>';
         while(open.length<=x.ilvl){
-          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} style="list-style-type:${x.type}">`;
-          open.push({tag:x.tag,num:x.num});if(open.length<=x.ilvl)out+='<li>';
+          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} style="list-style-type:${x.type};padding-left:${pt(Math.max(180,x.left-(open.length?open[open.length-1].left:0)))}">`;
+          open.push({tag:x.tag,num:x.num,left:x.left});if(open.length<=x.ilvl)out+='<li>';
         }
         out+=x.li;
         if(x.after){close(0);out+=x.after;}

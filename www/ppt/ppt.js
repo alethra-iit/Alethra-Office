@@ -854,10 +854,17 @@ const VB=(ic,lab,a,vw,tip,extra)=>`<button class="b big" title="${(tip||lab).rep
 const VBM=(ic,lab,m)=>`<button class="b big" title="${lab.replace(/<br>/g,' ')}" data-m="${m}"><em>${ic}</em><span>${lab} ▾</span></button>`;
 const VRW=(ic,lab,a,vw,extra)=>`<button class="b rw" title="${lab}" data-a="${a}"${vw?` data-vw="${vw}"`:''}${extra||''}><em style="display:inline-flex">${ic}</em><span>${lab}</span></button>`;
 const VCK=(lab,k)=>`<div class="row"><label><input type="checkbox" data-vc="${k}"> ${lab}</label></div>`;
+const GIFI={
+ play:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4l13 8-13 8z"/></svg>',
+ slide:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>',
+ sel:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="8" width="5" height="8" fill="currentColor"/><rect x="10" y="5" width="12" height="14"/></svg>',
+ all:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h5v4H2zM2 10h5v4H2zM2 16h5v4H2z" fill="currentColor"/><rect x="10" y="5" width="12" height="14"/></svg>'
+};
 const RIB_VIEW=
  G('Tampilan Presentasi',VB(VWI.normal,'Normal','vnormal','normal')+VB(VWI.outline,'Tampilan<br>Outline','vwoutline','outline')+VB(VWI.sorter,'Penyortir<br>Slide','vsorter','sorter')+VB(VWI.notes,'Halaman<br>Catatan','vwnotes','notes')+VB(VWI.read,'Tampilan<br>Baca','vwread'))+
  G('Tampilan Master',VB(VWI.sm,'Master<br>Slide','vwsm')+VB(VWI.hm,'Master<br>Handout','vwhm')+VB(VWI.nm,'Master<br>Catatan','vwnm'))+
  G('Tampilkan<button class="gl" data-a="vwgrid" title="Pengaturan Kisi dan Panduan">⌟</button>',`<div class="rows tmw"><div class="row">${CKM('Tampilkan',[['vc','ruler','Penggaris'],['vc','grid','Garis Kisi'],['vc','guide','Panduan']],110)}</div></div>`+VB(VWI.notesb,'Catatan','notes','notespane'))+
+ G('Animasi GIF',`<div class="rows">${VRW(GIFI.play,'Hanya saat diputar','gifmode:play')}${VRW(GIFI.slide,'Hanya slide','gifmode:slide')}</div><div class="rows">${VRW(GIFI.sel,'Slide + thumbnailnya','gifmode:sel')}${VRW(GIFI.all,'Slide + semua thumbnail','gifmode:all')}</div>`)+
  G('Zoom',VB(VWI.zoom,'Zoom','vwzoom')+VB(VWI.fit,'Sesuaikan ke<br>Jendela','fit'))+
  G('Warna/Skala Abu-abu',`<div class="rows">${VRW(VWC.color,'Warna','vwcolor:color','c-color')}${VRW(VWC.gray,'Skala Abu-abu','vwcolor:gray','c-gray')}${VRW(VWC.bw,'Hitam Putih','vwcolor:bw','c-bw')}</div>`)+
  G('Jendela',VB(VWI.neww,'Jendela<br>Baru','vwnew')+`<div class="rows">${VRW(PX.arrwin,'Susun Semua','vwarr','',' data-vwd="win" disabled')}${VRW(PX.cascade,'Cascade','vwcas','',' data-vwd="win" disabled')}${VRW(PX.split,'Pindahkan Pemisah','vwsplit','')}</div>`+VBM(VWI.sw,'Beralih<br>Jendela','vwwin'))+
@@ -1012,15 +1019,34 @@ function mount(root,opts={}){W=1280;
   }
   function redrawOb(o){sync();const el=elOf(o.id);if(el){el.outerHTML=obHTML(o,true);}decorate();}
   function thumbRaw(s,i,w,c){const k=w/W;return `<div class="${c}${i===cur?' on':''}${s.hid?' hid':''}" data-i="${i}" draggable="true"><span class="n">${i+1}${s.tr&&s.tr.t&&s.tr.t!=='none'?'<br><i class="trm">★</i>':''}</span><div class="tv" style="width:${w}px;height:${Math.round(H*k)}px${s.bg?';background:'+s.bg:''}"><div class="sc" style="transform:scale(${k})">${s.objs.map(o=>obHTML(o,false)).join('')}</div></div></div>`;}
-  function thumbHTML(s,i,w,c){return thumbRaw(s,i,w,c).replace(/data:image\/gif;base64,[A-Za-z0-9+\/=]+/g,u=>u.length>2e5?still(u):u);}
-  /* GIF di thumbnail ditampilkan diam: belasan animasi sekaligus menghabiskan memori HP */
+  function thumbHTML(s,i,w,c){const h=thumbRaw(s,i,w,c);return gifMode==='all'||(gifMode==='sel'&&i===cur)?h:h.replace(/data:image\/gif;base64,[A-Za-z0-9+\/=]+/g,u=>still(u));}
+  /* Animasi GIF saat mengedit (slide show selalu bergerak), dipilih di tab TAMPILAN:
+     play = diam semua · slide = hanya slide utama · sel = slide utama + thumbnail terpilih · all = slide + semua thumbnail */
+  let gifMode='sel';
+  try{const v=localStorage.getItem('ppt-gif');if(/^(play|slide|sel|all)$/.test(v))gifMode=v;}catch(e){}
   const stills=new Map(),BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   let stillQ=Promise.resolve();
+  function frame(src,max){                       // satu frame GIF sebagai PNG
+    return new Promise(ok=>{const im=new Image();im.onload=()=>{im.onload=null;const c=document.createElement('canvas'),k=Math.min(1,max/im.width);c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u=c.toDataURL();im.src=BLANK;ok(u);};im.onerror=()=>ok(src);im.src=src;});
+  }
   function still(src){
-    let v=stills.get(src);if(v!==undefined)return v;stills.set(src,BLANK);
-    stillQ=stillQ.then(()=>new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);stills.set(src,c.toDataURL());im.src=BLANK;thumbs();ok();};im.onerror=ok;im.src=src;}));
+    const v=stills.get(src);if(v!==undefined)return v;stills.set(src,BLANK);
+    stillQ=stillQ.then(()=>frame(src,320)).then(u=>{stills.set(src,u);thumbs();});
     return BLANK;
   }
+  /* mode "hanya saat diputar": GIF di kanvas edit juga diam. Data asli tetap di model (o.img), jadi simpan & slide show tidak terpengaruh */
+  const big=new Map();
+  function freeze(){
+    if(gifMode!=='play')return;
+    stg.querySelectorAll('img.pic[src^="data:image/gif"]').forEach(img=>{
+      const src=img.getAttribute('src');if(src===BLANK)return;
+      let p=big.get(src);if(!p){p=frame(src,1920);big.set(src,p);}
+      img.src=BLANK;p.then(u=>{if(img.isConnected)img.src=u;});
+    });
+  }
+  new MutationObserver(freeze).observe(stg,{childList:true,subtree:true});
+  const gifButtons=()=>$$('[data-a^="gifmode:"]').forEach(x=>x.classList.toggle('on',x.dataset.a==='gifmode:'+gifMode));
+  gifButtons();
   function thumbs(){
     renumber();const tp=thumbsEl.scrollTop,secs=slides.map((s,i)=>s.sec!=null?i:-1).filter(i=>i>=0);let h='';
     slides.forEach((s,i)=>{if(s.sec!=null){const nx=secs[secs.indexOf(i)+1];h+=`<div class="sec" data-sec="${i}"><i>▾</i><b>${esc(s.sec)}</b> (${(nx==null?slides.length:nx)-i})</div>`;}h+=thumbHTML(s,i,160,'th');});
@@ -1030,7 +1056,10 @@ function mount(root,opts={}){W=1280;
   }
   function go(i){
     if(i<0||i>=slides.length)return;sync();cur=i;sel=[];lastR=null;draw();notes.innerHTML=S0().notes||'';
-    $$('.th,.th2').forEach(t=>t.classList.toggle('on',+t.dataset.i===cur));
+    $$('.th,.th2').forEach(t=>{const n=+t.dataset.i,was=t.classList.contains('on');t.classList.toggle('on',n===cur);
+      /* pilihan pindah: thumbnail baru jadi bergerak, yang lama kembali diam */
+      if(was!==(n===cur)&&slides[n]&&JSON.stringify(slides[n].objs).includes('data:image/gif')){
+        const d=document.createElement('div');d.innerHTML=thumbHTML(slides[n],n,160,'th');t.querySelector('.sc').innerHTML=d.querySelector('.sc').innerHTML;}});
     const t=thumbsEl.querySelector('.th.on');if(t)t.scrollIntoView({block:'nearest'});
   }
   function setScale(s){scale=Math.max(.1,Math.min(2,s));hold.style.width=W*scale+'px';hold.style.height=H*scale+'px';stg.style.transform=`scale(${scale})`;stg.style.setProperty('--inv',1/scale);zr.value=Math.round(scale*100);zv.textContent=Math.round(scale*100)+'%';}
@@ -2945,6 +2974,7 @@ function mount(root,opts={}){W=1280;
     vwsm:vwSlideMaster,vwhm(){vwPrintDlg('handout');},vwnm(){vwPrintDlg('notes');},
     vwzoom:vwZoom,vwgrid:vwGridDlg,
     vwcolor(v){vwColor=v;updView();},
+    gifmode(v){gifMode=v;try{localStorage.setItem('ppt-gif',v);}catch(e){}gifButtons();sync();draw();thumbs();},
     vwnew:vwNewWin,vwarr(){vwTile(false);},vwcas(){vwTile(true);},vwsplit:vwSplit,
     vwsw(v){if(v==='me')return;const w=vwWins[+v];try{w.focus();}catch(e){}},
     vwmacros:vwMacroDlg,
