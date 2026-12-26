@@ -1402,8 +1402,9 @@ function mount(root,opts={}){W=1280;
     q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onerror=()=>no(q.error);
     q.onsuccess=()=>{const db=q.result,t=db.transaction('d',mode),r=fn(t.objectStore('d'));
       t.oncomplete=()=>{db.close();ok(r.result);};t.onerror=t.onabort=()=>{db.close();no(t.error);};};});
+  const DK='draft'+(root.dataset.slot||''); /* tiap dokumen terbuka punya draf sendiri */
   const draft=(mode,fn)=>child?queue:queue=queue.then(()=>idb(mode,fn)).catch(()=>{if(!warned){warned=true;toast('Draf otomatis tidak bisa disimpan');}});
-  const dropDraft=()=>{drafted=null;draft('readwrite',s=>s.delete('draft'));};
+  const dropDraft=()=>{drafted=null;draft('readwrite',s=>s.delete(DK));};
   const flag=d=>$('.fn').classList.toggle('dirty',d);
   function writeDraft(list,key){
     if(key===drafted)return;drafted=key;
@@ -1411,7 +1412,7 @@ function mount(root,opts={}){W=1280;
     const gone=m=>m&&/^blob:/.test(m.src||'');let lost=0;
     const data=list.map(s=>{const n=Object.assign({},s,{objs:s.objs.filter(o=>!(gone(o.media)&&++lost))});if(gone(n.narr)){delete n.narr;lost++;}return n;});
     const d={name,cur,slides:JSON.parse(JSON.stringify(data)),lost,at:Date.now()};
-    draft('readwrite',s=>s.put(d,'draft'));
+    draft('readwrite',s=>s.put(d,DK));
   }
   function check(){
     clearTimeout(chkT);chkT=0;if(off||saved===null)return false;
@@ -1444,7 +1445,7 @@ function mount(root,opts={}){W=1280;
     ask('Pilih ukuran slide untuk presentasi baru',[['16:9 (layar lebar)',make(1280),1],['4:3 (standar)',make(960)]].concat(cancel?[['Batal']]:[]));
   }
   async function begin(){
-    const d=child?null:await idb('readonly',s=>s.get('draft')).catch(()=>null);
+    const d=child?null:await idb('readonly',s=>s.get(DK)).catch(()=>null);
     const go=async()=>{mark();if(opts.file)await openFile(opts.file);else if(!child)pickSize(mark);};
     if(!d||!root.isConnected)return go();
     Loader.hide();ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`+(d.lost?` ${d.lost} video/audio/narasi tidak bisa dipulihkan.`:''),

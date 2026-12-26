@@ -145,3 +145,13 @@ html,body,
 .xl .vp,.xl .plv,
 .pp .desk,.pp .sorter,.pp .vview,.pp .thumbs,.pp .notes,
 .pd .desk{overscroll-behavior:none}
+
+/* nama berkas sudah tampil di daftar "Open files" */
+#app .qat .fn{visibility:hidden}
+#app > [hidden]{display:none !important}
+#app .menu{overflow:auto}
+#app .menu .ofl .lbl{font-size:11px;opacity:.75;padding:4px 24px;text-transform:uppercase}
+#app .menu .ofl .of{display:flex;align-items:center}
+#app .menu .ofl .of.on{background:rgba(255,255,255,.22)}
+#app .menu .ofl .ofn{flex:1;width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#app .menu .ofl .ofx{flex:none;width:44px;padding-left:0;padding-right:0;justify-content:center;text-align:center;font-size:18px}

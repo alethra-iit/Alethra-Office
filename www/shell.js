@@ -600,20 +600,68 @@ function loadModule(id){
   }));
 }
 
+/* ---------- berkas terbuka (Word, Excel, PowerPoint). PDF punya daftar sendiri. ---------- */
+const DOCS = [];
+const appName = d => (d.host.querySelector('.qat .fn')?.textContent || 'Dokumen').replace(/ - (Word|Excel|PowerPoint)/, '');
+function showDoc(d){
+  for (const h of [...app.children]) h.hidden = h !== d.host;
+  S.page = null; S.inEditor = true; shell.hidden = true; app.hidden = false;
+  document.title = appName(d); history.replaceState(null, '', '#' + d.id);
+  window.dispatchEvent(new Event('resize'));
+}
+function listDocs(cur){
+  const menu = cur.host.querySelector('.menu'); if (!menu) return;
+  menu.querySelector('.ofl')?.remove();
+  const box = document.createElement('div'); box.className = 'ofl';
+  box.innerHTML = '<hr><div class="lbl">Open files</div>';
+  for (const d of DOCS.filter(x => x.id === cur.id)){
+    const row = document.createElement('div'); row.className = d === cur ? 'of on' : 'of';
+    const nm = document.createElement('button'); nm.className = 'ofn'; nm.textContent = appName(d);
+    const x = document.createElement('button'); x.className = 'ofx'; x.textContent = '×'; x.setAttribute('aria-label', 'Tutup');
+    nm.onclick = e => { e.stopPropagation(); menu.hidden = true; showDoc(d); };
+    x.onclick = e => { e.stopPropagation(); closeDoc(d, cur); };
+    row.append(nm, x); box.appendChild(row);
+  }
+  menu.appendChild(box);
+}
+function closeDoc(d, cur){
+  if (!confirm('Tutup "' + appName(d) + '"? Perubahan yang belum disimpan akan hilang.')) return;
+  DOCS.splice(DOCS.indexOf(d), 1); d.host.remove();
+  if (d !== cur) return listDocs(cur);
+  const next = DOCS.filter(x => x.id === d.id).pop();
+  if (next){ showDoc(next); listDocs(next); } else goHome();
+}
+function addDoc(id, host){
+  const used = new Set(DOCS.filter(x => x.id === id).map(x => +(x.host.dataset.slot || 0)));
+  let slot = 0; while (used.has(slot)) slot++;
+  if (slot) host.dataset.slot = slot;
+  const d = { id, host }; DOCS.push(d);
+  host.addEventListener('click', e => {
+    if (e.target.closest('[data-a=menu]')) setTimeout(() => listDocs(d));
+    /* "Buka…" menambah dokumen baru, tidak menimpa yang sedang dibuka */
+    else if (e.target.closest('.menu [data-a=open]')){ e.stopPropagation(); e.preventDefault(); host.querySelector('.menu').hidden = true; pickFile(id); }
+  }, true);
+  return d;
+}
+
 async function start(id, file){
   try { await loadModule(id); }
   catch(e){ Loader.fail(e.message); return toast(e.message); }
-  S.page = null; S.inEditor = true; shell.hidden = true; app.hidden = false; app.innerHTML = '';
+  S.page = null; S.inEditor = true; shell.hidden = true; app.hidden = false;
+  for (const h of [...app.children]){ if (DOCS.some(d => d.host === h)) h.hidden = true; else h.remove(); }
   /* Tiap editor dipasang di wadah baru. Editor memasang listener di elemen root-nya;
      bila root dipakai ulang (#app), listener menumpuk tiap kali dokumen dibuka dan satu ketukan
      diproses berkali-kali (ribbon terbuka lalu langsung menutup, tombol catatan terbalik dua kali). */
   const host = document.createElement('div'); host.style.height = '100%'; app.appendChild(host);
+  if (id !== 'pdf') addDoc(id, host);
   window.Apps[id].mount(host, { file, onHome:goHome });
   history.replaceState(null, '', '#' + id);
 }
 
 function goHome(){
-  app.hidden = true; app.innerHTML = ''; shell.hidden = false; S.inEditor = false;
+  app.hidden = true; shell.hidden = false;
+  for (const h of [...app.children]) if (!DOCS.some(d => d.host === h)) h.remove();
+  S.inEditor = false;
   document.title = 'Alethra Office';
   history.replaceState(null, '', location.pathname);
   render(); rescan();

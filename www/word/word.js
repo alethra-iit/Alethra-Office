@@ -760,12 +760,13 @@ function mount(root,opts={}){
     o.onsuccess=()=>{const db=o.result,t=db.transaction('d',mode),r=fn(t.objectStore('d'));
       t.oncomplete=()=>{db.close();ok(r.result);};t.onerror=t.onabort=()=>{db.close();no(t.error);};};});
   let warned=false;
+  const DK='draft'+(root.dataset.slot||''); /* tiap dokumen terbuka punya draf sendiri */
   const draft=(mode,fn)=>queue=queue.then(()=>idb(mode,fn)).catch(()=>{if(!warned){warned=true;toast('Draf otomatis tidak bisa disimpan');}});
   function check(){
     clearTimeout(timer);timer=0;if(off||saved===null)return;
     const now=sig();dirty=now!==saved;$('.fn').classList.toggle('dirty',dirty);
-    if(dirty){const d={name,html:cleanHTML(),hdr,ftr,cfg:JSON.parse(JSON.stringify(cfg)),bg:paper.style.background,at:Date.now()};draft('readwrite',s=>s.put(d,'draft'));}
-    else draft('readwrite',s=>s.delete('draft'));
+    if(dirty){const d={name,html:cleanHTML(),hdr,ftr,cfg:JSON.parse(JSON.stringify(cfg)),bg:paper.style.background,at:Date.now()};draft('readwrite',s=>s.put(d,DK));}
+    else draft('readwrite',s=>s.delete(DK));
   }
   const mark=()=>{saved=sig();off=false;dirty=false;$('.fn').classList.remove('dirty');};
   function ask(msg,buttons){
@@ -782,11 +783,11 @@ function mount(root,opts={}){
   const savedNow=()=>{if(pending!==null){saved=pending;pending=null;check();}};
   async function begin(){
     mark();off=true;
-    const d=await idb('readonly',s=>s.get('draft')).catch(()=>null);
+    const d=await idb('readonly',s=>s.get(DK)).catch(()=>null);
     const go=async()=>{if(opts.file)await openFile(opts.file);mark();focus();};
     if(!d)return go();
     Loader.hide();ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`,[
-      ['Buang draf',()=>{draft('readwrite',s=>s.delete('draft'));go();}],
+      ['Buang draf',()=>{draft('readwrite',s=>s.delete(DK));go();}],
       ['Pulihkan',async()=>{await lib('clean',()=>window.WordClean);setName(d.name);hdr=WordClean(d.hdr);ftr=WordClean(d.ftr);Object.assign(cfg,d.cfg);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=WordClean(cfg.hf[k]);paper.style.background=d.bg;setContent(d.html);apply();saved='';off=false;check();}]]);
   }
   const alive=()=>{if(root.isConnected)return true;check();off=true;
@@ -1201,7 +1202,7 @@ function bib(){
     eqedit(){eqLoad().then(c=>c.editCurrent()).catch(eqFail);},
     eqalign(){eqLoad().then(c=>c.align()).catch(eqFail);},
     new(){guard(()=>{setName('Dokumen1.docx');hdr=ftr='';cfg.hf={};setContent('');apply();mark();focus();});},
-    open(){guard(()=>fin.click());},save:saveDocx,print(){pick(null);if(eqc)eqc.hide();printDoc();},home(){guard(()=>{stopSpeech();off=true;draft('readwrite',s=>s.delete('draft'));opts.onHome&&opts.onHome();});},
+    open(){guard(()=>fin.click());},save:saveDocx,print(){pick(null);if(eqc)eqc.hide();printDoc();},home(){guard(()=>{stopSpeech();off=true;draft('readwrite',s=>s.delete(DK));opts.onHome&&opts.onHome();});},
     async paste(){focus();try{document.execCommand('insertText',false,await navigator.clipboard.readText());}catch{toast('Gunakan Ctrl+V untuk menempel');}},
     painter(){painting={bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline'),
       font:(document.queryCommandValue('fontName')||'Calibri').replace(/["']/g,''),size:curSize(),color:document.queryCommandValue('foreColor')};toast('Pilih teks untuk menerapkan format');},
