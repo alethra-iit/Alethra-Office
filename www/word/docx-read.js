@@ -113,7 +113,7 @@ async function read(buf,JSZip,DP){
         const tag=x=>c.getElementsByTagName(x)[0],b=tag('a:blip'),v=tag('v:imagedata'),x=tag('wp:extent');
         const src=imgs[b?at(b,'embed'):v&&at(v,'id')];
         const css=x?[`width:${Math.round(x.getAttribute('cx')/9525)}px`,`height:${Math.round(x.getAttribute('cy')/9525)}px`]:[];
-        const sh=tag('a:outerShdw'),ours=/^Bentuk:/.test(tag('wp:docPr')&&tag('wp:docPr').getAttribute('name')||''),sp=(ours||!tag('w:txbxContent'))&&tag('wps:spPr'),S=window.WordShape;
+        let shapeAt=-1;const sh=tag('a:outerShdw'),ours=/^Bentuk:/.test(tag('wp:docPr')&&tag('wp:docPr').getAttribute('name')||''),sp=(ours||!tag('w:txbxContent'))&&tag('wps:spPr'),S=window.WordShape;
         if(sp&&S){
           const nm=tag('wp:docPr'),mk=nm&&/^Bentuk:(\w+)$/.exec(nm.getAttribute('name')||''),pg=tag('a:prstGeom'),k=mk?mk[1]:pg&&pg.getAttribute('prst');
           if(S.kinds[k]){
@@ -140,13 +140,24 @@ async function read(buf,JSZip,DP){
             if(cam&&/^(isometric|perspective|oblique)\w+$/.test(cam.getAttribute('prst')))fx.r3=cam.getAttribute('prst');
             const ds=(nm&&nm.getAttribute('descr')||'');
             if(ds.startsWith('altext:'))try{JSON.parse(decodeURIComponent(ds.slice(7))).forEach((v,i)=>{if(v!=null)fx[['txt','ts','tc','to','tfx','tdir','tal','tow','tod','tsh','trf','tgl','tbv','tr3','twp'][i]]=String(v);});}catch{}
-            S.set(im,{lw,dash:pd?pd.getAttribute('val'):'',...fx});h+=im.outerHTML;
+            shapeAt=h.length;S.set(im,{lw,dash:pd?pd.getAttribute('val'):'',...fx});h+=im.outerHTML;
           }
         }
         if(sh){const px=a=>(+sh.getAttribute(a)||0)/9525,d=px('dist'),ang=(+sh.getAttribute('dir')||0)/60000*Math.PI/180;
           const clr=kids(sh)[0],al=clr&&kid(clr,'alpha'),rgb=clr&&/^[0-9a-f]{6}$/i.test(clr.getAttribute('val')||'')?clr.getAttribute('val'):'000000';
           css.push(`box-shadow:${(d*Math.cos(ang)).toFixed(1)}px ${(d*Math.sin(ang)).toFixed(1)}px ${px('blurRad').toFixed(1)}px rgba(${[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)).join(',')},${al?+al.getAttribute('val')/1e5:1})`);}
-        if(src&&!sp)h+=`<img src="${src}"${css.length?` style="${css.join(';')}"`:''}>`;
+        const an=tag('wp:anchor'),ti=tag('wp:docPr')&&tag('wp:docPr').getAttribute('title')||'',g=/^algrp:(\w+)$/.exec(ti);
+        const lay=[];if(an){const has=n=>tag('wp:wrap'+n),wr=has('None')?(an.getAttribute('behindDoc')==='1'?'behind':'front'):has('Tight')?'tight':has('Through')?'through':has('TopAndBottom')?'tb':'';
+          const off=n=>{const p=tag('wp:position'+n),v=p&&p.getElementsByTagName('wp:posOffset')[0];return v?Math.round(v.textContent/9525):0;},al=n=>{const p=tag('wp:position'+n),v=p&&p.getElementsByTagName('wp:align')[0];return v?v.textContent:'';};
+          if(wr){lay.push(['data-wrap',wr]);
+            if(wr==='front'||wr==='behind')css.push('position:absolute',`margin:${off('V')}px 0 0 ${off('H')}px`,`z-index:${wr==='front'?5:-1}`);
+            else if(wr==='tb')css.push('display:block','clear:both','margin:8px auto');
+            else css.push(`float:${al('H')==='right'?'right':'left'}`,'margin:0 12px 8px 0');}
+          const v={top:'t',center:'m',bottom:'b'}[al('V')],hz={left:'l',center:'c',right:'r'}[al('H')];if(v&&hz)lay.push(['data-posv',v],['data-posh',hz]);}
+        if(g)lay.push(['data-grp',g[1]]);
+        const put=html=>{const t=document.createElement('div');t.innerHTML=html;const im=t.firstChild;lay.forEach(a=>im.setAttribute(...a));if(css.length)im.style.cssText+=';'+css.join(';');return t.innerHTML;};
+        if(sp&&S&&shapeAt>=0&&(lay.length))h=h.slice(0,shapeAt)+put(h.slice(shapeAt));
+        if(src&&!sp&&lay.length){h+=put(`<img src="${src}">`);}else if(src&&!sp)h+=`<img src="${src}"${css.length?` style="${css.join(';')}"`:''}>`;
         const box=tag('w:txbxContent');if(box&&!ours)st.after+=blocks(box,st);
       }
     };
@@ -242,7 +253,8 @@ async function read(buf,JSZip,DP){
     }).join('')+'</tr>').join('');
     const trs=kids(t,'tr');let rep=0;while(rep<trs.length){const h=kid(kid(trs[rep],'trPr'),'tblHeader');if(!h||/^(0|false|off)$/.test(at(h,'val')||''))break;rep++;}
     const flags=ts.length?(look.fr?' data-hdr="1"':'')+(look.hb&&bandFill?` data-band="1" data-bandc="${bandFill}"`:'')+(look.fc?' data-fc="1"':'')+(look.lr?' data-lr="1"':'')+(look.lc?' data-lc="1"':''):'';
-    return `<table${rep?` data-rep="${rep}"`:''}${flags}><tbody>${html}</tbody></table>`;
+    const fp=kid(tp,'tblpPr');let fl='';if(fp){const px=a=>Math.round((+at(fp,a)||0)/15);fl=` data-free="1" style="float:left;margin:${px('tblpY')}px 12px 8px ${px('tblpX')}px"`;}
+    return `<table${rep?` data-rep="${rep}"`:''}${flags}${fl}><tbody>${html}</tbody></table>`;
   }
   function blocks(el,ctx){
     let out='';const open=[];
