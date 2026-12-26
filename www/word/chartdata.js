@@ -1,5 +1,8 @@
 /* Data bagan: jendela lembar melayang (Edit Data) dan dialog Pilih Sumber Data */
 (function(root){
+/* ikon kecil bergaya Word untuk jendela data bagan */
+const cdi=(d,c,sz)=>`<svg viewBox="0 0 24 24" width="${sz||16}" height="${sz||16}" fill="none" stroke="${c||'#2b579a'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="${d}"/></svg>`;
+const CDI={undo:cdi('M9 5 4 10l5 5M4 10h9q7 0 7 8','',20),redo:cdi('M15 5l5 5-5 5M20 10h-9q-7 0-7 8','',20),swap:cdi('M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4'),add:cdi('M12 5v14M5 12h14','#217346'),edit:cdi('M4 20l1-4L16 5l3 3L8 19z'),del:cdi('M6 6l12 12M18 6 6 18','#c0392b'),up:cdi('M6 15l6-6 6 6'),down:cdi('M6 9l6 6 6-6')};
 const MS=6,MC=12,L='ABCDEFG';
 const q=(e,s)=>e.querySelector(s),$$=(e,s)=>[...e.querySelectorAll(s)];
 const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -41,7 +44,7 @@ function open(host,img,apply,ok,toExcel){
   const load=d=>{const R=parse(d);M.forEach((r,i)=>r.forEach((_,j)=>r[j]=(R[i]||[])[j]||''));};
   load(JSON.parse(img.dataset.chart).d);
   const el=document.createElement('div');el.className='cdw';el.setAttribute('role','dialog');el.setAttribute('aria-label','Data bagan');
-  el.innerHTML=`<div class="cdh"><span class="cdi"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 4h5v17H3z" fill="#41719c"/><path d="M9.5 8h5v13h-5z" fill="#e8b04a"/><path d="M16 11h5v10h-5z" fill="#8d8d8d"/></svg></span><button data-w="save" title="Simpan" aria-label="Simpan"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h13l3 3v13H4z M8 4v5h8V4 M7 20v-7h10v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button data-w="undo" title="Urungkan">↶</button><button data-w="redo" title="Ulangi">↷</button><button data-w="excel" title="Edit data di Excel" aria-label="Edit data di Excel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 3h15v16H7z M7 8h15 M7 13h15 M12 3v16 M17 3v16" fill="#fff" stroke="#666"/><rect x="2" y="10" width="12" height="12" fill="#217346"/><path d="M5 13l6 6M11 13l-6 6" stroke="#fff" stroke-width="2"/></svg></button><span class="cdt">Bagan di Word</span><button data-w="x" title="Tutup">✕</button></div>
+  el.innerHTML=`<div class="cdh"><span class="cdi"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 4h5v17H3z" fill="#41719c"/><path d="M9.5 8h5v13h-5z" fill="#e8b04a"/><path d="M16 11h5v10h-5z" fill="#8d8d8d"/></svg></span><button data-w="save" title="Simpan" aria-label="Simpan"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h13l3 3v13H4z M8 4v5h8V4 M7 20v-7h10v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button data-w="undo" title="Urungkan">${CDI.undo}</button><button data-w="redo" title="Ulangi">${CDI.redo}</button><button data-w="excel" title="Edit data di Excel" aria-label="Edit data di Excel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 3h15v16H7z M7 8h15 M7 13h15 M12 3v16 M17 3v16" fill="#fff" stroke="#666"/><rect x="2" y="10" width="12" height="12" fill="#217346"/><path d="M5 13l6 6M11 13l-6 6" stroke="#fff" stroke-width="2"/></svg></button><span class="cdt">Bagan di Word</span><button data-w="x" title="Tutup">✕</button></div>
   <div class="cds"><table><tr><th></th>${[...L].map(l=>`<th>${l}</th>`).join('')}</tr>${M.map((r,i)=>`<tr><th>${i+1}</th>${r.map((_,j)=>`<td><input data-r="${i}" data-c="${j}" aria-label="${L[j]}${i+1}" autocomplete="off"${i&&j?' inputmode="decimal"':''}></td>`).join('')}</tr>`).join('')}</table></div><div class="cdm" hidden>Isi minimal satu angka lebih dari 0 agar bagan diperbarui.</div>`;
   host.appendChild(el);
   const inp=(i,j)=>q(el,`input[data-r="${i}"][data-c="${j}"]`);
@@ -100,9 +103,9 @@ function select(img,apply,ok,dlg,toast){
   const fit=()=>{const w=Math.max(2,...M.map(r=>r.length));M.forEach(r=>{while(r.length<w)r.push('');});};fit();
   const ns=()=>M[0].length-1,nc=()=>M.length-1;
   const d=dlg('Pilih Sumber Data',`<div class="sds"><label class="sdr">Rentang data bagan: <input readonly></label>
-   <button data-s="swap" class="sdw">⇄ Tukar Baris/Kolom</button>
-   <div class="sdc"><div><p>Entri Legenda (Seri)</p><div class="sdb"><button data-s="add">＋ Tambah</button><button data-s="edit">✎ Edit</button><button data-s="del">✕ Hapus</button><button data-s="up" title="Naikkan">▲</button><button data-s="down" title="Turunkan">▼</button></div><div class="sdl se"></div></div>
-   <div><p>Label Sumbu Horizontal (Kategori)</p><div class="sdb"><button data-s="cat">✎ Edit</button></div><div class="sdl ca"></div></div></div>
+   <button data-s="swap" class="sdw">${CDI.swap} Tukar Baris/Kolom</button>
+   <div class="sdc"><div><p>Entri Legenda (Seri)</p><div class="sdb"><button data-s="add">${CDI.add} Tambah</button><button data-s="edit">${CDI.edit} Edit</button><button data-s="del">${CDI.del} Hapus</button><button data-s="up" title="Naikkan">${CDI.up}</button><button data-s="down" title="Turunkan">${CDI.down}</button></div><div class="sdl se"></div></div>
+   <div><p>Label Sumbu Horizontal (Kategori)</p><div class="sdb"><button data-s="cat">${CDI.edit} Edit</button></div><div class="sdl ca"></div></div></div>
    <button disabled title="Belum tersedia">Sel Tersembunyi dan Kosong</button></div>`,()=>{
     const n={...c,d:text(M),hs:[...hs],hc:[...hc]};if(shape){delete n.sc;delete n.ser;}
     if(!ok(n)){toast('Pilih minimal satu seri dan kategori yang berisi angka');return false;}

@@ -58,8 +58,9 @@ async function toBlob(c){
   let tabW=bodyW;
 
   /* --- konteks run --- */
+  const ssTitle=()=>{const t=D.sset&&D.sset.t;return t?{allCaps:!!t.caps,bold:!!t.bold,...(t.c?{color:hex(D.hc)||'2F5496'}:{})}:{};};
   const CLS={
-    's-title':{size:56,font:D.h},'s-sub':{color:'5A5A5A',spacing:15},'s-em1':{italics:true,color:'404040'},'s-em2':{italics:true},
+    's-title':{size:56,font:D.h,...ssTitle()},'s-sub':{color:'5A5A5A',spacing:15},'s-em1':{italics:true,color:'404040'},'s-em2':{italics:true},
     's-em3':{italics:true,bold:true,color:(hex(D.hc)||'2F5496')},'s-strong':{bold:true},
     's-quote':{italics:true,color:'404040'},'s-iq':{italics:true,color:(hex(D.hc)||'2F5496')},'s-ref1':{smallCaps:true,color:'5A5A5A'},'s-ref2':{smallCaps:true,bold:true,color:(hex(D.hc)||'2F5496')},'s-book':{italics:true,bold:true,spacing:5}
   };
@@ -100,7 +101,7 @@ async function toBlob(c){
   const runOpts=c0=>({
     style:c0.fx===undefined?undefined:'ALFX'+c0.fx,   /* penanda, diganti efek w14 setelah dokumen dibuat */
     bold:c0.bold||undefined,italics:c0.italics||undefined,
-    underline:c0.underline?{type:X.UnderlineType.SINGLE}:undefined,strike:c0.strike||undefined,
+    underline:c0.underline?{type:X.UnderlineType.SINGLE}:undefined,strike:c0.strike||undefined,allCaps:c0.allCaps||undefined,
     subScript:c0.sub||undefined,superScript:c0.sup||undefined,font:c0.font,size:c0.size,color:c0.color,
     characterSpacing:c0.spacing,shading:c0.shade?{type:X.ShadingType.CLEAR,fill:c0.shade,color:'auto'}:undefined
   });
@@ -232,6 +233,8 @@ async function toBlob(c){
     const lh=s.lineHeight;if(lh&&el.dataset.line&&lh===el.dataset.lh){sp.line=+el.dataset.line;sp.lineRule=X.LineRuleType.AUTO;}else if(lh){if(/^[\d.]+$/.test(lh)){sp.line=Math.round(+lh*240);sp.lineRule=X.LineRuleType.AUTO;}
       else{const px=len(lh);if(px){sp.line=Math.round(px*TW);sp.lineRule=X.LineRuleType.AT_LEAST;}}}
     if(el.classList.contains('s-nosp')){if(sp.after===undefined)sp.after=0;sp.line=240;sp.lineRule=X.LineRuleType.AUTO;}
+    if(el.classList.contains('s-title')&&D.sset&&D.sset.t){const t=D.sset.t;if(t.al&&!o.alignment)o.alignment=AL[t.al];
+      if(t.line){const bd={style:X.BorderStyle.SINGLE,size:6,color:'BBBBBB',space:4};o.border={...o.border,top:bd,bottom:bd};}}
     if(el.classList.contains('s-title')){if(sp.after===undefined)sp.after=160;sp.line=240;sp.lineRule=X.LineRuleType.AUTO;}
     const q=el.classList.contains('s-quote'),iq=el.classList.contains('s-iq');
     if(q||iq){if(!o.alignment)o.alignment=X.AlignmentType.CENTER;o.indent={left:iq?960:720,right:iq?960:720};sp.before=iq?360:200;sp.after=iq?360:160;}
@@ -453,7 +456,11 @@ async function toBlob(c){
     text:ordered?`%${i+1}.`:bullets[i%3],alignment:X.AlignmentType.LEFT,
     style:{paragraph:{indent:{left:720+360*i,hanging:360}},...(ordered?{}:{run:{font:i%3===1?'Courier New':undefined}})}
   }));
-  const hs=(size,color,before)=>({run:{font:D.h,size,color,bold:false},paragraph:{spacing:{before,after:0},keepNext:true,keepLines:true}});
+  const hs=(size,color,before,x)=>{x=x||{};const run={font:D.h,size,color:x.shade?'FFFFFF':x.black?'000000':x.green?'538135':color,bold:!!x.bold,allCaps:!!x.caps},paragraph={spacing:{before,after:0},keepNext:true,keepLines:true};
+    if(x.al)paragraph.alignment=AL[x.al];
+    if(x.line)paragraph.border={bottom:{style:X.BorderStyle.SINGLE,size:6,color:x.accent?'ED7D31':hc,space:1}};
+    if(x.shade)paragraph.shading={type:X.ShadingType.CLEAR,color:'auto',fill:hc};
+    return{run,paragraph};};
   const pageProps={
     size:{width:paper[0],height:paper[1],orientation:cfg.land?X.PageOrientation.LANDSCAPE:X.PageOrientation.PORTRAIT},
     margin:{top:mTw[0],right:mTw[1],bottom:mTw[2],left:mTw[3],header:540,footer:540}
@@ -479,7 +486,7 @@ async function toBlob(c){
     creator:'Office Web',title:(c.name||'Dokumen').replace(/\.docx$/i,''),
     styles:{default:{
       document:{run:{font:D.b,size:22},paragraph:{spacing:{after:ps,line,lineRule:X.LineRuleType.AUTO}}},
-      heading1:hs(32,hc,240),heading2:hs(26,hc,40),heading3:hs(24,'1F3763',40)
+      heading1:hs(32,hc,240,D.sset&&D.sset.h),heading2:hs(26,hc,40),heading3:hs(24,'1F3763',40)
     }},
     numbering:{config:[{reference:'ul',levels:lvls(false)},{reference:'ol',levels:lvls(true)},...listCfg]},
     sections:[section],
