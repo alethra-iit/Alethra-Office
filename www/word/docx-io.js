@@ -98,7 +98,7 @@ async function toBlob(c){
 
   /* --- gambar --- */
   function imageRun(img,c0){
-    const sk=img.dataset.shape,m=sk?['','png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==']:/^data:image\/(png|jpe?g|gif|bmp);base64,(.*)$/is.exec(img.getAttribute('src')||'');
+    const sk=img.dataset.shape,bm=sk&&/^(?:tex|img):data:image\/(png|jpe?g);base64,(.*)$/s.exec(img.dataset.fill||''),m=sk?bm||['','png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==']:/^data:image\/(png|jpe?g|gif|bmp);base64,(.*)$/is.exec(img.getAttribute('src')||'');
     if(!m)return null;
     const data=b64(m[2].replace(/\s/g,'')),type=m[1].toLowerCase().replace('jpeg','jpg'),nat=imgSize(data)||[img.naturalWidth||200,img.naturalHeight||100];
     const s=img.style;let w=len(s.width)||len(img.getAttribute('width')),h=len(s.height)||len(img.getAttribute('height'));
@@ -116,14 +116,30 @@ async function toBlob(c){
     }
     shadows.push(shadowXML(s.boxShadow));
     if(sk){o.altText.name='ALSHAPE'+shps.length;
-      shps.push({k:sk,cx:tr.width*9525,cy:tr.height*9525,fill:img.dataset.fill,line:img.dataset.line,rot,fx,fy,lw:+img.dataset.lw||2,sh:img.dataset.sh,dash:img.dataset.dash});}
+      shps.push({k:sk,cx:tr.width*9525,cy:tr.height*9525,fill:img.dataset.fill,line:img.dataset.line,rot,fx,fy,lw:+img.dataset.lw||2,sh:img.dataset.sh,gl:img.dataset.gl,rf:img.dataset.rf,se:img.dataset.se,bv:img.dataset.bv,r3:img.dataset.r3,txt:img.dataset.txt,ts:img.dataset.ts,tc:img.dataset.tc,to:img.dataset.to,tfx:img.dataset.tfx,tdir:img.dataset.tdir,tal:img.dataset.tal,tow:img.dataset.tow,tod:img.dataset.tod,tsh:img.dataset.tsh,trf:img.dataset.trf,tgl:img.dataset.tgl,tbv:img.dataset.tbv,tr3:img.dataset.tr3,twp:img.dataset.twp,dash:img.dataset.dash});}
     return new X.ImageRun(o);
   }
   /* bentuk asli Word (wps). Garis/panah memakai custGeom agar tetap mendatar di tengah kotak */
-  function shapeXML(p){
+  function shapeXML(p,rid){
     const clr=v=>`<a:solidFill><a:srgbClr val="${v.slice(1)}"/></a:solidFill>`,S=root.WordShape,flat=S.flat.includes(p.k),open=S.open.includes(p.k);
+    const paint=(f,id)=>{
+      if(/^(tex|img):/.test(f))return `<a:blipFill xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><a:blip r:embed="${id}"/>${f[0]==='t'?'<a:tile tx="0" ty="0" sx="100000" sy="100000" flip="none" algn="tl"/>':'<a:stretch><a:fillRect/></a:stretch>'}</a:blipFill>`;
+      if(f[0]!=='g')return clr(f);
+      const a=f.split('|'),gs=(c,pos)=>`<a:gs pos="${pos}"><a:srgbClr val="${c.slice(1)}"/></a:gs>`,x=a[2]*1000,y=a[3]*1000;
+      return `<a:gradFill><a:gsLst>${gs(a[a.length-2],0)}${gs(a[a.length-1],100000)}</a:gsLst>${a[1]==='r'?`<a:path path="circle"><a:fillToRect l="${x}" t="${y}" r="${1e5-x}" b="${1e5-y}"/></a:path>`:`<a:lin ang="${a[2]*60000}" scaled="1"/>`}</a:gradFill>`;};
+    const effects=p=>{
+      const E=n=>Math.round(n*9525),g=(p.gl||'').split('|'),h=S.shadows[p.sh],inner=/^in/.test(p.sh),clr6='<a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr>';
+      const at=h&&`blurRad="${E(h[3]||(inner?8:4))}" dist="${E(Math.hypot(h[1],h[2]))}" dir="${Math.round((Math.atan2(h[2],h[1])*180/Math.PI+360)%360*60000)}"`;
+      const list=(g[1]?`<a:glow rad="${E(g[1])}"><a:srgbClr val="${g[0].slice(1)}"><a:alpha val="60000"/></a:srgbClr></a:glow>`:'')+
+        (h?inner?`<a:innerShdw ${at}>${clr6}</a:innerShdw>`:`<a:outerShdw ${at} algn="tl" rotWithShape="0">${clr6}</a:outerShdw>`:'')+
+        (p.rf?`<a:reflection blurRad="6350" stA="45000" endPos="${[35000,55000,80000][(p.rf-1)%3]}" dist="${E([0,4,8][Math.floor((p.rf-1)/3)])}" dir="5400000" sy="-100000" algn="bl" rotWithShape="0"/>`:'')+
+        (p.se?`<a:softEdge rad="${E(p.se)}"/>`:'');
+      return (list?`<a:effectLst>${list}</a:effectLst>`:'')+(p.r3||p.bv?`<a:scene3d><a:camera prst="${p.r3||'orthographicFront'}"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>`:'')+(p.bv?`<a:sp3d><a:bevelT prst="${p.bv}"/></a:sp3d>`:'');};
+    const textBox=p=>{if(!p.txt||open)return '<wps:bodyPr/>';
+      const x=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),half=Math.round((+p.ts||14)*1.5);
+      return `<wps:txbx><w:txbxContent>${p.txt.split('\n').map(l=>`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="${(/#[0-9a-f]{6}/i.exec(p.tc||'')||['#ffffff'])[0].slice(1)}"/><w:sz w:val="${half}"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r></w:p>`).join('')}</w:txbxContent></wps:txbx><wps:bodyPr${p.tdir==='90'?' vert="vert"':p.tdir==='270'?' vert="vert270"':''} anchor="${p.tal==='t'?'t':p.tal==='b'?'b':'ctr'}">${/^text\w+$/.test(p.twp||'')?`<a:prstTxWarp prst="${p.twp}"><a:avLst/></a:prstTxWarp>`:''}</wps:bodyPr>`;};
     const geom=flat?'<a:custGeom><a:avLst/><a:pathLst><a:path w="100" h="100" fill="none"><a:moveTo><a:pt x="0" y="50"/></a:moveTo><a:lnTo><a:pt x="100" y="50"/></a:lnTo></a:path></a:pathLst></a:custGeom>':`<a:prstGeom prst="${p.k}"><a:avLst/></a:prstGeom>`;
-    return `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm${p.rot?` rot="${p.rot*60000}"`:''}${p.fx?' flipH="1"':''}${p.fy?' flipV="1"':''}><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm>${geom}${open||p.fill==='none'?'<a:noFill/>':clr(p.fill)}<a:ln w="${Math.round(p.lw*9525)}">${p.line==='none'?'<a:noFill/>':clr(p.line)}${p.dash?`<a:prstDash val="${p.dash}"/>`:''}${p.k==='doubleArrow'?'<a:headEnd type="triangle"/>':''}${/rrow$/.test(p.k)&&flat?'<a:tailEnd type="triangle"/>':''}</a:ln>${p.sh?`<a:effectLst><a:outerShdw blurRad="38100" dist="${p.sh==='ctr'?0:38100}" dir="${p.sh==='bl'?8100000:2700000}" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>`:''}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>`;
+    return `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm${p.rot?` rot="${p.rot*60000}"`:''}${p.fx?' flipH="1"':''}${p.fy?' flipV="1"':''}><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm>${geom}${open||p.fill==='none'?'<a:noFill/>':paint(p.fill,rid)}<a:ln w="${Math.round(p.lw*9525)}">${p.line==='none'?'<a:noFill/>':clr(p.line)}${p.dash?`<a:prstDash val="${p.dash}"/>`:''}${p.k==='doubleArrow'?'<a:headEnd type="triangle"/>':''}${/rrow$/.test(p.k)&&flat?'<a:tailEnd type="triangle"/>':''}</a:ln>${effects(p)}</wps:spPr>${textBox(p)}</wps:wsp></a:graphicData></a:graphic>`;
   }
   /* bayangan CSS (x y blur warna) -> <a:outerShdw>; library docx tidak mendukungnya, jadi disisipkan sesudah dibuat */
   function shadowXML(v){
@@ -405,7 +421,9 @@ async function toBlob(c){
   zip.file('word/document.xml',xml.replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
     const p=shps[+m[1]];
-    return d.replace(m[0],`name="Bentuk:${p.k}"`).replace(/<a:graphic[ >][\s\S]*<\/a:graphic>/,()=>shapeXML(p));
+    /* pengaturan teks disimpan di descr agar terbaca lagi utuh */
+    if(p.txt)d=d.replace(/(<wp:docPr[^>]*?) descr="[^"]*"/,(a,h)=>`${h} descr="altext:${encodeURIComponent(JSON.stringify([p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp]))}"`);
+    return d.replace(m[0],`name="Bentuk:${p.k}"`).replace(/<a:graphic[ >][\s\S]*<\/a:graphic>/,()=>shapeXML(p,(/r:embed="([^"]+)"/.exec(d)||[])[1]));
   }));
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
 }
