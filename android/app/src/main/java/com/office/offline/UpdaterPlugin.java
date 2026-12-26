@@ -160,7 +160,7 @@ public class UpdaterPlugin extends Plugin {
                         rel = new Release();
                         rel.tag = tag;
                         rel.build = Long.parseLong(m.group(1));
-                        rel.notes = js.optString("body");
+                        rel.notes = js.isNull("body") ? "" : js.optString("body");
                         rel.url = url;
                         rel.size = a.optLong("size", 0L);
                         rel.sha256 = dg.toLowerCase(Locale.ROOT).startsWith("sha256:") ? dg.substring(7).toLowerCase(Locale.ROOT) : null;

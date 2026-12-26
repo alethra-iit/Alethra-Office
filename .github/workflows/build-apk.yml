@@ -70,9 +70,14 @@ jobs:
           path: dist/Alethra-Office.apk
           if-no-files-found: error
 
+      # Catatan rilis = judul + deskripsi commit terakhir; tampil di halaman Tentang aplikasi.
+      - name: Siapkan catatan rilis
+        run: git log -1 --pretty=%B > notes.md
+
       - name: Buat GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
           name: Alethra Office v1.${{ github.run_number }}
           files: dist/Alethra-Office.apk
+          body_path: notes.md
