@@ -222,7 +222,7 @@ async function read(buf,JSZip,DP){
   function table(t,ctx){
     const tp=kid(t,'tblPr'),ts=chain(val(tp,'tblStyle'));
     const bd={};for(const s of [...ts.map(s=>kid(s,'tblPr')),tp])for(const e of kids(kid(s,'tblBorders')))bd[e.localName]=e;
-    const border=e=>{const v=at(e,'val');return !e||v==='nil'||v==='none'?'none':`${Math.max(1,(+at(e,'sz')||4)/6).toFixed(1)}px ${{dashed:'dashed',dotted:'dotted',double:'double'}[v]||'solid'} ${hex(at(e,'color'))||'#000'}`;};
+    const border=e=>{const v=at(e,'val');if(e&&root.WordBorders&&root.WordBorders.custom(v))return `${root.WordBorders.tile(v,(+at(e,'sz')||4)/6,'#000').h}px solid transparent`;return !e||v==='nil'||v==='none'?'none':`${Math.max(1,(+at(e,'sz')||4)/6).toFixed(1)}px ${{dotted:'dotted'}[v]||'solid'} ${hex(at(e,'color'))||'#000'}`;};
     const grid=kids(kid(t,'tblGrid'),'gridCol').map(g=>+at(g,'w'));
     const rows=kids(t,'tr').map(tr=>{let col=0;return kids(tr,'tc').map(tc=>{
       const p=kid(tc,'tcPr'),span=+val(p,'gridSpan')||1,vm=kid(p,'vMerge');
@@ -256,13 +256,19 @@ async function read(buf,JSZip,DP){
       }
       const fill=kid(c.p,'shd')?hex(val(c.p,'shd','fill')):cfill||hex(val(kid(ts[ts.length-1],'tcPr'),'shd','fill'));
       const edge={top:i?'insideH':'top',bottom:i+c.rs<rows.length?'insideH':'bottom',left:c.col?'insideV':'left',right:c.col+c.span<grid.length?'insideV':'right'};
-      const css=Object.keys(edge).map(s=>`border-${s}:${border(kid(own,s)||cb[s]||bd[edge[s]])}`);
+      let dgb='';
+      const css=Object.keys(edge).map(s=>{const e=kid(own,s)||cb[s]||bd[edge[s]],v=at(e,'val');
+        if(e&&root.WordBorders&&root.WordBorders.custom(v))dgb+=` data-b${s[0]}="${v}|${Math.max(.34,+((+at(e,'sz')||4)/6).toFixed(2))}|${hex(at(e,'color'))||'#000000'}"`;
+        return `border-${s}:${border(e)}`;});
       /* margin sel Word: atas/bawah 0, kiri/kanan 108 twip bila tidak ditentukan */
       const mar=side=>{for(const e of [kid(c.p,'tcMar'),kid(tp,'tblCellMar'),...ts.map(s=>kid(kid(s,'tblPr'),'tblCellMar')).reverse()]){const m=kid(e,side)||kid(e,side==='left'?'start':side==='right'?'end':side);if(m)return +at(m,'w')||0;}return side==='left'||side==='right'?108:0;};
+      let dga=dgb;
+      for(const[k,tag]of[['d','tl2br'],['u','tr2bl']]){const e=kid(own,tag),v=border(e);if(v==='none')continue;
+        const t=at(e,'val'),px=Math.max(.34,+((+at(e,'sz')||4)/6).toFixed(2)),col=hex(at(e,'color'))||'#000000';dga+=` data-dg${k}="${t==='single'?'solid':t}|${px}|${col}"`;css.push(`--dg${k}:${col}`,`--dg${k}w:${Math.max(.6,px/2)}px`);}
       css.push('padding:'+['top','right','bottom','left'].map(x=>pt(mar(x))).join(' '));
       if(w)css.push('width:'+pt(w));if(fill)css.push('background-color:'+fill);
       const va=val(c.p,'vAlign');if(va)css.push('vertical-align:'+(va==='center'?'middle':va));
-      return `<td${c.span>1?` colspan="${c.span}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''} style="${css.join(';')}">${blocks(c.tc,{...ctx,tbl:ts,cond})}</td>`;
+      return `<td${c.span>1?` colspan="${c.span}"`:''}${c.rs>1?` rowspan="${c.rs}"`:''}${dga} style="${css.join(';')}">${blocks(c.tc,{...ctx,tbl:ts,cond})}</td>`;
     }).join('')+'</tr>').join('');
     const trs=kids(t,'tr');let rep=0;while(rep<trs.length){const h=kid(kid(trs[rep],'trPr'),'tblHeader');if(!h||/^(0|false|off)$/.test(at(h,'val')||''))break;rep++;}
     const flags=ts.length?(look.fr?' data-hdr="1"':'')+(look.hb&&bandFill?` data-band="1" data-bandc="${bandFill}"`:'')+(look.fc?' data-fc="1"':'')+(look.lr?' data-lr="1"':'')+(look.lc?' data-lc="1"':''):'';

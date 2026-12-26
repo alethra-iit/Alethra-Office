@@ -104,7 +104,7 @@ async function toBlob(c){
   });
   const mkRun=(text,c0,extra)=>new X.TextRun({text,...runOpts(c0),...extra});
 
-  const tights=[];
+  const tights=[],diags=[];
   /* --- gambar --- */
   function imageRun(img,c0){
     const sk=img.dataset.shape,bm=sk&&/^(?:tex|img):data:image\/(png|jpe?g);base64,(.*)$/s.exec(img.dataset.fill||''),m=sk?bm||['','png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==']:/^data:image\/(png|jpe?g|gif|bmp);base64,(.*)$/is.exec(img.getAttribute('src')||'');
@@ -362,6 +362,8 @@ async function toBlob(c){
   function cellBorders(cl){
     if(!cl.isConnected)return{top:BD,bottom:BD,left:BD,right:BD};
     const cs=getComputedStyle(cl),one=s=>{
+      const bs=root.WordBorders&&root.WordBorders.read(cl,s);   /* gelombang, tebal-tipis, 3D, dst. */
+      if(bs)return{style:bs[0],size:Math.max(2,Math.min(96,Math.round((+bs[1]||1)*6))),color:hex(bs[2])||'000000'};
       const st=cs['border'+s+'Style'],w=parseFloat(cs['border'+s+'Width'])||0;
       if(st==='none'||st==='hidden'||w<=0)return{style:X.BorderStyle.NONE,size:0,color:'auto'};
       const ty={dashed:X.BorderStyle.DASHED,dotted:X.BorderStyle.DOTTED,double:X.BorderStyle.DOUBLE}[st]||X.BorderStyle.SINGLE;
@@ -389,12 +391,17 @@ async function toBlob(c){
         ci+=span;
         const cc=ctxFor(cl,cl.tagName==='TH'?{...c0,bold:true}:c0);
         let ch=blocks(cl,cc);if(!ch.length||ch[ch.length-1]instanceof X.Table)ch.push(new X.Paragraph({}));
+        const dg=['d','u'].map(k=>{const v=cl.getAttribute&&cl.getAttribute('data-dg'+k);if(!v)return'';const[st,w,col]=v.split('|');
+          return `<w:${k==='d'?'tl2br':'tr2bl'} w:val="${st==='solid'?'single':st}" w:sz="${Math.max(2,Math.min(96,Math.round((+w||1)*6)))}" w:space="0" w:color="${hex(col)||'000000'}"/>`;}).join('');
+        if(dg)ch=[new X.Paragraph({children:[new X.TextRun(`@@ALDG${diags.push(dg)-1}@@`)]}),...ch];
         // tinggi paragraf di sel: tanpa jarak bawah bawaan agar sel tidak terlalu tinggi
         const bg=hex(cl.style.backgroundColor||(/^(#|rgb)/i.test(cl.style.background||'')?cl.style.background:''));
         const o={children:ch,width:{size:cw,type:X.WidthType.DXA},columnSpan:cl.colSpan>1?cl.colSpan:undefined,rowSpan:cl.rowSpan>1?cl.rowSpan:undefined,
           shading:bg?{type:X.ShadingType.CLEAR,fill:bg,color:'auto'}:undefined,
           verticalAlign:cl.style.verticalAlign==='middle'?X.VerticalAlign.CENTER:cl.style.verticalAlign==='bottom'?X.VerticalAlign.BOTTOM:X.VerticalAlign.TOP,
           borders:cellBorders(cl)};
+        if(cl.style.paddingLeft){const tw=k=>Math.max(0,Math.round((len(cl.style['padding'+k])||0)*TW));
+          o.margins={marginUnitType:X.WidthType.DXA,top:tw('Top'),bottom:tw('Bottom'),left:tw('Left'),right:tw('Right')};}
         return new X.TableCell(o);
       })
     });
@@ -468,7 +475,7 @@ async function toBlob(c){
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
+  if(!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -476,7 +483,12 @@ async function toBlob(c){
   let k=0;
   const xml=(await f.async('string')).replace(/<\/pic:spPr>/g,()=>(bodyShadows[k++]||'')+'</pic:spPr>').replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALEQ(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,
     (m,i)=>eqs[+i]?eqs[+i].replace(/^<\?xml[^>]*\?>\s*/,''):m);
-  zip.file('word/document.xml',xml.replace(/<wp:anchor[\s\S]*?<\/wp:anchor>/g,d=>{const t=tights.find(t=>d.includes(`name="${t[0]}"`));if(!t)return d;const n=t[1]==='tight'?'wp:wrapTight':'wp:wrapThrough';
+  /* garis diagonal: paragraf penanda dibuang, garisnya dimasukkan ke tcBorders sel tersebut */
+  let dx=xml;
+  diags.forEach((dg,i)=>{const at=dx.indexOf(`@@ALDG${i}@@`);if(at<0)return;
+    const a=Math.max(dx.lastIndexOf('<w:p>',at),dx.lastIndexOf('<w:p ',at)),b=dx.indexOf('</w:p>',at)+6,head=dx.slice(0,a),end=head.lastIndexOf('</w:tcBorders>');
+    dx=(end<0?head:head.slice(0,end)+dg+head.slice(end))+dx.slice(b);});
+  zip.file('word/document.xml',dx.replace(/<wp:anchor[\s\S]*?<\/wp:anchor>/g,d=>{const t=tights.find(t=>d.includes(`name="${t[0]}"`));if(!t)return d;const n=t[1]==='tight'?'wp:wrapTight':'wp:wrapThrough';
     return d.replace(/<wp:wrapSquare[^>]*\/>/,`<${n} wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon></${n}>`);}).replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
     const p=shps[+m[1]];
