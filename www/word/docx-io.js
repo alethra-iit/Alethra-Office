@@ -213,7 +213,8 @@ async function toBlob(c){
   function pProps(el,o){
     if(!el||!el.style)return o;
     const s=el.style;
-    const al=AL[s.textAlign||el.getAttribute&&el.getAttribute('align')];if(al&&!o.alignment)o.alignment=al;
+    const al=AL[s.textAlign||el.getAttribute&&el.getAttribute('align')];if(al&&!o.alignment)o.alignment=s.textAlignLast==='justify'?X.AlignmentType.DISTRIBUTE:al;
+    ['top','bottom','left','right'].forEach(d=>{const D0=d[0].toUpperCase()+d.slice(1);if(s['border'+D0+'Style']==='solid')o.border={...o.border,[d]:{style:X.BorderStyle.SINGLE,size:6,color:'000000',space:1}};});
     const sp={...(o.spacing||{})};
     const mt=len(s.marginTop),mb=len(s.marginBottom);
     if(mt!==null)sp.before=Math.round(mt*TW);if(mb!==null)sp.after=Math.round(mb*TW);
