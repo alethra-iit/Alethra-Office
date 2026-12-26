@@ -243,6 +243,12 @@ const CSS=`
 .wd .rows>.clr .ic{width:16px;height:16px}
 .wd .nlt{font-size:11px;color:#444;white-space:nowrap}
 .wd .qat .ic{width:16px;height:16px;display:block;margin:auto}
+.wd .hlp{margin-left:auto;margin-right:8px;align-self:center;flex:none;width:22px;height:22px;padding:0;border:1.5px solid var(--blue);border-radius:50%;background:none;color:var(--blue);font-weight:700;cursor:pointer}
+.wd .qat button.hlp-hp{display:none;flex:none;width:22px;height:22px;margin:0 2px;font-size:13px;border:1.5px solid var(--blue);color:var(--blue)}
+@media(max-width:700px){.wd .tabs .hlp{display:none}.wd .qat button.hlp-hp{display:block}}
+.wd .db .cari{flex:none;height:32px;padding:0 8px}.wd .pg-list{max-height:55vh;overflow:auto}
+.wd .pg-row{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #8883;font-size:13px}
+.wd .pg-row i{flex:none;width:32px;display:flex;justify-content:center}.wd .pg-row svg{width:24px;height:24px}.wd .pg-row[hidden]{display:none}
 .wd .menu button{display:flex;align-items:center;gap:12px}
 .wd .menu .ic{width:20px;height:20px;flex:none}
 .wd .status .ic{width:15px;height:15px;display:block;margin:auto}
@@ -571,13 +577,41 @@ const CXH={
   G('Susun',S('algn',[['','Rata'],['l','Kiri'],['c','Tengah'],['r','Kanan']],70,'Ratakan garis',1,'Ratakan','big')+B(CXI.del,'Hapus garis','delobj','big','Hapus<br>Garis'))
 };
 
+/* ---------- panduan menu (tombol ?) ---------- */
+const PANDUAN={
+ save:'Simpan dokumen sebagai .docx.',undo:'Batalkan perubahan terakhir.',redo:'Ulangi perubahan yang dibatalkan.',
+ paste:'Tempel isi papan klip.',cut:'Potong teks terpilih.',copy:'Salin teks terpilih.',painter:'Salin format teks, lalu pilih teks lain untuk menerapkannya.',
+ font:'Ganti jenis huruf.',size:'Ganti ukuran huruf.',grow:'Perbesar huruf satu tingkat.',shrink:'Perkecil huruf satu tingkat.',case:'Ubah ke huruf besar, kecil, atau kapital tiap kata.',removeFormat:'Hapus format pada teks terpilih.',
+ bold:'Tebalkan teks.',italic:'Miringkan teks.',underline:'Garis bawahi teks.',strikeThrough:'Coret teks.',subscript:'Teks kecil di bawah baris, mis. H₂O.',superscript:'Teks kecil di atas baris, mis. m².',hilite:'Beri stabilo pada teks.',color:'Ganti warna huruf.',
+ insertUnorderedList:'Buat daftar berpoin.',insertOrderedList:'Buat daftar bernomor.',outdent:'Geser paragraf ke kiri.',indent:'Geser paragraf ke kanan.',marks:'Tampilkan atau sembunyikan tanda paragraf.',
+ justifyLeft:'Ratakan teks ke kiri.',justifyCenter:'Letakkan teks di tengah.',justifyRight:'Ratakan teks ke kanan.',justifyFull:'Ratakan teks kiri dan kanan.',lh:'Atur jarak antar baris.',shade:'Beri warna latar paragraf.',
+ style:'Terapkan gaya siap pakai: Normal, Judul, Subjudul, Penekanan, dan lainnya.',find:'Cari teks di dokumen.',replace:'Cari teks lalu ganti dengan teks lain.',selectAll:'Pilih seluruh isi dokumen.',
+ pagebreak:'Mulai halaman baru di posisi kursor.',table:'Sisipkan tabel. Pilih jumlah kolom dan baris.',image:'Sisipkan gambar dari perangkat.',link:'Jadikan teks terpilih sebagai tautan.',
+ eq:'Tulis rumus baru.',eqedit:'Ubah rumus yang dipilih.',eqalign:'Blok beberapa baris rumus lalu ratakan pada tanda =.',eqg:'Sisipkan rumus siap pakai.',insertHorizontalRule:'Sisipkan garis pemisah mendatar.',sym:'Sisipkan simbol khusus.',date:'Sisipkan tanggal dan jam sekarang.',
+ hdrs:'Atur teks di bagian atas setiap halaman.',ftrs:'Atur teks di bagian bawah setiap halaman.',pnum:'Tambah atau hapus nomor halaman.',
+ thm:'Ganti tema dokumen.',hcol:'Ganti warna judul.',fpair:'Ganti pasangan huruf judul dan isi.',pspace:'Atur jarak antar paragraf seluruh dokumen.',fx:'Beri efek pada judul.',setdef:'Simpan format desain ini sebagai default.',
+ wmk:'Tambah tulisan samar di latar halaman.',pagecolor:'Ganti warna kertas.',bsty:'Beri garis tepi pada halaman.',bw:'Atur tebal garis tepi halaman.',bcol:'Ganti warna garis tepi halaman.',
+ margin:'Atur jarak tepi halaman.',orient:'Halaman tegak atau mendatar.',pgsize:'Pilih ukuran kertas.',cols:'Bagi teks menjadi beberapa kolom.',dir:'Atur arah tulisan.',brk:'Sisipkan pemisah halaman atau kolom.',ln:'Tampilkan nomor di setiap baris.',hyph:'Penggal kata panjang di ujung baris.',
+ indl:'Jarak paragraf dari tepi kiri.',indr:'Jarak paragraf dari tepi kanan.',spb:'Jarak sebelum paragraf.',spa:'Jarak sesudah paragraf.',keepnext:'Jaga paragraf tetap sehalaman dengan paragraf berikutnya.',brkbefore:'Mulai paragraf ini di halaman baru.',ctxsp:'Rapatkan paragraf yang sejenis.',
+ pos:'Atur posisi gambar atau tabel terpilih.',wrap:'Atur cara teks mengelilingi objek.',fwd:'Bawa objek ke depan.',bwd:'Kirim objek ke belakang.',selpane:'Lihat daftar objek, pilih atau sembunyikan.',algn:'Ratakan ke kiri, tengah, atau kanan.',rot:'Putar atau balik objek.',
+ toc:'Buat daftar isi dari judul.',addtxt:'Tentukan level judul untuk daftar isi.',tocup:'Perbarui daftar isi setelah dokumen berubah.',footnote:'Tambah catatan di bawah halaman.',endnote:'Tambah catatan di akhir dokumen.',nextfn:'Lompat ke catatan kaki berikutnya.',shownotes:'Lompat ke bagian catatan.',
+ cite:'Sisipkan kutipan dari sumber.',sources:'Tambah atau ubah daftar sumber.',cstyle:'Pilih gaya sitasi: APA, MLA, Chicago, atau IEEE.',bib:'Buat daftar pustaka dari sumber.',caption:'Beri keterangan pada gambar atau tabel.',tof:'Buat daftar gambar.',capup:'Perbarui nomor dan daftar keterangan.',xref:'Rujuk judul atau keterangan lain di dokumen.',
+ markxe:'Tandai kata untuk masuk indeks.',idx:'Buat indeks dari kata yang ditandai.',idxup:'Perbarui indeks.',markta:'Tandai kutipan hukum.',toa:'Buat daftar kutipan hukum.',toaup:'Perbarui daftar kutipan hukum.',
+ spell:'Nyalakan atau matikan pemeriksa ejaan.',wordcount:'Hitung kata, karakter, dan paragraf.',read:'Pindah antara mode baca dan mode edit.',ruler:'Tampilkan atau sembunyikan penggaris.',zoom:'Atur besar tampilan dokumen.',
+ tins:'Sisipkan baris atau kolom.',tdel:'Hapus baris, kolom, atau tabel.',tmerge:'Gabungkan beberapa sel.',tsplit:'Pisahkan sel.',trh:'Atur tinggi baris.',tcw:'Atur lebar kolom.',tw:'Atur lebar tabel.',tfit:'Sesuaikan ukuran tabel otomatis.',tdistr:'Samakan tinggi baris atau lebar kolom.',tcal:'Atur perataan teks di dalam sel.',tmove:'Pindahkan tabel naik atau turun.',tind:'Geser tabel dari tepi kiri.',tsty:'Pilih gaya tabel siap pakai.',
+ thead:'Tebalkan baris judul.',tband:'Warnai baris berselang-seling.',tfc:'Tebalkan kolom pertama.',tlr:'Tebalkan baris total.',tlc:'Tebalkan kolom terakhir.',tvband:'Warnai kolom berselang-seling.',trep:'Ulangi baris judul di setiap halaman.',
+ tbd:'Pilih sisi yang diberi garis tepi.',tbs:'Pilih jenis garis.',tbw:'Atur tebal garis.',tbc:'Ganti warna garis.',tsh:'Beri warna latar sel.',tshn:'Hapus warna latar sel.',
+ iw:'Atur lebar gambar.',ih:'Atur tinggi gambar.',ilock:'Jaga perbandingan lebar dan tinggi.',ireset:'Kembalikan ukuran asli.',ifitw:'Lebarkan gambar selebar halaman.',isc:'Perbesar atau perkecil dalam persen.',ibw:'Atur tebal garis tepi gambar.',irad:'Bulatkan sudut gambar.',ibc:'Ganti warna garis tepi gambar.',ishadow:'Beri atau hapus bayangan.',ialt:'Tulis deskripsi gambar.',ishp:'Pilih arah bayangan.',delobj:'Hapus objek terpilih.',
+ hrw:'Atur tebal garis.',hrp:'Atur panjang garis.',hrc:'Ganti warna garis.',
+ tprev:'Bacakan bagian sebelumnya.',tplay:'Bacakan isi dokumen.',tstop:'Hentikan pembacaan.',tnext:'Lompat ke bagian berikutnya.',tspeed:'Ganti kecepatan baca.',zoomd:'Perbesar atau perkecil tampilan.',rtheme:'Ganti warna latar mode baca.',edit:'Kembali ke mode edit.'};
+
 function mount(root,opts={}){
   if(!document.getElementById('wd-css')){const s=document.createElement('style');s.id='wd-css';s.textContent=CSS;document.head.appendChild(s);}
   let name='Dokumen1.docx',zoom=100,lastRange=null,painting=null,autoFit=true;
   const cfg={size:'a4',land:false,m:[...MG.normal],cols:1};
   root.innerHTML=`<div class="wd">
-    <div class="qat"><div class="l"><span class="w">W</span><button data-a="save" title="Simpan (Ctrl+S)">${WI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${WI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${WI.redo}</button></div><span class="fn"></span></div>
-    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button><button class="tab rd" data-tab="rtools">ALAT</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}</div>
+    <div class="qat"><div class="l"><span class="w">W</span><button data-a="save" title="Simpan (Ctrl+S)">${WI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${WI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${WI.redo}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
+    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button><button class="tab rd" data-tab="rtools">ALAT</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
     ${TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${RIB[t[0]]}</div>`).join('')}${CTX.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${CXH[t[0]]}</div>`).join('')}
     <div class="ribbon rtools" data-pane="rtools" hidden>${rtools()}</div>
     <div class="rbar"><div class="ruler"></div></div>
@@ -1196,7 +1230,24 @@ function bib(){
     return eqc;
   };
   const eqFail=e=>toast('Editor rumus gagal dimuat: '+e.message);
+  function panduan(){
+    const cur=$$('[data-pane]').find(p=>!p.hidden),tab=cur?cur.dataset.pane:'home',rows=[],seen=new Set();
+    const add=(box,pane)=>box.querySelectorAll('button[data-a],button[data-dd],[data-cp],label.nl input[data-s]').forEach(b=>{
+      const full=b.dataset.a||b.dataset.dd||b.dataset.cp||b.dataset.s,k=full.split(':')[0],txt=PANDUAN[k];
+      /* tombol sejenis (mis. 10 gaya, 3 tingkat zoom) cukup satu baris */
+      const id=['style','zoom','zoomd','rtheme'].includes(k)?k:full;
+      if(!txt||seen.has(pane+id))return;seen.add(pane+id);
+      const host=b.closest('label.nl,[data-cp]')||b,svg=host.querySelector('svg');
+      const nm=k==='style'?'Gaya':k==='zoom'||k==='zoomd'?'Zoom':k==='rtheme'?'Tema baca':(b.title||host.title||b.textContent.trim()).replace(/<br>/g,' ');
+      rows.push(`<div class="pg-row" data-p="${pane}"${pane===tab?'':' hidden'}><i>${svg?svg.outerHTML:''}</i><div><b>${esc(nm)}</b><br>${txt}</div></div>`);});
+    $$('[data-pane]').forEach(p=>add(p,p.dataset.pane));add($('.qat'),tab);
+    const d=dlg('Panduan menu','<input type="text" class="cari" placeholder="Cari menu di semua tab…"><div class="pg-list">'+rows.join('')+'</div>',()=>true,'Tutup');
+    d.querySelector('.x').hidden=true;
+    d.querySelector('.cari').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase(),shown=new Set();
+      d.querySelectorAll('.pg-row').forEach(r=>{const t=r.textContent;r.hidden=q?!t.toLowerCase().includes(q)||shown.has(t):r.dataset.p!==tab;if(q&&!r.hidden)shown.add(t);});});
+  }
   const acts={
+    panduan,
     menu(){menu.hidden=!menu.hidden;},
     eq(){eqLoad().then(c=>c.openNew()).catch(eqFail);},
     eqedit(){eqLoad().then(c=>c.editCurrent()).catch(eqFail);},

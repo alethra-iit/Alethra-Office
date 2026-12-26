@@ -1023,6 +1023,12 @@ const CSS=`
 .xl .b.big em{justify-content:center}
 .xl .b.rw .xi,.xl .b.sm .xi{width:16px;height:16px}
 .xl .qat .xi{width:16px;height:16px;margin:auto}
+.xl .hlp{margin-left:auto;margin-right:8px;align-self:center;flex:none;width:22px;height:22px;padding:0;border:1.5px solid var(--g);border-radius:50%;background:none;color:var(--g);font-weight:700;cursor:pointer}
+.xl .qat button.hlp-hp{display:none;flex:none;width:22px;height:22px;margin:0 2px;font-size:13px;border:1.5px solid var(--g);color:var(--g)}
+@media(max-width:700px){.xl .tabs .hlp{display:none}.xl .qat button.hlp-hp{display:block}}
+.xl .db .cari{flex:none;height:32px;padding:0 8px}.xl .pg-list{max-height:55vh;overflow:auto}
+.xl .pg-row{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #8883;font-size:13px;text-align:left}
+.xl .pg-row i{flex:none;width:32px;display:flex;justify-content:center}.xl .pg-row .xi,.xl .pg-row svg{width:24px;height:24px}.xl .pg-row[hidden]{display:none}
 .xl .menu button{display:flex;align-items:center;gap:12px}.xl .menu .xi{width:20px;height:20px}
 .xl .stbar .xi{width:15px;height:15px;margin:auto}
 .xl .b.dis,.xl .b:disabled .xi{opacity:.9}
@@ -1550,11 +1556,42 @@ const BTYPES={thin:['1px','solid'],medium:['2px','solid'],thick:['3px','solid'],
 const SIDES=['t','r','b','l'];
 const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 
+/* ---------- panduan menu (tombol ?) ---------- */
+/* kunci = data-a lengkap, atau bagian sebelum ':' untuk tombol sejenis */
+const PANDUAN={
+ save:'Simpan buku kerja.',undo:'Batalkan perubahan terakhir.',redo:'Ulangi perubahan yang dibatalkan.',
+ paste:'Tempel isi papan klip.','m:paste':'Pilih cara menempel.',cut:'Potong sel terpilih.',copy:'Salin sel terpilih.',painter:'Salin format sel ke sel lain.',
+ 'dd:font':'Ganti jenis huruf.','dd:size':'Ganti ukuran huruf.',grow:'Perbesar huruf.',shrink:'Perkecil huruf.',bold:'Tebalkan isi sel.',italic:'Miringkan isi sel.',underline:'Garis bawahi isi sel.','m:ul':'Pilih jenis garis bawah.',
+ 'border:last':'Beri garis tepi pada sel.','m:border':'Pilih jenis garis tepi.',fillnow:'Beri warna latar sel.','m:fill':'Pilih warna latar sel.',colornow:'Ganti warna huruf.','m:color':'Pilih warna huruf.',fmtcells:'Buka pengaturan format sel lengkap.',
+ 'va:top':'Letakkan isi di atas sel.','va:middle':'Letakkan isi di tengah tinggi sel.','va:bottom':'Letakkan isi di bawah sel.','ha:left':'Ratakan isi ke kiri.','ha:center':'Letakkan isi di tengah.','ha:right':'Ratakan isi ke kanan.',
+ 'm:orient':'Putar arah teks dalam sel.',wrap:'Tampilkan teks panjang dalam beberapa baris.','indent:-1':'Geser isi sel ke kiri.','indent:1':'Geser isi sel ke kanan.','merge:center':'Gabungkan sel dan letakkan isinya di tengah.','m:merge':'Pilih cara menggabung atau memisah sel.',
+ 'dd:nfmt':'Pilih format angka, tanggal, atau teks.','m:acct':'Format sebagai mata uang.','nf:Percent':'Tampilkan sebagai persen.','nf:Comma':'Tampilkan dengan pemisah ribuan.','dec:1':'Tambah angka di belakang koma.','dec:-1':'Kurangi angka di belakang koma.',
+ 'm:cf':'Warnai sel otomatis sesuai syarat.','m:tbl':'Ubah rentang menjadi tabel bergaya.',cstyle:'Terapkan gaya sel siap pakai.','m:csty':'Lihat gaya sel lainnya.',
+ 'm:insert':'Sisipkan sel, baris, kolom, atau lembar.','m:delete':'Hapus sel, baris, kolom, atau lembar.','m:format':'Atur ukuran baris dan kolom, serta lembar.','autosum:SUM':'Jumlahkan angka otomatis.','m:sum':'Pilih rata-rata, hitung, maksimum, atau minimum.',
+ filldown:'Salin isi sel atas ke bawah.','m:fillm':'Pilih arah pengisian.',clearc:'Hapus isi sel.','m:clear':'Hapus isi, format, atau komentar.','m:sort':'Urutkan atau saring data.','m:find':'Cari, ganti, atau lompat ke sel.',
+ tblnow:'Ubah rentang menjadi tabel.',pic:'Sisipkan gambar dari perangkat.','m:shapes':'Gambar bentuk.','m:chCol':'Buat bagan kolom.','m:chBar':'Buat bagan batang.','m:chLine':'Buat bagan garis.','m:chArea':'Buat bagan area.','m:chPie':'Buat bagan lingkaran.','m:chSct':'Buat bagan sebar.',
+ spark:'Buat grafik mini di dalam sel.',hyperlink:'Buat tautan.',textbox:'Sisipkan kotak teks.',symbol:'Sisipkan simbol khusus.',
+ 'm:themes':'Ganti tema buku kerja.','m:tcolors':'Ganti warna tema.','m:tfonts':'Ganti huruf tema.','m:margins':'Atur margin cetak.','m:orient2':'Cetak tegak atau mendatar.','m:psize':'Pilih ukuran kertas.','m:parea':'Tentukan bagian yang dicetak.',bg:'Beri gambar latar pada lembar.',ptitles:'Ulangi baris atau kolom judul saat dicetak.',
+ 'dd:fitw':'Muatkan lebar cetakan ke sejumlah halaman.','dd:fith':'Muatkan tinggi cetakan ke sejumlah halaman.',scale:'Atur skala cetak dalam persen.','m:gridopt':'Atur garis kisi di layar dan cetakan.','m:headopt':'Atur judul baris dan kolom di layar dan cetakan.',
+ 'm:fwd':'Bawa objek ke depan.','m:back':'Kirim objek ke belakang.',selpane:'Lihat dan pilih daftar objek.','m:align':'Ratakan objek.','m:rot':'Putar atau balik objek.',
+ fxdlg:'Cari dan sisipkan fungsi.','m:cRec':'Fungsi yang baru dipakai.','m:cfin':'Fungsi keuangan.','m:clog':'Fungsi logika seperti IF dan AND.','m:ctxt':'Fungsi pengolah teks.','m:cdt':'Fungsi tanggal dan waktu.','m:clk':'Fungsi pencarian seperti VLOOKUP.','m:cmt':'Fungsi matematika dan trigonometri.','m:cmore':'Fungsi statistik dan lainnya.',
+ namemgr:'Kelola nama rentang.','m:defn':'Beri nama pada rentang.','m:usef':'Masukkan nama ke dalam rumus.',namesel:'Buat nama dari judul pada pilihan.','trace:prec':'Tunjukkan sel yang dipakai rumus.','trace:dep':'Tunjukkan rumus yang memakai sel ini.','m:rmarr':'Hapus panah penelusuran.',showf:'Tampilkan rumus, bukan hasilnya.','m:errchk':'Periksa rumus yang galat.',evalf:'Lihat hitungan rumus langkah demi langkah.',watch:'Pantau nilai sel tertentu.','m:calcopt':'Atur perhitungan otomatis atau manual.',calcnow:'Hitung ulang semua rumus.',calcsheet:'Hitung ulang lembar ini.',
+ fromweb:'Ambil data dari web.',fromtext:'Impor berkas teks atau CSV.','m:refresh':'Perbarui data dari koneksi.',conns:'Lihat koneksi data.',sortaz:'Urutkan dari kecil ke besar atau A ke Z.',sortza:'Urutkan dari besar ke kecil atau Z ke A.',sortdlg:'Urutkan menurut beberapa kolom.',filter:'Saring baris lewat tombol di judul kolom.',fclear:'Hapus saringan.',freapply:'Terapkan ulang saringan.',fadv:'Saring dengan rentang kriteria.',
+ t2c:'Pecah isi satu kolom menjadi beberapa kolom.',flash:'Isi kolom mengikuti pola contoh.',rmdup:'Hapus baris yang sama.','m:dval':'Batasi isian yang boleh masuk ke sel.',consol:'Gabungkan data dari beberapa rentang.','m:whatif':'Coba berbagai nilai untuk melihat hasil rumus.','m:grpm':'Kelompokkan baris atau kolom.','m:ungrpm':'Pisahkan kelompok.',subtotal:'Beri subtotal per kelompok.',showdet:'Buka rincian kelompok.',hidedet:'Tutup rincian kelompok.',
+ cmnew:'Tambah komentar pada sel.',cmdel:'Hapus komentar.',cmprev:'Ke komentar sebelumnya.',cmnext:'Ke komentar berikutnya.',cmshow:'Tampilkan atau sembunyikan komentar sel ini.',cmall:'Tampilkan semua komentar.',protsheet:'Kunci lembar agar tidak diubah.',protwb:'Kunci susunan lembar.',allowr:'Tentukan rentang yang tetap boleh diedit.','m:track':'Atur pelacakan perubahan.',
+ 'view:normal':'Tampilan kerja biasa.','view:pbp':'Lihat batas halaman cetak.','view:plv':'Lihat tata letak halaman.',cviews:'Simpan dan buka tampilan pilihan.','m:showopt':'Tampilkan atau sembunyikan bilah rumus, garis kisi, dan judul.',zoomdlg:'Pilih besar tampilan.',zoom100:'Kembali ke ukuran 100%.',zoomsel:'Perbesar ke sel terpilih.','m:freeze':'Kunci baris atau kolom agar tetap terlihat.','m:switchw':'Pindah ke jendela lain.',
+ 'dd:ofx':'Beri efek warna pada gambar.',ipreset:'Hapus penyesuaian, bingkai, dan efek gambar.','dd:opst':'Terapkan gaya gambar.','m:obc':'Ganti warna garis tepi gambar.','dd:pdash':'Pilih jenis garis tepi.','otog:shadow':'Beri atau hapus bayangan.','otog:lock':'Jaga perbandingan lebar dan tinggi.',ooriginal:'Kembalikan ukuran asli gambar.',ofit:'Rapatkan tepi objek ke garis sel.',ogoto:'Pindahkan objek ke sel tertentu.',oalt:'Tulis deskripsi objek.',odup:'Gandakan objek.',odel:'Hapus objek.',
+ 'dd:oshp':'Ubah jenis bentuk.',otext:'Edit teks di dalam bentuk.','dd:osty':'Terapkan gaya bentuk.','m:ofill':'Ganti warna isi bentuk.','m:oline':'Ganti warna garis tepi.','dd:sdash':'Pilih jenis garis tepi.','dd:otsz':'Atur ukuran huruf bentuk.','otog:tb':'Tebalkan teks bentuk.','otog:ti':'Miringkan teks bentuk.','m:otc':'Ganti warna teks bentuk.',oal:'Atur perataan teks mendatar.',oval:'Atur perataan teks tegak.',
+ ochdata:'Ubah rentang data bagan.','otog:tr':'Tukar baris dan kolom.','dd:ochct':'Ubah jenis bagan.','dd:ochpal':'Ubah warna bagan.','dd:ochfz':'Atur ukuran teks bagan.','otog:ctitle':'Tampilkan atau sembunyikan judul bagan.',ochtitle:'Ubah judul bagan.',ochaxt:'Atur judul sumbu.','dd:ochleg':'Atur posisi legenda.','otog:cdl':'Tampilkan nilai pada bagan.','otog:cgl':'Tampilkan garis kisi bagan.','m:ochbg':'Ganti warna latar bagan.','m:ochbd':'Ganti warna tepi bagan.',
+ spdata:'Ubah rentang data sparkline.',spk:'Ubah jenis sparkline.','spt:hi':'Tandai nilai tertinggi.','spt:lo':'Tandai nilai terendah.','spt:neg':'Warnai nilai negatif.','spt:mk':'Tampilkan titik pada garis.','spt:ax':'Tampilkan sumbu nol.','m:spcol':'Ganti warna sparkline.','m:spncol':'Ganti warna nilai negatif.',spdel:'Hapus sparkline pada sel terpilih.'};
+/* nama untuk tombol yang judulnya kosong atau kurang jelas */
+const PANDUAN_NAMA={'m:paste':'Opsi tempel','m:border':'Pilihan garis tepi','m:fill':'Pilihan warna isi','m:color':'Pilihan warna font','m:sum':'Fungsi otomatis lainnya','m:fillm':'Arah pengisian','m:clear':'Opsi hapus','m:csty':'Gaya sel lainnya','dd:fitw':'Lebar cetak','dd:fith':'Tinggi cetak',scale:'Skala cetak'};
+
 function mount(root,opts={}){
   if(!document.getElementById('xl-css')){const s=document.createElement('style');s.id='xl-css';s.textContent=CSS;document.head.appendChild(s);}
   root.innerHTML=`<div class="xl">
-    <div class="qat"><div class="l"><span class="w">X</span><button data-a="save" title="Simpan (Ctrl+S)">${XI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${XI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${XI.redo}</button></div><span class="fn"></span></div>
-    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}</div>
+    <div class="qat"><div class="l"><span class="w">X</span><button data-a="save" title="Simpan (Ctrl+S)">${XI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${XI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${XI.redo}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
+    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
     ${TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${RIB[t[0]]||SOON}</div>`).join('')}${CTX.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${RIBX[t[0]]}</div>`).join('')}
     <div class="fbar"><div class="nbw"><input class="nb" value="A1" spellcheck="false" title="Kotak Nama"><button class="fb" data-a="m:nbnames" title="Daftar nama" style="width:16px;font-size:8px">▾</button></div>
       <button class="fb no dis" data-a="editcancel" title="Batal">✕</button><button class="fb ok dis" data-a="editok" title="Masukkan">✓</button><button class="fb" data-a="fxdlg" title="Sisipkan fungsi"><i style="font-family:Georgia,serif">fx</i></button>
@@ -3068,7 +3105,23 @@ function mount(root,opts={}){
   nb.addEventListener('focus',()=>nb.select());
   nb.addEventListener('blur',()=>sync());
 
+  function panduan(){
+    const cur=$$('[data-pane]').find(p=>!p.hidden),tab=cur?cur.dataset.pane:'home',rows=[],seen=new Set();
+    const add=(box,pane)=>box.querySelectorAll('button[data-a],input[data-s]').forEach(b=>{
+      const full=b.dataset.a||b.dataset.s,k=full.split(':')[0],key=PANDUAN[full]?full:k,txt=PANDUAN[key];
+      if(!txt||seen.has(pane+key))return;seen.add(pane+key);
+      const host=b.closest('label,.clr')||b,svg=b.querySelector('svg')||host.querySelector('svg');
+      const nm=PANDUAN_NAMA[key]||(k==='cstyle'?'Gaya sel':b.title||host.title||b.textContent.trim());
+      rows.push(`<div class="pg-row" data-p="${pane}"${pane===tab?'':' hidden'}><i>${svg?svg.outerHTML:''}</i><div><b>${esc(nm)}</b><br>${txt}</div></div>`);});
+    $$('[data-pane]').forEach(p=>add(p,p.dataset.pane));add($('.qat'),tab);
+    const d=dlg('Panduan menu','<input type="text" class="cari" placeholder="Cari menu di semua tab…"><div class="pg-list">'+rows.join('')+'</div>',null,'Tutup',true);
+    const box=d.querySelector('.cari');box.blur();
+    box.addEventListener('keydown',e=>{if(e.key==='Enter'){e.stopPropagation();box.blur();}});
+    box.addEventListener('input',()=>{const q=box.value.trim().toLowerCase(),shown=new Set();
+      d.querySelectorAll('.pg-row').forEach(r=>{const t=r.textContent;r.hidden=q?!t.toLowerCase().includes(q)||shown.has(t):r.dataset.p!==tab;if(q&&!r.hidden)shown.add(t);});});
+  }
   const acts={
+    panduan,
     menu(){menu.hidden=!menu.hidden;},
     new(){confirmNew();},open(){guard('membuka berkas lain',()=>fin.click());},save:()=>saveXlsx(),saveas:()=>saveAsDlg(),print:()=>printSheet(),home(){guard('kembali ke menu utama',()=>opts.onHome&&opts.onHome());},
     undo,redo,

@@ -234,6 +234,12 @@ const CSS=`
 .pp .dlg .dl{border:1px solid #ccc;max-height:200px;overflow:auto}
 .pp .dlg .dl label{margin:0;padding:5px 8px}
 .pp .dlg .dl label:hover{background:#fbe3da}
+.pp .hlp{margin-left:auto;margin-right:8px;align-self:center;flex:none;width:22px;height:22px;padding:0;border:1.5px solid var(--acc);border-radius:50%;background:none;color:var(--acc);font-weight:700;cursor:pointer}
+.pp .qat button.hlp-hp{display:none;flex:none;width:22px;height:22px;margin:0 2px;font-size:13px;border:1.5px solid var(--acc);border-radius:50%;background:none;color:var(--acc)}
+@media(max-width:700px){.pp .tabs .hlp{display:none}.pp .qat button.hlp-hp{display:block}}
+.pp .dlg .cari{width:100%;box-sizing:border-box;height:32px}.pp .pg-list{max-height:55vh;overflow:auto}
+.pp .pg-row{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #8883;font-size:13px;text-align:left}
+.pp .pg-row i{flex:none;width:32px;display:flex;justify-content:center}.pp .pg-row svg{width:24px;height:24px}.pp .pg-row[hidden]{display:none}
 .pp .tgal{display:flex;gap:4px;width:600px;overflow-x:auto;scrollbar-width:none;padding:2px}
 .pp .tgal::-webkit-scrollbar{display:none}
 .pp .vgal{display:flex;gap:4px;padding:2px}
@@ -948,6 +954,30 @@ const FORMAT_CSS=`
 @media (pointer:coarse){.pp .hd{width:calc(22px*var(--inv));height:calc(22px*var(--inv))}.pp .rh{width:calc(24px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.t{top:calc(-12px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.b{bottom:calc(-12px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.l{left:calc(-12px*var(--inv));width:calc(24px*var(--inv))}.pp .ed.r{right:calc(-12px*var(--inv));width:calc(24px*var(--inv))}.pp .nin{height:32px}.pp .nin input{height:28px;font-size:15px;width:70px}.pp .nin input[type=text]{width:120px}}
 `;
 
+/* ---------- panduan menu (tombol ?) ---------- */
+/* kunci = data-a lengkap, 'm:…' untuk tombol menu, atau bagian sebelum ':' untuk tombol sejenis */
+const PANDUAN={
+ save:'Simpan presentasi.',undo:'Batalkan perubahan terakhir.',redo:'Ulangi perubahan yang dibatalkan.',showfirst:'Putar slide show dari slide pertama.',show:'Putar slide show dari slide ini.',
+ paste:'Tempel isi papan klip.','m:paste':'Pilih cara menempel.',cut:'Potong pilihan.',copy:'Salin pilihan.',painter:'Salin format ke teks atau objek lain.',
+ newslide:'Tambah slide baru.','m:newslide':'Pilih tata letak untuk slide baru.','m:layout':'Ganti tata letak slide.',reset:'Kembalikan posisi dan format bawaan slide.','m:section':'Kelompokkan slide menjadi bagian.',
+ font:'Ganti jenis huruf.',size:'Ganti ukuran huruf.',grow:'Perbesar huruf.',shrink:'Perkecil huruf.',removeFormat:'Hapus format teks.',bold:'Tebalkan teks.',italic:'Miringkan teks.',underline:'Garis bawahi teks.',tshadow:'Beri bayangan pada teks.',strikeThrough:'Coret teks.',spc:'Atur jarak antar huruf.',case:'Ubah huruf besar atau kecil.',color:'Ganti warna huruf.',
+ insertUnorderedList:'Buat daftar berpoin.',insertOrderedList:'Buat daftar bernomor.',outdent:'Geser paragraf ke kiri.',indent:'Geser paragraf ke kanan.',lh:'Atur jarak antar baris.',dir:'Atur arah teks.',justifyLeft:'Ratakan teks ke kiri.',justifyCenter:'Letakkan teks di tengah.',justifyRight:'Ratakan teks ke kanan.',justifyFull:'Ratakan teks kiri dan kanan.',cols:'Bagi teks menjadi kolom.',anchor:'Letakkan teks di atas, tengah, atau bawah kotak.','m:smart':'Ubah daftar menjadi diagram.',
+ shape:'Gambar bentuk di slide.','shape:tb':'Tambah kotak teks.','m:shapes':'Pilih dan gambar bentuk.','m:textbox':'Pilihan kotak teks.','m:arrange':'Atur urutan, perataan, dan putaran objek.','m:qstyle':'Terapkan gaya cepat pada bentuk.',sfill:'Warnai isi bentuk.',nofill:'Hapus warna isi.',sline:'Warnai garis tepi.',sw:'Atur tebal garis.',dash:'Pilih jenis garis.',sfx:'Beri efek pada bentuk.',find:'Cari teks.',replace:'Cari teks lalu ganti.','m:pilih':'Pilih objek di slide.',
+ 'm:table':'Sisipkan tabel.',pic:'Sisipkan gambar dari perangkat.',onlinepic:'Sisipkan gambar dari alamat URL.','m:screenshot':'Sisipkan cuplikan layar.','m:album':'Buat album dari beberapa foto.','m:smartins':'Sisipkan diagram SmartArt.','m:chartm':'Sisipkan bagan.','m:apps':'Aplikasi tambahan.',hlink:'Buat tautan pada objek atau teks.',action:'Atur aksi saat objek diketuk di slide show.',comment:'Tambah komentar.',hf:'Atur teks bawah slide dan nomor.','m:wordart':'Sisipkan teks berhias.',datetime:'Sisipkan tanggal dan waktu.',slidenum:'Sisipkan nomor slide.',object:'Sisipkan gambar, teks, atau CSV.','m:eqm':'Sisipkan persamaan.',symbol:'Sisipkan simbol khusus.','m:video':'Sisipkan video.','m:audio':'Sisipkan audio.',
+ theme:'Ganti tema presentasi.',variant:'Pilih variasi warna tema.',tscroll:'Geser daftar tema.','m:themes':'Lihat semua tema.',bgfmt:'Atur latar belakang slide.',
+ trprev:'Lihat contoh transisi.',trset:'Pilih efek pergantian slide.',trscroll:'Geser daftar transisi.','m:trmenu':'Lihat semua transisi.','m:treff':'Atur arah atau variasi efek transisi.',trsnd:'Pilih suara transisi.',trdur:'Atur lama transisi.',trall:'Pakai transisi ini di semua slide.','ckm:Opsi Monitor':'Pilih monitor dan tampilan penyaji.','ckm:Tampilkan':'Tampilkan penggaris, kisi, atau garis bantu.','ckm:Opsi Maju Slide':'Pindah slide saat diklik atau otomatis.',traftv:'Jumlah detik sebelum pindah otomatis.',
+ anprev:'Lihat contoh animasi.',anset:'Pilih animasi untuk objek terpilih.',anscroll:'Geser daftar animasi.','m:aneff':'Atur arah atau variasi animasi.','m:anadd':'Tambah animasi lain pada objek.',anpane:'Lihat daftar animasi slide.',anpaint:'Salin animasi ke objek lain.',anstart:'Tentukan kapan animasi mulai.',andur:'Atur lama animasi.',andelay:'Atur jeda sebelum animasi.',anup:'Majukan urutan animasi.',andown:'Mundurkan urutan animasi.',
+ 'm:online':'Presentasi secara online.','m:cshow':'Pilih slide tertentu untuk ditampilkan.',shsetup:'Atur cara slide show berjalan.',hideslide:'Sembunyikan slide saat slide show.',rehearse:'Latihan sambil mencatat waktu.','m:rec':'Rekam slide show.','ckm:Opsi Slide Show':'Atur narasi, waktu, dan kontrol media.',shmon:'Pilih layar untuk slide show.',shpv:'Aktifkan tampilan penyaji.',
+ rvspell:'Periksa ejaan.',rvres:'Cari referensi.',rvthes:'Cari sinonim kata terpilih.','m:rvtrans':'Terjemahkan teks.','m:rvlang':'Atur bahasa.','m:rvdel':'Hapus komentar.',rvcprev:'Ke komentar sebelumnya.',rvcnext:'Ke komentar berikutnya.','m:rvshow':'Atur tampilan komentar.',rvcmp:'Bandingkan dengan presentasi lain.','m:rvacc':'Terima perubahan.','m:rvrej':'Tolak perubahan.',rvprev:'Ke perubahan sebelumnya.',rvnext:'Ke perubahan berikutnya.',rvrpane:'Lihat daftar perubahan.',rvend:'Selesai meninjau.',
+ vnormal:'Tampilan edit biasa.',vwoutline:'Lihat kerangka teks slide.',vsorter:'Lihat dan susun semua slide.',vwnotes:'Lihat halaman catatan.',vwread:'Baca presentasi di jendela.',vwsm:'Edit master slide.',vwhm:'Edit master handout.',vwnm:'Edit master catatan.',notes:'Tampilkan atau sembunyikan catatan.','vc:ruler':'Tampilkan penggaris.','vc:grid':'Tampilkan kisi.','vc:guide':'Tampilkan garis bantu.',vwgrid:'Atur kisi dan garis bantu.',gifmode:'Atur kapan GIF bergerak.',vwzoom:'Pilih besar tampilan.',fit:'Sesuaikan slide dengan layar.',vwcolor:'Lihat berwarna, abu-abu, atau hitam putih.',vwnew:'Buka jendela baru.',vwarr:'Susun semua jendela.',vwcas:'Tumpuk jendela.',vwsplit:'Geser pembatas panel.','m:vwwin':'Pindah jendela.','m:vwmac':'Rekam dan jalankan makro.',
+ ofx:'Beri efek warna.',ipreset:'Hapus penyesuaian, bingkai, dan efek.',irep:'Ganti gambar, ukuran tetap.',opst:'Terapkan gaya cepat.',oline:'Ganti garis tepi.',odash:'Pilih jenis garis tepi.',ofx2:'Beri efek pada objek.','otog:lock':'Jaga perbandingan lebar dan tinggi.',ofitslide:'Sesuaikan objek dengan ukuran slide.',oorig:'Kembalikan ukuran asli.',octr:'Letakkan di tengah slide.','arrange:front':'Bawa objek ke depan.','arrange:back':'Kirim objek ke belakang.','m:selpane':'Lihat daftar objek di slide.',oalt:'Tulis deskripsi objek.',odup:'Gandakan objek.',odel:'Hapus objek.',omrat:'Atur rasio tinggi dan lebar.',
+ 'mt:auto':'Putar otomatis saat slide tampil.','mt:loop':'Ulangi sampai dihentikan.','mt:mute':'Matikan suara.','mt:hid':'Sembunyikan ikon audio saat slide show.','mt:nc':'Sembunyikan tombol pemutar.',
+ oshp:'Ubah jenis bentuk.',otext:'Edit teks di dalam bentuk.',ofill:'Warnai isi.',ofont:'Ganti huruf bentuk.',osize:'Ganti ukuran huruf bentuk.',otc:'Ganti warna huruf.',oanch:'Atur perataan teks tegak.',odir:'Atur arah teks.',
+ 'tbl:hdr':'Jadikan baris pertama sebagai judul.','tbl:band':'Warnai baris selang-seling.','tbl:first':'Tebalkan kolom pertama.',tbs:'Pilih gaya tabel.',tbc:'Warna garis tabel.',tscope:'Pilih sel yang terkena perubahan.',tcfill:'Warnai isi sel.',tcal:'Ratakan isi sel mendatar.',tva:'Ratakan isi sel tegak.',tins:'Sisipkan baris atau kolom.',tdel:'Hapus baris atau kolom.',tbw:'Atur tebal garis tabel.',
+ obr:'Atur kecerahan.',oco:'Atur kontras.',osat:'Atur kepekatan warna.',obw:'Atur tebal garis tepi.',olw:'Atur tebal garis.',orad:'Bulatkan sudut.',cl:'Pangkas sisi kiri.',cr:'Pangkas sisi kanan.',ct:'Pangkas sisi atas.',cb:'Pangkas sisi bawah.',oop:'Atur ketembusan objek.',ofop:'Atur ketembusan isi.',oh:'Atur tinggi.',ow:'Atur lebar.',orot:'Atur sudut putar.',osc:'Atur skala.',ox:'Atur posisi dari kiri.',oy:'Atur posisi dari atas.',oname:'Beri nama objek.'};
+/* nama untuk tombol yang judulnya kosong atau untuk kelompok tombol */
+const PANDUAN_NAMA={shape:'Bentuk',theme:'Tema',variant:'Varian',tscroll:'Geser tema',trset:'Transisi',trscroll:'Geser transisi',anset:'Animasi',anscroll:'Geser animasi',gifmode:'Putar GIF',vwcolor:'Mode warna','m:newslide':'Pilihan slide baru','m:paste':'Opsi tempel','m:textbox':'Pilihan kotak teks',anstart:'Mulai',andur:'Durasi animasi',andelay:'Tunda animasi',shpv:'Tampilan Penyaji',traftv:'Waktu maju otomatis','vc:ruler':'Penggaris','vc:grid':'Kisi','vc:guide':'Garis bantu',obr:'Kecerahan',oco:'Kontras',osat:'Saturasi',obw:'Tebal tepi',olw:'Tebal garis',orad:'Sudut membulat',cl:'Pangkas kiri',cr:'Pangkas kanan',ct:'Pangkas atas',cb:'Pangkas bawah',oop:'Transparansi',ofop:'Transparansi isi',oh:'Tinggi',ow:'Lebar',orot:'Putaran',osc:'Skala',ox:'Posisi X',oy:'Posisi Y',oname:'Nama objek',tbw:'Tebal garis tabel'};
+
 function mount(root,opts={}){W=1280;
   if(!document.getElementById('pp-css')){const s=document.createElement('style');s.id='pp-css';s.textContent=CSS+FORMAT_CSS;document.head.appendChild(s);}
   let name='Presentasi1.pptx',scale=.8,autoFit=true,slides=[mkSlide('title')],cur=0,sel=[],hist=[],hi=-1,clip=null,painting=null,lastR=null,lastTx=null,drawing=null,view='normal',fk=-1,timer=0,sortFrom=null;
@@ -955,8 +985,8 @@ function mount(root,opts={}){W=1280;
   let ss={type:'full',loop:0,playNarr:1,noAnim:0,pen:'#ff0000',range:'all',from:1,to:0,custom:'',useTimings:1,mediaCtrl:1,monitor:'auto',presenter:0},customShows=[],cidn=1,scrList=[],scrTried=false;
   const panes=TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${t[0]==='home'?RIB_HOME:t[0]==='insert'?RIB_INSERT:t[0]==='design'?RIB_DESIGN:t[0]==='trans'?RIB_TRANS:t[0]==='anim'?RIB_ANIM:t[0]==='show'?RIB_SHOW:t[0]==='review'?RIB_REVIEW:t[0]==='view'?RIB_VIEW:`<div class="soon">Menu ${t[1]} akan ditambahkan pada tahap berikutnya.</div>`}</div>`).join('')+CTXT.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${RIBX[t[0]]}</div>`).join('');
   root.innerHTML=`<div class="pp">
-    <div class="qat"><div class="l"><span class="w">P</span><button data-a="save" title="Simpan (Ctrl+S)">${PX.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${PX.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${PX.redo}</button><button data-a="showfirst" title="Mulai dari awal">${PX.qplay}</button></div><span class="fn"></span></div>
-    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTXT.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}</div>
+    <div class="qat"><div class="l"><span class="w">P</span><button data-a="save" title="Simpan (Ctrl+S)">${PX.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${PX.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${PX.redo}</button><button data-a="showfirst" title="Mulai dari awal">${PX.qplay}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
+    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTXT.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
     ${panes}
     <div class="main"><div class="thumbs" tabindex="0"></div>
       <div class="ws"><div class="desk"><div class="holder"><div class="slide stg" tabindex="-1"></div></div></div><div class="notes" contenteditable="true" data-ph="Klik untuk menambahkan catatan"></div></div>
@@ -1531,7 +1561,24 @@ function mount(root,opts={}){W=1280;
     m.addEventListener('click',e=>{const b=e.target.closest('[data-c],[data-more]');if(!b)return;closePop();
       if(b.dataset.c){inp.value=b.dataset.c;inp.dispatchEvent(new Event('change',{bubbles:true}));}else inp.click();});
   }
+  function panduan(){
+    const cur=$$('[data-pane]').find(p=>!p.hidden),tab=cur?cur.dataset.pane:'home',rows=[],seen=new Set();
+    const add=(box,pane)=>box.querySelectorAll('button[data-a],button[data-m],button[data-dd],button[data-ckm],input[data-s]:not([type=checkbox]),input[data-s=shpv],input[data-n],input[data-vc]').forEach(b=>{
+      const d=b.dataset,full=d.a||(d.m&&'m:'+d.m)||d.dd||(d.ckm&&'ckm:'+b.title)||d.s||d.n||'vc:'+d.vc;
+      const key=PANDUAN[full]?full:full.split(':')[0],txt=PANDUAN[key];
+      if(!txt||seen.has(pane+key))return;seen.add(pane+key);
+      const host=b.closest('label,.clr')||b,svg=b.querySelector('svg')||host.querySelector('svg');
+      const nm=PANDUAN_NAMA[key]||(b.title||host.title||b.textContent.trim()).replace(/<br>/g,' ').replace(/ ▾$/,'');
+      rows.push(`<div class="pg-row" data-p="${pane}"${pane===tab?'':' hidden'}><i>${svg?svg.outerHTML:''}</i><div><b>${esc(nm)}</b><br>${txt}</div></div>`);});
+    $$('[data-pane]').forEach(p=>add(p,p.dataset.pane));add($('.qat'),tab);
+    const bg=dlg('Panduan menu','<input type="text" class="cari" placeholder="Cari menu di semua tab…"><div class="pg-list">'+rows.join('')+'</div>',[['Tutup',null,true]]);
+    const box=bg.querySelector('.cari');box.blur();
+    box.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation();if(e.key==='Enter')box.blur();});
+    box.addEventListener('input',()=>{const q=box.value.trim().toLowerCase(),shown=new Set();
+      bg.querySelectorAll('.pg-row').forEach(r=>{const t=r.textContent;r.hidden=q?!t.toLowerCase().includes(q)||shown.has(t):r.dataset.p!==tab;if(q&&!r.hidden)shown.add(t);});});
+  }
   const acts={
+    panduan,
     dd:v=>{const j=v.indexOf(':'),sl=$(`[data-s=${v.slice(0,j)}]`);if(!sl)return;sl.selectedIndex=+v.slice(j+1);sl.dispatchEvent(new Event('change',{bubbles:true}));},
     ck:v=>{const[t,k]=v.split('=');const c=$(`[data-${t}="${k}"]`);if(!c)return;c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));},
     menu(){fm.hidden=!fm.hidden;},
@@ -2416,7 +2463,7 @@ function mount(root,opts={}){W=1280;
       pp.classList.remove('rc');pp.classList.toggle('ant',t.dataset.tab==='anim');$$('.tab[data-tab]').forEach(x=>x.classList.toggle('on',x===t));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);return;}
     const i=t.dataset.a.indexOf(':'),k=i<0?t.dataset.a:t.dataset.a.slice(0,i),v=i<0?undefined:t.dataset.a.slice(i+1);
     closePop();
-    if(vwRec&&!/^(vwmac|vwrec|menu$)/.test(k))vwRec.steps.push([k,v]);
+    if(vwRec&&!/^(vwmac|vwrec|menu$|panduan$)/.test(k))vwRec.steps.push([k,v]);
     if(CMDS.has(k))cmd(k);else if(acts[k])acts[k](v);
     if(k!=='menu')fm.hidden=true;
   });
