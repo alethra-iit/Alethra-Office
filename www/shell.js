@@ -906,6 +906,36 @@ async function start(id, file){
   history.replaceState(null, '', '#' + id);
 }
 
+/* Edit Data di Excel: editor Excel dibuka sementara di atas Word, dokumen Word tetap utuh.
+   done(baris) dipanggil dengan isi A1:G13 Lembar1. Batal tidak memanggil apa pun. */
+window.editInExcel = async function(csv, done){
+  try { await loadModule('excel'); }
+  catch(e){ return toast(e.message); }
+  const prev = [...app.children].find(h => !h.hidden);
+  const host = document.createElement('div');
+  host.style.cssText = 'height:100%;display:flex;flex-direction:column';
+  host.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;background:#217346;color:#fff;font:13px sans-serif">' +
+    '<span style="flex:1;min-width:140px">Data bagan (A1:G13)</span>' +
+    '<button data-x="ok" style="border:0;border-radius:4px;padding:8px 12px;background:#fff;color:#217346;font-weight:700">Perbarui bagan</button>' +
+    '<button data-x="no" style="border:1px solid #fff;border-radius:4px;padding:8px 12px;background:none;color:#fff">Batal</button></div>' +
+    '<div style="flex:1;min-height:0"></div>';
+  if (prev) prev.hidden = true;
+  app.appendChild(host);
+  const back = () => { host.remove(); if (prev){ prev.hidden = false; history.replaceState(null, '', '#word'); window.dispatchEvent(new Event('resize')); } };
+  window.Apps.excel.mount(host.lastChild, { file:new File([csv], 'Data bagan.csv', { type:'text/csv' }), onHome:back });
+  const xl = window.__xl;
+  history.replaceState(null, '', '#excel');
+  window.dispatchEvent(new Event('resize'));
+  host.firstChild.onclick = e => {
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'no') return back();
+    if (xl.commitEdit() === false) return;
+    const sh = xl.wb().sheets[0];
+    const rows = Array.from({ length:13 }, (_, r) => Array.from({ length:7 }, (_, c) => { const v = xl.cellVal(sh, r, c); return v == null || typeof v === 'object' ? '' : String(v); }));
+    back(); done(rows);
+  };
+};
+
 function goHome(){
   app.hidden = true; shell.hidden = false;
   for (const h of [...app.children]) if (!DOCS.some(d => d.host === h)) h.remove();
