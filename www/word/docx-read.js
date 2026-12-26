@@ -113,7 +113,19 @@ async function read(buf,JSZip,DP){
         const tag=x=>c.getElementsByTagName(x)[0],b=tag('a:blip'),v=tag('v:imagedata'),x=tag('wp:extent');
         const src=imgs[b?at(b,'embed'):v&&at(v,'id')];
         const css=x?[`width:${Math.round(x.getAttribute('cx')/9525)}px`,`height:${Math.round(x.getAttribute('cy')/9525)}px`]:[];
-        const sh=tag('a:outerShdw');
+        const sh=tag('a:outerShdw'),sp=!b&&!tag('w:txbxContent')&&tag('wps:spPr'),S=window.WordShape;
+        if(sp&&S){
+          const nm=tag('wp:docPr'),mk=nm&&/^Bentuk:(\w+)$/.exec(nm.getAttribute('name')||''),pg=tag('a:prstGeom'),k=mk?mk[1]:pg&&pg.getAttribute('prst');
+          if(S.kinds[k]){
+            const col=(el,def)=>{if(!el)return def;if(kid(el,'noFill'))return 'none';const f=kid(el,'solidFill'),v=f&&kids(f)[0]&&kids(f)[0].getAttribute('val');return /^[0-9a-f]{6}$/i.test(v||'')?'#'+v:def;};
+            const fill=S.open.includes(k)?'none':col(sp,'#4472c4'),line=col(kid(sp,'ln'),'#2f528f'),xf=kid(sp,'xfrm'),at2=n=>xf&&xf.getAttribute(n);
+            const rot=Math.round((+at2('rot')||0)/60000);
+            const ln=kid(sp,'ln'),lw=ln&&+ln.getAttribute('w')?Math.round(+ln.getAttribute('w')/9525):2;
+            let x=`${rot?` data-r="${rot}"`:''}${at2('flipH')==='1'?' data-fx="-1"':''}${at2('flipV')==='1'?' data-fy="-1"':''}`;
+            const t=document.createElement('div');t.innerHTML=S.html(k,fill,line,x+(sh?` data-sh="${!+sh.getAttribute('dist')?'ctr':+sh.getAttribute('dir')>5400000?'bl':'br'}"`:''),css.filter(v=>!v.startsWith('box-shadow')).join(';'));
+            const im=t.firstChild;const pd=ln&&kid(ln,'prstDash');S.set(im,{lw,dash:pd?pd.getAttribute('val'):''});h+=im.outerHTML;
+          }
+        }
         if(sh){const px=a=>(+sh.getAttribute(a)||0)/9525,d=px('dist'),ang=(+sh.getAttribute('dir')||0)/60000*Math.PI/180;
           const clr=kids(sh)[0],al=clr&&kid(clr,'alpha'),rgb=clr&&/^[0-9a-f]{6}$/i.test(clr.getAttribute('val')||'')?clr.getAttribute('val'):'000000';
           css.push(`box-shadow:${(d*Math.cos(ang)).toFixed(1)}px ${(d*Math.sin(ang)).toFixed(1)}px ${px('blurRad').toFixed(1)}px rgba(${[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)).join(',')},${al?+al.getAttribute('val')/1e5:1})`);}

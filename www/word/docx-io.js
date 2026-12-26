@@ -51,7 +51,7 @@ async function toBlob(c){
   const colSpace=36*TW;
   const bodyW=colCount>1?Math.floor((contentW-colSpace*(colCount-1))/colCount):contentW;
   const st={ol:0,pendingBreak:false,rtl:c.rtl};
-  const shadows=[];
+  const shadows=[],shps=[];
   let tabW=bodyW;
 
   /* --- konteks run --- */
@@ -98,7 +98,7 @@ async function toBlob(c){
 
   /* --- gambar --- */
   function imageRun(img,c0){
-    const m=/^data:image\/(png|jpe?g|gif|bmp);base64,(.*)$/is.exec(img.getAttribute('src')||'');
+    const sk=img.dataset.shape,m=sk?['','png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==']:/^data:image\/(png|jpe?g|gif|bmp);base64,(.*)$/is.exec(img.getAttribute('src')||'');
     if(!m)return null;
     const data=b64(m[2].replace(/\s/g,'')),type=m[1].toLowerCase().replace('jpeg','jpg'),nat=imgSize(data)||[img.naturalWidth||200,img.naturalHeight||100];
     const s=img.style;let w=len(s.width)||len(img.getAttribute('width')),h=len(s.height)||len(img.getAttribute('height'));
@@ -115,7 +115,15 @@ async function toBlob(c){
         margins:{left:s.float==='right'?114300:0,right:s.float==='left'?114300:0,top:0,bottom:76200}};
     }
     shadows.push(shadowXML(s.boxShadow));
+    if(sk){o.altText.name='ALSHAPE'+shps.length;
+      shps.push({k:sk,cx:tr.width*9525,cy:tr.height*9525,fill:img.dataset.fill,line:img.dataset.line,rot,fx,fy,lw:+img.dataset.lw||2,sh:img.dataset.sh,dash:img.dataset.dash});}
     return new X.ImageRun(o);
+  }
+  /* bentuk asli Word (wps). Garis/panah memakai custGeom agar tetap mendatar di tengah kotak */
+  function shapeXML(p){
+    const clr=v=>`<a:solidFill><a:srgbClr val="${v.slice(1)}"/></a:solidFill>`,S=root.WordShape,flat=S.flat.includes(p.k),open=S.open.includes(p.k);
+    const geom=flat?'<a:custGeom><a:avLst/><a:pathLst><a:path w="100" h="100" fill="none"><a:moveTo><a:pt x="0" y="50"/></a:moveTo><a:lnTo><a:pt x="100" y="50"/></a:lnTo></a:path></a:pathLst></a:custGeom>':`<a:prstGeom prst="${p.k}"><a:avLst/></a:prstGeom>`;
+    return `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm${p.rot?` rot="${p.rot*60000}"`:''}${p.fx?' flipH="1"':''}${p.fy?' flipV="1"':''}><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm>${geom}${open||p.fill==='none'?'<a:noFill/>':clr(p.fill)}<a:ln w="${Math.round(p.lw*9525)}">${p.line==='none'?'<a:noFill/>':clr(p.line)}${p.dash?`<a:prstDash val="${p.dash}"/>`:''}${p.k==='doubleArrow'?'<a:headEnd type="triangle"/>':''}${/rrow$/.test(p.k)&&flat?'<a:tailEnd type="triangle"/>':''}</a:ln>${p.sh?`<a:effectLst><a:outerShdw blurRad="38100" dist="${p.sh==='ctr'?0:38100}" dir="${p.sh==='bl'?8100000:2700000}" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>`:''}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>`;
   }
   /* bayangan CSS (x y blur warna) -> <a:outerShdw>; library docx tidak mendukungnya, jadi disisipkan sesudah dibuat */
   function shadowXML(v){
@@ -386,7 +394,7 @@ async function toBlob(c){
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!eqs.length&&!bodyShadows.some(Boolean))return blob;
+  if(!eqs.length&&!shps.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -394,7 +402,11 @@ async function toBlob(c){
   let k=0;
   const xml=(await f.async('string')).replace(/<\/pic:spPr>/g,()=>(bodyShadows[k++]||'')+'</pic:spPr>').replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALEQ(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,
     (m,i)=>eqs[+i]?eqs[+i].replace(/^<\?xml[^>]*\?>\s*/,''):m);
-  zip.file('word/document.xml',xml);
+  zip.file('word/document.xml',xml.replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
+    const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
+    const p=shps[+m[1]];
+    return d.replace(m[0],`name="Bentuk:${p.k}"`).replace(/<a:graphic[ >][\s\S]*<\/a:graphic>/,()=>shapeXML(p));
+  }));
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
 }
 
