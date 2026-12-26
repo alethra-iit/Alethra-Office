@@ -6,6 +6,13 @@ const kids=(e,n)=>e?[...e.childNodes].filter(x=>x.nodeType===1&&(!n||x.localName
 const kid=(e,n)=>kids(e,n)[0]||null;
 const at=(e,a)=>e?(e.getAttribute('w:'+a)??e.getAttribute('r:'+a)??e.getAttribute(a)):null;
 const val=(e,n,a)=>at(kid(e,n),a||'val');
+/* field DATE (tanggal "perbarui otomatis") -> span yang diisi ulang saat dokumen dibuka; pola di luar dukungan tetap jadi teks biasa */
+function dateField(instr,r){
+  const m=/^\s*DATE\b[\s\S]*?\\@\s*"([^"]+)"/i.exec(instr||'');
+  if(!m||!/^(?:am\/pm|[dMyHhms\/\-., :])+$/i.test(m[1]))return null;
+  const l=val(kid(r,'rPr'),'lang')||'',lang=/^en/i.test(l)?'en':'id',f=m[1].replace(/am\/pm/i,'am/pm');
+  return `<span class="dt" contenteditable="false" data-fmt="${esc(f)}" data-lang="${lang}">${esc(root.WordDt?root.WordDt(f,lang):f)}</span>`;
+}
 const HL={yellow:'ffff00',green:'00ff00',cyan:'00ffff',magenta:'ff00ff',blue:'0000ff',red:'ff0000',darkBlue:'000080',darkCyan:'008080',darkGreen:'008000',darkMagenta:'800080',darkRed:'800000',darkYellow:'808000',darkGray:'808080',lightGray:'c0c0c0',black:'000000',white:'ffffff'};
 const hex=v=>/^[0-9a-f]{6}$/i.test(v||'')?'#'+v:null;
 const pt=tw=>+(tw/20).toFixed(2)+'pt';
@@ -113,9 +120,14 @@ async function read(buf,JSZip,DP){
       h='';};
     const item=c=>{
       const n=c.localName;
-      if(n==='fldChar'){const t=at(c,'fldCharType');st.fld=t==='begin';}
-      else if(st.fld)return;
+      if(n==='fldChar'){const t=at(c,'fldCharType');
+        if(t==='begin'){st.fld=true;st.instr='';st.date=false;}
+        else if(t==='separate'){st.fld=false;const d=dateField(st.instr,r);if(d){h+=d;st.date=true;}st.instr='';}
+        else{st.fld=false;st.date=false;}}
+      else if(n==='instrText'){st.instr=(st.instr||'')+c.textContent;}
+      else if(st.fld||st.date)return;
       else if(n==='t')h+=esc(c.textContent).replace(/ {2}/g,' \u00a0');
+      else if(n==='dtSpan')h+=st.dtHtml;
       else if(n==='tab')h+='&emsp;';
       else if(n==='noBreakHyphen')h+='\u2011';
       else if(n==='br'){const t=at(c,'type');if(t==='page')st.after+='<div class="pb" style="page-break-after:always" contenteditable="false"></div>';
@@ -189,6 +201,10 @@ async function read(buf,JSZip,DP){
       else if(t==='hyperlink'){
         const u=rels[at(n,'id')],ok=/^(https?:|mailto:)/i.test(u||'');
         if(ok)st.out+=`<a href="${esc(u)}">`;inline(n,base,st);if(ok)st.out+='</a>';
+      }else if(t==='fldSimple'&&dateField(n.getAttribute('w:instr'),null)){
+        const q=n.getElementsByTagName('w:r')[0],d=dateField(n.getAttribute('w:instr'),q),pr=kid(q,'rPr');
+        const x=n.ownerDocument.createElementNS(n.namespaceURI,'w:r');if(pr)x.appendChild(pr.cloneNode(true));
+        x.appendChild(n.ownerDocument.createElementNS(n.namespaceURI,'w:dtSpan'));st.dtHtml=d;run(x,base,st);
       }else if(/^(ins|moveTo|sdt|sdtContent|smartTag|customXml|fldSimple)$/.test(t))inline(n,base,st);
     }
   }
@@ -325,5 +341,5 @@ async function read(buf,JSZip,DP){
   }
   return html;
 }
-root.WordRead={read};
+root.WordRead={read,dateField};
 })(typeof window!=='undefined'?window:globalThis);

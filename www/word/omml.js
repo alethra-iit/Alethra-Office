@@ -73,7 +73,7 @@ function runML(r){
       else for(const ch of m[2])out+=bold?`<mi mathvariant="normal"${at(sN)}>${esc(ch)}</mi>`:`<mi${at(sB)}>${esc(ch)}</mi>`;                 // variabel: huruf miring satu-satu
     }
     else if(m[3]){const w=/\u2003/.test(m[3])?1:/\u2002/.test(m[3])?.5:/\u2005|\u2004/.test(m[3])?.25:/\u2009/.test(m[3])?.17:0;if(w)out+=`<mspace width="${w}em"/>`;}
-    else out+=`<mo${at(sB)}>${esc(m[4]==='-'?'\u2212':m[4])}</mo>`;
+    else out+=`<mo${at(sB)}${/[()\[\]{}|]/.test(m[4])?' stretchy="false"':''}>${esc(m[4]==='-'?'\u2212':m[4])}</mo>`;   // kurung teks biasa tidak melar (seperti Word)
   }
   return out;
 }

@@ -41,7 +41,9 @@ const imgSize=u=>{                             // ukuran asli gambar dari header
 async function toBlob(c){
   const X=root.docx;if(!X)throw new Error('library docx belum dimuat');
   const {page,cfg,D}=c;
+  const dts=[];                                  // tanggal otomatis (field DATE)
   const eqs=[];                                  // OMML asli tiap rumus (data-omml)
+  const cms=[];                                  // komentar asli Word
   const doc0=page.ownerDocument;
   const paper=PAPER[cfg.size]||PAPER.a4;
   const mTw=cfg.m.map(v=>Math.round(v*TW));                    // atas, kanan, bawah, kiri
@@ -190,8 +192,14 @@ async function toBlob(c){
         const t=n.tagName;
         if(n.classList.contains('eq')&&n.getAttribute('data-omml')){   // rumus: sisipkan token, OMML asli dipulihkan setelah dokumen dibuat
           out.push(new X.TextRun({text:'@@ALEQ'+eqs.length+'@@'}));eqs.push(n.getAttribute('data-omml'));continue;}
+        if(n.classList.contains('dt')&&n.getAttribute('data-fmt')){   // token; dibungkus <w:fldSimple> setelah dokumen dibuat
+          out.push(mkRun('@@ALDT'+dts.length+'@@',ctxFor(n,cx)));dts.push({fmt:n.getAttribute('data-fmt'),lang:n.getAttribute('data-lang')==='en'?'en-US':'id-ID',text:n.textContent});continue;}
         if(t==='BR'){out.push(new X.TextRun({break:1}));continue;}
+        if(n.classList.contains('kmt')){const id=cms.length,d=n.dataset;
+          cms.push({id,author:d.a||'Penulis',date:new Date(+d.t||Date.now()),children:[d.c||'',...(d.r?[d.r]:[])].join('\n').split('\n').map(x=>new X.Paragraph({children:[new X.TextRun(x)]}))});
+          out.push(new X.CommentRangeStart(id));walk(n.childNodes,cx);out.push(new X.CommentRangeEnd(id),new X.TextRun({children:[new X.CommentReference(id)]}));continue;}
         if(t==='IMG'){const r=imageRun(n,cx);if(r)out.push(r);else if(n.getAttribute('alt'))out.push(mkRun(n.getAttribute('alt'),cx));continue;}
+        if(n.classList.contains('pn')&&n.classList.contains('rm')){out.push(new X.SimpleField('PAGE \\* ROMAN','I'));continue;}
         if(n.classList.contains('pn')){out.push(new X.TextRun({children:[X.PageNumber.CURRENT],...runOpts(ctxFor(n,cx))}));continue;}
         if(n.classList.contains('pt')){out.push(new X.TextRun({children:[X.PageNumber.TOTAL_PAGES],...runOpts(ctxFor(n,cx))}));continue;}
         const nc=ctxFor(n,cx);
@@ -478,8 +486,9 @@ async function toBlob(c){
     evenAndOddHeaderAndFooters:!!x.e
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
+  if(cms.length)docOpts.comments={children:cms};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
+  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -492,6 +501,13 @@ async function toBlob(c){
   diags.forEach((dg,i)=>{const at=dx.indexOf(`@@ALDG${i}@@`);if(at<0)return;
     const a=Math.max(dx.lastIndexOf('<w:p>',at),dx.lastIndexOf('<w:p ',at)),b=dx.indexOf('</w:p>',at)+6,head=dx.slice(0,a),end=head.lastIndexOf('</w:tcBorders>');
     dx=(end<0?head:head.slice(0,end)+dg+head.slice(end))+dx.slice(b);});
+  /* tanggal otomatis: run token -> field DATE (badan, header, dan footer) */
+  const xq=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const dtFields=x=>x.replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALDT(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,(m,i)=>{
+    const t=dts[+i];if(!t)return m;const lang=`<w:lang w:val="${t.lang}"/>`,pr=(m.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||['<w:rPr></w:rPr>'])[0].replace('</w:rPr>',lang+'</w:rPr>');
+    return `<w:fldSimple w:instr="${xq(` DATE \\@ "${t.fmt.replace('am/pm','AM/PM')}" `)}"><w:r>${pr}<w:t xml:space="preserve">${xq(t.text)}</w:t></w:r></w:fldSimple>`;});
+  if(dts.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,dtFields(await g.async('string')));
+  dx=dtFields(dx);
   zip.file('word/document.xml',dx.replace(/<wp:anchor[\s\S]*?<\/wp:anchor>/g,d=>{const t=tights.find(t=>d.includes(`name="${t[0]}"`));if(!t)return d;const n=t[1]==='tight'?'wp:wrapTight':'wp:wrapThrough';
     return d.replace(/<wp:wrapSquare[^>]*\/>/,`<${n} wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon></${n}>`);}).replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
@@ -592,6 +608,7 @@ async function readDocx(buf,JSZip,DP){
       tags.forEach(t=>{html=`<${t}>${html}</${t}>`;});return html;
     };
     const FLD=(instr,run)=>{
+      const tg=root.WordRead&&root.WordRead.dateField(instr,run);if(tg)return wrap(tg,run);
       if(/\bPAGE\b/i.test(instr)&&!/NUMPAGES|SECTIONPAGES/i.test(instr))return wrap('<span class="pn" contenteditable="false">#</span>',run);
       if(/NUMPAGES|SECTIONPAGES/i.test(instr))return wrap('<span class="pt" contenteditable="false">#</span>',run);
       return null;

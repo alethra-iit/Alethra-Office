@@ -903,6 +903,7 @@ const GALLERY=[
   ['kuad','Kuadrat jumlah','(a+b)^{2}=a^{2}+2ab+b^{2}','Aljabar'],
   ['selisih','Selisih kuadrat','a^{2}-b^{2}=(a+b)(a-b)','Aljabar'],
   ['binom','Teorema binomial','(x+a)^{n}=\\sum_{k=0}^{n}\\binom{n}{k}x^{k}a^{n-k}','Aljabar'],
+  ['ekspansi','Ekspansi jumlah','(1+x)^{n}=1+\\frac{nx}{1!}+\\frac{n(n-1)x^{2}}{2!}+\\cdots','Aljabar'],
   ['deretar','Deret aritmetika','S_{n}=\\frac{n}{2}\\left(2a+(n-1)b\\right)','Aljabar'],
   ['deretge','Deret geometri','S_{n}=\\frac{a\\left(1-r^{n}\\right)}{1-r}','Aljabar'],
   ['logs','Sifat logaritma','\\log_{a}(bc)=\\log_{a}b+\\log_{a}c','Aljabar'],
@@ -912,6 +913,7 @@ const GALLERY=[
   ['sistem','Sistem persamaan','\\begin{cases} 2x+y=5 \\\\ x-y=1 \\end{cases}','Aljabar'],
   ['euler','Identitas Euler','e^{i\\pi}+1=0','Aljabar'],
   ['trig','Identitas trigonometri','\\sin\\alpha\\pm\\sin\\beta=2\\sin\\frac{1}{2}(\\alpha\\pm\\beta)\\cos\\frac{1}{2}(\\alpha\\mp\\beta)','Trigonometri'],
+  ['trig2','Identitas trigonometri 2','\\cos\\alpha+\\cos\\beta=2\\cos\\frac{1}{2}(\\alpha+\\beta)\\cos\\frac{1}{2}(\\alpha-\\beta)','Trigonometri'],
   ['sin2','Sin² + Cos² = 1','\\sin^{2}\\theta+\\cos^{2}\\theta=1','Trigonometri'],
   ['singanda','Sinus sudut ganda','\\sin 2\\theta=2\\sin\\theta\\cos\\theta','Trigonometri'],
   ['arsin','Aturan sinus','\\frac{a}{\\sin A}=\\frac{b}{\\sin B}=\\frac{c}{\\sin C}','Trigonometri'],
@@ -923,7 +925,7 @@ const GALLERY=[
   ['limsin','Limit sin x / x','\\lim_{x\\to 0}\\frac{\\sin x}{x}=1','Kalkulus'],
   ['gauss','Integral Gauss','\\int_{-\\infty}^{\\infty}e^{-x^{2}}\\,dx=\\sqrt{\\pi}','Kalkulus'],
   ['jumlah','Jumlah n bilangan asli','\\sum_{k=1}^{n}k=\\frac{n(n+1)}{2}','Kalkulus'],
-  ['taylor','Deret Taylor','e^{x}=1+\\frac{x}{1!}+\\frac{x^{2}}{2!}+\\frac{x^{3}}{3!}+\\cdots','Kalkulus'],
+  ['taylor','Deret Taylor','e^{x}=1+\\frac{x}{1!}+\\frac{x^{2}}{2!}+\\frac{x^{3}}{3!}+\\cdots,\\qquad -\\infty<x<\\infty','Kalkulus'],
   ['fourier','Deret Fourier','f(x)=a_{0}+\\sum_{n=1}^{\\infty}\\left(a_{n}\\cos\\frac{n\\pi x}{L}+b_{n}\\sin\\frac{n\\pi x}{L}\\right)','Kalkulus'],
   ['normal','Distribusi normal','f(x)=\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-\\frac{(x-\\mu)^{2}}{2\\sigma^{2}}}','Statistika'],
   ['mean','Rata-rata','\\bar{x}=\\frac{1}{n}\\sum_{i=1}^{n}x_{i}','Statistika'],
@@ -1342,6 +1344,11 @@ function attach(ctx){
       put(omml,true);
       const cb=blockOf(),nx=cb&&cb.nextElementSibling;
       if(nx&&/^(P|H[1-6]|LI|BLOCKQUOTE)$/.test(nx.tagName))setCaretStart(nx);else document.execCommand('insertParagraph');
+      /* kursor bisa tertinggal di dalam rumus (mis. dokumen kosong): pindahkan ke paragraf sesudahnya */
+      const an=getSelection().anchorNode,q=an&&(an.nodeType===3?an.parentElement:an).closest('.eq');
+      if(q){const b=q.closest('p,h1,h2,h3,li,blockquote,div.pg')||q;let n=b.nextElementSibling;
+        if(!n){n=document.createElement('p');n.innerHTML='<br>';b.after(n);}
+        setCaretStart(n);}
     }else put(omml,false);
     refresh();stats();
   }
@@ -1430,7 +1437,7 @@ function attach(ctx){
     if(!host.isConnected){document.removeEventListener('pointerdown',onDown,true);return;}
     if(!armed)return;
     if(bar&&bar.contains(e.target))return;
-    if(e.target.closest&&e.target.closest('.eq,.ribbon,.tabs'))return;   /* tombol pita (Edit Rumus) butuh rumus yang masih terpilih */
+    if(e.target.closest&&e.target.closest('.eq,.ribbon,.tabs,.wpop'))return;   /* tombol pita (Edit Rumus) butuh rumus yang masih terpilih */
     hide();
   }
   document.addEventListener('pointerdown',onDown,true);
