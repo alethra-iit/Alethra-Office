@@ -200,17 +200,33 @@ U.blocks=items=>{
     const ok=!small&&[...txt].every(c=>U.OKCH.test(c));
     return{x0:nz[0].x,x1:last.x+last.w,y:big.y,h:big.h,runs,bold:nz.every(t=>t.bd),fam:big.fam||'serif',ok};
   };
+  /* titik awal teks sesudah celah, per baris: celah yang posisinya berulang di baris lain = batas kolom tabel */
+  const starts=rows.map(R=>{R.items.sort((a,b)=>a.x-b.x);const xs=[];let end=null;
+    for(const t of R.items){if(t.s.trim()==='')continue;if(end==null||t.x-end>R.h*0.6)xs.push(t.x);end=t.x+t.w;}return xs;});
+  const colCount=(x,ri)=>starts.filter((xs,k)=>k!==ri&&xs.some(v=>Math.abs(v-x)<=2)).length;
+  /* x yang didahului celah di banyak baris = tepi kiri kolom; celah yang melintasinya juga batas kolom (baris pertama menjorok) */
+  const cols=[];
+  rows.forEach((R,ri)=>{let end=null;for(const t of R.items){if(t.s.trim()==='')continue;
+    if(end!=null&&t.x-end>R.h*0.8&&colCount(t.x,ri)>=3)cols.push(t.x);end=t.x+t.w;}});
+  /* celah jadi batas kolom bila: posisinya berulang di banyak baris, atau jauh lebih lebar dari celah kata di kiri-kanannya
+     (pada teks rata kiri-kanan semua celah kata melebar sama rata, jadi tidak ikut terpotong) */
+  const colBreaks=(R,ri)=>{const w=R.items.filter(t=>t.s.trim()!==''),g=w.map((t,k)=>k?t.x-w[k-1].x-w[k-1].w:0),out=new Set();
+    for(let k=1;k<w.length;k++){const n=colCount(w[k].x,ri),adj=Math.max(k>1?g[k-1]:0,k+1<w.length?g[k+1]:0,R.h*0.25);
+      const e=w[k].x-g[k];
+      if(cols.some(x=>x>=e+R.h*0.6&&x<=w[k].x+1)||g[k]>R.h*5||(n>=3&&g[k]>R.h*0.8)||(g[k]>Math.max(R.h*0.6,adj*2.2)&&(g[k]>R.h*1.5||n>=1)))out.add(w[k]);}
+    return out;};
   const segs=[];
-  for(const R of rows){
-    R.items.sort((a,b)=>a.x-b.x);
-    let cur=[],end=null;
+  for(const [ri,R] of rows.entries()){
+    let cur=[],end=null,split=false;
+    const from=segs.length,brk=colBreaks(R,ri);
     const flush=()=>{const s=segOf(cur);if(s)segs.push(s);cur=[];end=null;};
     for(const t of R.items){
       const sp=t.s.trim()==='';
-      if(!sp&&end!=null&&t.x-end>R.h*5)flush();
+      if(!sp&&end!=null&&brk.has(t)){flush();split=true;}
       cur.push(t);if(!sp)end=t.x+t.w;
     }
     flush();
+    if(split)segs.slice(from).forEach(s=>s.cell=true);
   }
   if(!segs.length)return [];
   const longs=segs.filter(s=>s.x1-s.x0>8*s.h),pool=longs.length?longs:segs;
@@ -227,8 +243,11 @@ U.blocks=items=>{
       if(d<0.7*sg.h||d>2.7*hh)continue;
       const r=sg.h/l.h;if(r<0.8||r>1.25)continue;
       if(sg.bold!==l.bold)continue;
+      if(sg.cell&&l.cell&&l.x1-l.x0<14*hh)continue; /* sel tabel pendek: tiap baris berdiri sendiri */
       if(Math.min(sg.x1,l.x1)-Math.max(sg.x0,l.x0)<=0)continue;
-      if(colW>20*sg.h&&l.x1<pageRight-(justDoc?Math.max(2.5*sg.h,0.08*colW):Math.max(5*sg.h,0.22*colW)))continue; /* baris sebelumnya pendek = paragraf berakhir */
+      const bl=Math.min(...b.segs.map(s=>s.x0)),col=pool.filter(s=>Math.abs(s.x0-bl)<=3*sg.h&&Math.abs(s.y-sg.y)<=7*sg.h).map(s=>s.x1).sort((a,c)=>a-c);
+      const right=col.length>=3?col[Math.floor((col.length-1)*0.85)]:pageRight,cw=col.length>=3?right-bl:colW;
+      if(cw>14*sg.h&&l.x1<right-(justDoc?Math.max(2.5*sg.h,0.08*cw):Math.max(5*sg.h,0.22*cw)))continue; /* baris sebelumnya pendek = paragraf berakhir */
       const ref=b.segs.length>1?Math.min(...b.segs.slice(1).map(s=>s.x0)):l.x0;
       if(sg.x0>ref+1.2*sg.h)continue; /* baris menjorok = paragraf baru */
       if(sg.x0<ref-(b.segs.length>1?1.5:4)*sg.h)continue;
@@ -245,7 +264,7 @@ U.blocks=items=>{
     else{
       indent=n>1?Math.max(0,f.x0-x0):0;
       if(n>=3){const nl=S.slice(0,-1),cnt=nl.filter(s=>Math.abs(s.x1-x1)<=1.5).length;if(cnt>=0.7*nl.length){align='justify';}}
-      if(n===1){const room=Math.min(pageRight-bx,bw+6*size);bw=Math.max(bw+1,room);}
+      if(n===1)bw+=0.3*size;
       else bw=x1-bx;
     }
     let pitch=0;
@@ -263,7 +282,7 @@ U.blocks=items=>{
     });
     rr=U.normRuns(rr);
     const ok=S.every(s=>s.ok)&&rr.every(r=>[...r.t].every(c=>U.OKCH.test(c)));
-    return{id,x:bx,y:by,w:bw,h:n*L,size,fam,lh,indent,align,runs:rr,ok,n,cover:{x:cx0-2,y:top,w:cx1-cx0+4,h:bot-top}};
+    return{id,one:n===1&&!centered,x:bx,y:by,w:bw,h:n*L,size,fam,lh,indent,align,runs:rr,ok,n,cover:{x:cx0-2,y:top,w:cx1-cx0+4,h:bot-top}};
   });
 };
 /* teks pdf.js -> blok (koordinat viewport skala 1) */
@@ -522,7 +541,7 @@ U.flatten=async(PL,doc,annots,pages)=>{
         if(!fs[k]) fs[k]=await doc.embedFont(StandardFonts[U.FN[fam][r.b?(r.i?3:1):(r.i?2:0)]]);
         runs.push({t:U.enc(fs[k],r.t.replace(/\r/g,'')),k});
       }
-      const lines=U.layoutRuns(runs,(t,s)=>fs[t.k].widthOfTextAtSize(s,size),a.w,a.indent||0);
+      const lines=U.layoutRuns(runs,(t,s)=>fs[t.k].widthOfTextAtSize(s,size),a.one?Math.max(a.w,vp.width-a.x):a.w,a.indent||0);
       const [A,D]=U.MET[fam],L=a.lh*size,b0=a.y+(L-(A+D)*size)/2+A*size;
       const m=/^#?([0-9a-f]{6})$/i.exec(a.color||'#000000'),c=m?[0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255):[0,0,0];
       lines.forEach((ln,k)=>{
@@ -793,7 +812,7 @@ const CSS=`
 .pd .annl>.cov,.pd .annl>.hv{pointer-events:none!important}
 .pd .hv{position:absolute;outline:1px dashed #e5622c;outline-offset:2px;background:rgba(229,98,44,.08)}
 .pd .hv.bad{outline-color:#9a9a9a;background:rgba(120,120,120,.08)}
-.pd .tb{font-family:"Times New Roman","Liberation Serif",Tinos,Times,serif;color:#000;min-width:12px;outline:1px solid transparent;outline-offset:1px}
+.pd .tb{padding:0;border:0;border-radius:0;font-weight:400;font-family:"Times New Roman","Liberation Serif",Tinos,Times,serif;color:#000;min-width:12px;outline:1px solid transparent;outline-offset:1px}
 .pd .tb.sans{font-family:Arial,Helvetica,"Liberation Sans",sans-serif}
 .pd .tb.mono{font-family:"Courier New","Liberation Mono",monospace}
 .pd .tb .tbt{white-space:pre-wrap;overflow-wrap:break-word;min-height:1em;outline:none;cursor:text}
@@ -809,6 +828,9 @@ const CSS=`
 .pd .hd[data-h=s]{left:calc(50% - 4px);bottom:-5px;cursor:ns-resize}
 .pd .hd[data-h=sw]{left:-5px;bottom:-5px;cursor:nesw-resize}
 .pd .hd[data-h=w]{left:-5px;top:calc(50% - 4px);cursor:ew-resize}
+.pd .tb.sel .hd{width:7px;height:7px}
+.pd .tb .hd[data-h*=w]{left:-9px}.pd .tb .hd[data-h*=e]{right:-9px}
+.pd .tb .hd[data-h^=n]{top:-9px}.pd .tb .hd[data-h^=s]{bottom:-9px}
 .pd .mv[data-m=t]{left:0;right:0;top:-5px;height:8px;cursor:move}
 .pd .mv[data-m=b]{left:0;right:0;bottom:-5px;height:8px;cursor:move}
 .pd .mv[data-m=l]{top:0;bottom:0;left:-5px;width:8px;cursor:move}
@@ -1128,7 +1150,7 @@ const XI={
     else if(a.type==='lk'){d.className='an lk';d.style.cssText=`left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px`;d.title=a.url?a.url:'Ke halaman '+(a.dest+1);}
     else if(a.type==='im'){d.className='an im';d.style.cssText=`left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px`;d.innerHTML=`<img src="${a.src}" alt=""><span class="rs"></span>`;}
     else if(a.type==='tb'){
-      d.className='an tb '+(a.fam||'serif');
+      d.className='an tb '+(a.one?'one ':'')+(a.fam||'serif');
       d.style.cssText=`left:${a.x}px;top:${a.y}px;width:${a.w}px;min-height:${a.h}px;font-size:${a.size}px;line-height:${a.lh};text-align:${a.align};color:${a.color||'#000'}`;
       d.innerHTML=`<div class="tbt" style="text-indent:${a.indent||0}px">${runsHtml(a.runs)}</div>${MV}${HD}`;
     }
@@ -1220,7 +1242,7 @@ const XI={
     let a=annots.find(t=>t.type==='tb'&&t.page===i&&t.bid===b.id);
     if(!a){
       if(!b.ok){toast('Paragraf ini berisi rumus/simbol khusus yang tidak bisa diedit tanpa merusak tampilannya.');return true;}
-      const el=addAnn({type:'tb',page:i,bid:b.id,x:b.x,y:b.y,w:b.w,h:b.h,size:b.size,fam:b.fam,lh:b.lh,indent:b.indent,align:b.align,runs:clone(b.runs),cover:{...b.cover},color:'#000000',touched:false});
+      const el=addAnn({type:'tb',page:i,bid:b.id,x:b.x,y:b.y,w:b.w,h:b.h,size:b.size,fam:b.fam,lh:b.lh,one:b.one,indent:b.indent,align:b.align,runs:clone(b.runs),cover:{...b.cover},color:'#000000',touched:false});
       a=annots.find(t=>t.id===el.dataset.id);
     }
     select(a.id);startTb(annEl(a.id),e.clientX,e.clientY);hideHv();
@@ -1236,8 +1258,11 @@ const XI={
       else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(cx,cy);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset);r.collapse(true);}}
       if(r&&t.contains(r.startContainer)){const s=getSelection();s.removeAllRanges();s.addRange(r);}
     }
+    /* blok satu baris: lebar kotak mengikuti panjang kalimat */
+    const fit=()=>{if(!a.one)return;el.style.width='max-content';el.style.maxWidth=Math.max(24,pages[a.page].vp.width-a.x)+'px';a.w=el.offsetWidth+1;el.style.width=a.w+'px';};
+    fit();
     let ch=false;
-    const inp=()=>{ch=true;a.touched=true;};
+    const inp=()=>{ch=true;a.touched=true;fit();};
     const ps=e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'));};
     const kd=e=>{if(e.key==='Escape'){e.stopPropagation();t.blur();pd.focus();}};
     const done=()=>{
@@ -1250,6 +1275,7 @@ const XI={
   }
   function tbPointer(e,an,a){
     const hd=e.target.closest('.hd'),mv=e.target.closest('.mv'),t=an.querySelector('.tbt');
+    if(hd)a.one=false;
     if(!hd&&!mv){select(a.id);if(!t.isContentEditable)startTb(an,e.clientX,e.clientY);return;}
     e.preventDefault();select(a.id);if(document.activeElement===t)t.blur();
     const dir=hd?hd.dataset.h:'',sx=e.clientX,sy=e.clientY,o={x:a.x,y:a.y,w:a.w,h:Math.max(a.h,an.offsetHeight)};let moved=false;
