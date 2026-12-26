@@ -13,6 +13,7 @@ const pt=tw=>+(tw/20).toFixed(2)+'pt';
 /* properti XML -> objek datar; yang belakangan menimpa */
 function rProps(p,o,fonts){
   for(const e of kids(p)){
+    if(e.prefix==='w14'){if(root.WordFx){o.fx={...o.fx};root.WordFx.read(e,o.fx);}continue;}   /* w14:shadow ≠ w:shadow */
     const n=e.localName,v=at(e,'val'),on=!/^(0|false|off|none)$/.test(v||'');
     if({b:1,i:1,strike:1,dstrike:1,caps:1,smallCaps:1,vanish:1}[n])o[n]=on;
     else if(n==='u')o.u=on?v||'single':false;
@@ -97,7 +98,17 @@ async function read(buf,JSZip,DP){
     const p=kid(r,'rPr');let o={...base};
     for(const s of chain(val(p,'rStyle')))rProps(kid(s,'rPr'),o,fonts);
     rProps(p,o,fonts);if(o.vanish)return '';
-    let h='';const flush=()=>{if(h){st.out+=`<span style="${rCss(o)}">${h}</span>`;h='';}};
+    let h='';const flush=()=>{if(!h)return;
+      const fx=o.fx&&Object.keys(o.fx).length?o.fx:null;
+      if(!fx)st.out+=`<span style="${rCss(o)}">${h}</span>`;
+      else{
+        const data=Object.entries(fx).map(([k,v])=>` data-${k}="${esc(v)}"`).join(''),
+          css=rCss(o)+';'+Object.entries(root.WordFx.style(fx)).map(([k,v])=>k+':'+v).join(';'),
+          span=x=>`<span class="tfx"${data} style="${esc(css)}">${x}</span>`;
+        /* pantulan: satu kotak per kata */
+        st.out+=+fx.trf&&!/</.test(h)?h.split(/([ \u00a0]+)/).filter(Boolean).map(w=>/^[ \u00a0]+$/.test(w)?`<span style="${rCss(o)}">${w}</span>`:span(w)).join(''):span(h);
+      }
+      h='';};
     const item=c=>{
       const n=c.localName;
       if(n==='fldChar'){const t=at(c,'fldCharType');st.fld=t==='begin';}
@@ -202,7 +213,9 @@ async function read(buf,JSZip,DP){
       const k=num+':'+ilvl,n=count[k]=(count[k]??(+val(lv,'start')||1)-1)+1;
       for(const x in count)if(x.startsWith(num+':')&&+x.split(':')[1]>ilvl)delete count[x];
       const left=+(pProps(kid(lv,'pPr'),{}).left??0)||360*(ilvl+1);
-      return {left,li:`<li${data} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
+      const L=root.WordList,spec=L&&JSON.stringify(Array.from({length:9},(_,i)=>{const d=level(num,i);
+        return d?L.fromWord(val(d,'numFmt')||'decimal',val(d,'lvlText')||'',!!kid(d,'isLgl')):L.BASE[ol?'ol':'ul'][i];}));
+      return {spec,left,li:`<li${data} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
     }
     return {html:brk+(st.after&&!st.out?'':`<${tag}${cls}${data} style="${css}">${body}</${tag}>`)+st.after};
   }
@@ -267,10 +280,13 @@ async function read(buf,JSZip,DP){
         if(x.pre){close(0);out+=x.pre;}
         close(x.ilvl+1);
         const top=open[x.ilvl];
+        /* daftar induk baru yang tidak mulai dari 1: nomor awal ditaruh di butir pertama */
+        const fresh=!open.length||(!x.ilvl&&(top.tag!==x.tag||top.num!==x.num));
+        if(fresh&&x.tag==='ol'&&x.n>1)x.li=x.li.replace('<li','<li data-start="'+x.n+'"');
         if(top&&(top.tag!==x.tag||top.num!==x.num))close(x.ilvl);
         if(open.length===x.ilvl+1)out+='</li>';
         while(open.length<=x.ilvl){
-          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} style="list-style-type:${x.type};padding-left:${pt(Math.max(180,x.left-(open.length?open[open.length-1].left:0)))}">`;
+          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} ${!open.length&&x.spec?` data-ls="${esc(x.spec)}"`:''} style="${x.spec?'':'list-style-type:'+x.type+';'}padding-left:${pt(Math.max(180,x.left-(open.length?open[open.length-1].left:0)))}">`;
           open.push({tag:x.tag,num:x.num,left:x.left});if(open.length<=x.ilvl)out+='<li>';
         }
         out+=x.li;

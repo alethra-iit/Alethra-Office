@@ -50,6 +50,7 @@ async function toBlob(c){
   const colCount=cfg.cols>1?cfg.cols:1;
   const colSpace=36*TW;
   const bodyW=colCount>1?Math.floor((contentW-colSpace*(colCount-1))/colCount):contentW;
+  const listCfg=[];
   const st={ol:0,pendingBreak:false,rtl:c.rtl};
   const shadows=[],shps=[];
   let tabW=bodyW;
@@ -60,6 +61,7 @@ async function toBlob(c){
     's-em3':{italics:true,bold:true,color:(hex(D.hc)||'2F5496')},'s-strong':{bold:true},
     's-quote':{italics:true,color:'404040'},'s-iq':{italics:true,color:(hex(D.hc)||'2F5496')},'s-ref1':{smallCaps:true,color:'5A5A5A'},'s-ref2':{smallCaps:true,bold:true,color:(hex(D.hc)||'2F5496')},'s-book':{italics:true,bold:true,spacing:5}
   };
+  const fxs=[];
   function ctxFor(el,c0){
     const n={...c0},s=el.style||{},t=el.tagName;
     if(t==='B'||t==='STRONG')n.bold=true;
@@ -87,9 +89,14 @@ async function toBlob(c){
     const bg=hex(s.backgroundColor||(/^(#|rgb)/i.test(s.background||'')?s.background:''));if(bg)n.shade=bg;
     if(s.verticalAlign==='super'){n.sup=true;n.sub=false;}else if(s.verticalAlign==='sub'){n.sub=true;n.sup=false;}
     if(s.letterSpacing){const ls=len(s.letterSpacing);if(ls)n.spacing=Math.round(ls*.75*20);}
+    if(el.classList&&el.classList.contains('tfx')&&root.WordFx){
+      const d={};root.WordFx.KEYS.forEach(k=>{if(el.dataset[k])d[k]=el.dataset[k];});
+      const x=root.WordFx.xml(d);if(x){let i=fxs.indexOf(x);if(i<0)i=fxs.push(x)-1;n.fx=i;}
+    }
     return n;
   }
   const runOpts=c0=>({
+    style:c0.fx===undefined?undefined:'ALFX'+c0.fx,   /* penanda, diganti efek w14 setelah dokumen dibuat */
     bold:c0.bold||undefined,italics:c0.italics||undefined,
     underline:c0.underline?{type:X.UnderlineType.SINGLE}:undefined,strike:c0.strike||undefined,
     subScript:c0.sub||undefined,superScript:c0.sup||undefined,font:c0.font,size:c0.size,color:c0.color,
@@ -272,7 +279,7 @@ async function toBlob(c){
   }
   function blockEl(n,c0){
     const t=n.tagName;
-    if(t==='UL'||t==='OL')return list(n,c0,0,t==='OL'?++st.ol:0);
+    if(t==='UL'||t==='OL'){const L=root.WordList,spec=L&&n.dataset.ls&&L.parse(n.dataset.ls);return spec?listLS(n,c0,spec):list(n,c0,0,t==='OL'?++st.ol:0);}
     if(t==='TABLE')return [table(n,c0)];
     if(t==='HR')return [new X.Paragraph({border:{bottom:{style:X.BorderStyle.SINGLE,size:6,color:'808080',space:1}},spacing:{after:120}})];
     if(n.classList.contains('pb')){st.pendingBreak=true;return [];}
@@ -297,6 +304,7 @@ async function toBlob(c){
     const ordered=el.tagName==='OL',out=[],level=Math.min(lvl,8);
     const numbering=()=>({reference:ordered?'ol':'ul',level,...(ordered?{instance:inst}:{})});
     for(const li of el.children){
+      if(/^(UL|OL)$/.test(li.tagName)){out.push(...list(li,c0,lvl+1,li.tagName==='OL'?++st.ol:0));continue;}   /* hasil tombol indentasi */
       if(li.tagName!=='LI'||hidden(li))continue;
       const lc=ctxFor(li,c0);let group=[],first=true,any=false;
       const flush=()=>{
@@ -313,6 +321,37 @@ async function toBlob(c){
       flush();
       if(!any)out.push(makePara([],lc,li,{numbering:numbering()}));
     }
+    return out;
+  }
+
+  /* daftar berformat (data-ls): tiap daftar punya definisi penomoran sendiri; data-start memulai definisi baru */
+  function listLS(el,c0,spec){
+    const out=[],count=[];let ref=null;
+    const define=()=>{
+      const start=Array.from({length:9},(_,i)=>count[i]??1);ref='ls'+listCfg.length;
+      listCfg.push({reference:ref,levels:spec.map(([format,text,lg],i)=>({level:i,format,text,start:start[i],isLegalNumberingStyle:!!lg,alignment:X.AlignmentType.LEFT,
+        style:{paragraph:{indent:{left:720+360*i,hanging:360}}}}))});
+    };
+    root.WordList.items(el,(li,d)=>{
+      if(hidden(li))return;
+      const jump=!!li.dataset.start;
+      count[d]=jump?+li.dataset.start:(count[d]??0)+1;count.length=d+1;
+      if(!ref||jump)define();
+      let lc=c0;const up=[];for(let a=li;a&&a!==el;a=a.parentElement)up.unshift(a);up.forEach(a=>{lc=ctxFor(a,lc);});
+      let group=[],first=true;
+      const flush=()=>{
+        if(group.some(n=>n.nodeType===1||n.nodeValue.trim())){
+          out.push(makePara(group,lc,li,first?{numbering:{reference:ref,level:d}}:{indent:{left:720+360*d}}));first=false;}
+        group=[];
+      };
+      for(const n of li.childNodes){
+        if(n.nodeType===1&&/^(UL|OL)$/.test(n.tagName))flush();
+        else if(n.nodeType===1&&/^(P|DIV)$/.test(n.tagName)&&!hidden(n)){flush();group=[...n.childNodes];flush();}
+        else group.push(n);
+      }
+      flush();
+      if(first)out.push(makePara([],lc,li,{numbering:{reference:ref,level:d}}));
+    });
     return out;
   }
 
@@ -422,13 +461,13 @@ async function toBlob(c){
       document:{run:{font:D.b,size:22},paragraph:{spacing:{after:ps,line,lineRule:X.LineRuleType.AUTO}}},
       heading1:hs(32,hc,240),heading2:hs(26,hc,40),heading3:hs(24,'1F3763',40)
     }},
-    numbering:{config:[{reference:'ul',levels:lvls(false)},{reference:'ol',levels:lvls(true)}]},
+    numbering:{config:[{reference:'ul',levels:lvls(false)},{reference:'ol',levels:lvls(true)},...listCfg]},
     sections:[section],
     evenAndOddHeaderAndFooters:!!x.e
   };
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!eqs.length&&!shps.length&&!tights.length&&!bodyShadows.some(Boolean))return blob;
+  if(!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -444,6 +483,22 @@ async function toBlob(c){
     if(p.txt)d=d.replace(/(<wp:docPr[^>]*?) descr="[^"]*"/,(a,h)=>`${h} descr="altext:${encodeURIComponent(JSON.stringify([p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp]))}"`);
     return d.replace(m[0],`name="Bentuk:${p.k}"`).replace(/<a:graphic[ >][\s\S]*<\/a:graphic>/,()=>shapeXML(p,(/r:embed="([^"]+)"/.exec(d)||[])[1]));
   }));
+  if(fxs.length){
+    /* efek teks: penanda rStyle diganti elemen w14 di akhir rPr (badan, header, footer) */
+    for(const name of Object.keys(zip.files).filter(n=>/^word\/(document|header\d*|footer\d*)\.xml$/.test(n))){
+      let x=await zip.file(name).async('string');
+      if(!x.includes('w:val="ALFX'))continue;
+      x=x.replace(/<w:rPr>((?:(?!<\/w:rPr>)[\s\S])*?)<\/w:rPr>/g,(m,in_)=>{
+        const k=/<w:rStyle w:val="ALFX(\d+)"\/>/.exec(in_);return k?`<w:rPr>${in_.replace(k[0],'')}${fxs[+k[1]]}</w:rPr>`:m;});
+      x=x.replace(/<w:(document|hdr|ftr)( [^>]*)?>/,(m,tag,at='')=>{
+        if(!/xmlns:w14=/.test(at))at+=' xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
+        if(!/xmlns:mc=/.test(at))at+=' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
+        const ig=/mc:Ignorable="([^"]*)"/.exec(at);
+        if(!ig)at+=' mc:Ignorable="w14"';else if(!/\bw14\b/.test(ig[1]))at=at.replace(ig[0],`mc:Ignorable="${ig[1]} w14"`);
+        return `<w:${tag}${at}>`;});
+      zip.file(name,x);
+    }
+  }
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
 }
 
