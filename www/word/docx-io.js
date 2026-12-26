@@ -127,11 +127,14 @@ async function toBlob(c){
     let ox=0,oy=0;
     if(free){let b=img;while(b.parentElement&&!b.parentElement.classList.contains('page'))b=b.parentElement;
       const pg=b.parentElement,p=pg&&parseFloat(getComputedStyle(pg).paddingLeft)||0;ox=img.offsetLeft-p;oy=b===img?0:img.offsetTop-b.offsetTop;}
-    if(free||wr==='tb'||wr==='tight'||wr==='through'||img.dataset.posv){
+    /* wrap pembungkus: simpan letak mendatar (dari margin) dan turun dari paragraf jangkar */
+    if(!free&&['sq','tight','through','tb'].includes(wr)){const px=v=>parseFloat(v)||0;
+      ox=wr==='tb'&&img.dataset.tbx?+img.dataset.tbx:s.float==='right'?Math.max(0,bodyW/TW-px(s.marginRight)-tr.width):px(s.marginLeft);oy=px(s.marginTop);}
+    if(free||['sq','tight','through','tb'].includes(wr)||img.dataset.posv){
       const V={t:'TOP',m:'CENTER',b:'BOTTOM'}[img.dataset.posv],H={l:'LEFT',c:'CENTER',r:'RIGHT'}[img.dataset.posh]||(s.float==='right'?'RIGHT':'LEFT');
-      o.floating={horizontalPosition:free?{relative:X.HorizontalPositionRelativeFrom.MARGIN,offset:Math.round(ox*9525)}:{relative:X.HorizontalPositionRelativeFrom.MARGIN,align:X.HorizontalPositionAlign[H]},
+      o.floating={horizontalPosition:free||!img.dataset.posh?{relative:X.HorizontalPositionRelativeFrom.MARGIN,offset:Math.round(ox*9525)}:{relative:X.HorizontalPositionRelativeFrom.MARGIN,align:X.HorizontalPositionAlign[H]},
         verticalPosition:V?{relative:X.VerticalPositionRelativeFrom.MARGIN,align:X.VerticalPositionAlign[V]}:{relative:X.VerticalPositionRelativeFrom.PARAGRAPH,offset:Math.round(oy*9525)},
-        behindDocument:wr==='behind',wrap:{type:free?X.TextWrappingType.NONE:wr==='tb'?X.TextWrappingType.TOP_AND_BOTTOM:X.TextWrappingType.SQUARE}};}
+        behindDocument:wr==='behind',margins:o.floating&&o.floating.margins,wrap:{type:free?X.TextWrappingType.NONE:wr==='tb'?X.TextWrappingType.TOP_AND_BOTTOM:X.TextWrappingType.SQUARE}};}
     if(img.dataset.grp)o.altText.title='algrp:'+img.dataset.grp;
     if(wr==='tight'||wr==='through')tights.push([o.altText.name=sk?'ALSHAPE'+shps.length:'ALPIC'+tights.length,wr]);
     if(sk){o.altText.name='ALSHAPE'+shps.length;
@@ -410,7 +413,8 @@ async function toBlob(c){
     });
     const o={rows:trs,columnWidths:widths,width:{size:widths.reduce((a,b)=>a+b,0),type:X.WidthType.DXA},layout:X.TableLayoutType.FIXED};
     if(el.dataset.free&&el.style.marginLeft!=='auto'){
-      o.float={horizontalAnchor:X.TableAnchorType.MARGIN,verticalAnchor:X.TableAnchorType.TEXT,absoluteHorizontalPosition:Math.round((len(el.style.marginLeft)||0)*TW),absoluteVerticalPosition:Math.max(1,Math.round((len(el.style.marginTop)||0)*TW)),rightFromText:180,bottomFromText:120};
+      const xs={l:'LEFT',c:'CENTER',r:'RIGHT'}[el.dataset.xs],gap=Math.round((+(el.dataset.td??12))*TW);
+      o.float={horizontalAnchor:X.TableAnchorType.MARGIN,verticalAnchor:X.TableAnchorType.TEXT,...(xs?{relativeHorizontalPosition:X.RelativeHorizontalPosition[xs]}:{absoluteHorizontalPosition:Math.round((+(el.dataset.tx??len(el.style.marginLeft))||0)*TW)}),absoluteVerticalPosition:Math.max(1,Math.round((len(el.style.marginTop)||0)*TW)),leftFromText:gap,rightFromText:gap,bottomFromText:120};
     }else if(el.style.marginLeft==='auto'&&el.style.marginRight==='auto')o.alignment=X.AlignmentType.CENTER;
     else if(el.style.marginLeft==='auto')o.alignment=X.AlignmentType.RIGHT;
     else{const ind=len(el.style.marginLeft);if(ind>0)o.indent={size:Math.round(ind*TW),type:X.WidthType.DXA};}

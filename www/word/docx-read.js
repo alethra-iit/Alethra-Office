@@ -94,6 +94,8 @@ async function read(buf,JSZip,DP){
   const level=(num,i)=>kids(nums[num],'lvl').find(l=>+at(l,'ilvl')===i);
   const count={};
 
+  const sect=kid(kid(doc,'body'),'sectPr'),mar=kid(sect,'pgMar'),tw=(e,a,d)=>{const v=+at(e,a);return (isFinite(v)&&at(e,a)?v:d)/15;};
+  const marL=tw(mar,'left',1440),colW=tw(kid(sect,'pgSz'),'w',11906)-marL-tw(mar,'right',1440);
   function run(r,base,st){
     const p=kid(r,'rPr');let o={...base};
     for(const s of chain(val(p,'rStyle')))rProps(kid(s,'rPr'),o,fonts);
@@ -158,12 +160,18 @@ async function read(buf,JSZip,DP){
           const clr=kids(sh)[0],al=clr&&kid(clr,'alpha'),rgb=clr&&/^[0-9a-f]{6}$/i.test(clr.getAttribute('val')||'')?clr.getAttribute('val'):'000000';
           css.push(`box-shadow:${(d*Math.cos(ang)).toFixed(1)}px ${(d*Math.sin(ang)).toFixed(1)}px ${px('blurRad').toFixed(1)}px rgba(${[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)).join(',')},${al?+al.getAttribute('val')/1e5:1})`);}
         const an=tag('wp:anchor'),ti=tag('wp:docPr')&&tag('wp:docPr').getAttribute('title')||'',g=/^algrp:(\w+)$/.exec(ti);
-        const lay=[];if(an){const has=n=>tag('wp:wrap'+n),wr=has('None')?(an.getAttribute('behindDoc')==='1'?'behind':'front'):has('Tight')?'tight':has('Through')?'through':has('TopAndBottom')?'tb':'';
+        const lay=[];if(an){const has=n=>tag('wp:wrap'+n),wr=has('None')?(an.getAttribute('behindDoc')==='1'?'behind':'front'):has('Tight')?'tight':has('Through')?'through':has('TopAndBottom')?'tb':has('Square')?'sq':'';
           const off=n=>{const p=tag('wp:position'+n),v=p&&p.getElementsByTagName('wp:posOffset')[0];return v?Math.round(v.textContent/9525):0;},al=n=>{const p=tag('wp:position'+n),v=p&&p.getElementsByTagName('wp:align')[0];return v?v.textContent:'';};
+          /* posisi mendatar diukur dari tepi kiri margin */
+          const rel=n=>{const p=tag('wp:position'+n);return p?p.getAttribute('relativeFrom'):'';},w=x?Math.round(x.getAttribute('cx')/9525):0,
+            X=al('H')==='center'?(colW-w)/2:al('H')==='right'?colW-w:al('H')==='left'?0:off('H')-(rel('H')==='page'?marL:0),
+            Y=/^(paragraph|line)$/.test(rel('V'))?off('V'):0;
           if(wr){lay.push(['data-wrap',wr]);
-            if(wr==='front'||wr==='behind')css.push('position:absolute',`margin:${off('V')}px 0 0 ${off('H')}px`,`z-index:${wr==='front'?5:-1}`);
-            else if(wr==='tb')css.push('display:block','clear:both','margin:8px auto');
-            else css.push(`float:${al('H')==='right'?'right':'left'}`,'margin:0 12px 8px 0');}
+            if(wr==='front'||wr==='behind')css.push('position:absolute',`margin:${Math.round(Y||off('V'))}px 0 0 ${Math.round(X)}px`,`z-index:${wr==='front'?5:-1}`);
+            else{const l=Math.round(Math.max(0,Math.min(X,colW-w))),rest=Math.max(0,Math.round(colW-w-l)),t=Math.max(0,Math.round(Y)),right=wr!=='tb'&&l+w/2>colW/2;
+              css.push(`float:${right?'right':'left'}`,wr==='tb'?`margin:${t}px ${rest}px 8px ${l}px`:right?`margin:${t}px ${rest}px 8px 12px`:`margin:${t}px 12px 8px ${l}px`);
+              if(wr==='tb')lay.push(['data-tbx',l]);
+              if(t>0&&(wr==='sq'||wr==='tb'))css.push(`shape-outside:inset(${t}px 0 0 0) margin-box`);}}
           const v={top:'t',center:'m',bottom:'b'}[al('V')],hz={left:'l',center:'c',right:'r'}[al('H')];if(v&&hz)lay.push(['data-posv',v],['data-posh',hz]);}
         if(g)lay.push(['data-grp',g[1]]);
         const put=html=>{const t=document.createElement('div');t.innerHTML=html;const im=t.firstChild;lay.forEach(a=>im.setAttribute(...a));if(css.length)im.style.cssText+=';'+css.join(';');return t.innerHTML;};
@@ -272,7 +280,13 @@ async function read(buf,JSZip,DP){
     }).join('')+'</tr>').join('');
     const trs=kids(t,'tr');let rep=0;while(rep<trs.length){const h=kid(kid(trs[rep],'trPr'),'tblHeader');if(!h||/^(0|false|off)$/.test(at(h,'val')||''))break;rep++;}
     const flags=ts.length?(look.fr?' data-hdr="1"':'')+(look.hb&&bandFill?` data-band="1" data-bandc="${bandFill}"`:'')+(look.fc?' data-fc="1"':'')+(look.lr?' data-lr="1"':'')+(look.lc?' data-lc="1"':''):'';
-    const fp=kid(tp,'tblpPr');let fl='';if(fp){const px=a=>Math.round((+at(fp,a)||0)/15);fl=` data-free="1" style="float:left;margin:${px('tblpY')}px 12px 8px ${px('tblpX')}px"`;}
+    const fp=kid(tp,'tblpPr');let fl='';if(fp){
+      const px=a=>Math.round((+at(fp,a)||0)/15),tw=Math.round(kids(kid(t,'tblGrid'),'gridCol').reduce((n,g)=>n+(+at(g,'w')||0),0)/15),
+        spec=at(fp,'tblpXSpec'),xs={left:'l',inside:'l',center:'c',right:'r',outside:'r'}[spec],rest=Math.max(0,colW-tw),
+        X=Math.round(Math.max(0,Math.min(rest,xs?(xs==='c'?rest/2:xs==='r'?rest:0):px('tblpX')-(at(fp,'horzAnchor')==='page'?marL:0)))),
+        Y=at(fp,'vertAnchor')==='text'?Math.max(0,px('tblpY')):0,td=at(fp,'rightFromText')||at(fp,'leftFromText')?Math.max(px('rightFromText'),px('leftFromText')):12,
+        wrap=!tw||rest>60,right=wrap&&X+tw/2>colW/2;
+      fl=` data-free="1" data-tx="${X}" data-td="${td}"${xs?` data-xs="${xs}"`:''} style="${wrap?`float:${right?'right':'left'};`:''}margin:${right?`${Y}px ${Math.round(rest-X)}px 8px ${td}px`:`${Y}px ${td}px 8px ${X}px`}${wrap&&Y>0?`;shape-outside:inset(${Y}px 0 0 0) margin-box`:''}"`;}
     return `<table${rep?` data-rep="${rep}"`:''}${flags}${fl}><tbody>${html}</tbody></table>`;
   }
   function blocks(el,ctx){
