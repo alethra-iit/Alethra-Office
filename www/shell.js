@@ -46,7 +46,7 @@ const IC = {
   back: svg(`<path d="M15 5 8 12l7 7" ${S1} stroke-width="2.2"/>`),
   plus: svg(`<path d="M12 5v14M5 12h14" ${S1} stroke-width="2.4"/>`),
   folder: svg(`<path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z" ${S1}/>`),
-  appicon: svg('<rect x="2" y="2" width="9.6" height="9.6" rx="2" fill="#2b579a"/><text x="6.8" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">W</text><rect x="12.4" y="2" width="9.6" height="9.6" rx="2" fill="#217346"/><text x="17.2" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">X</text><rect x="2" y="12.4" width="9.6" height="9.6" rx="2" fill="#d24726"/><text x="6.8" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">P</text><rect x="12.4" y="12.4" width="9.6" height="9.6" rx="2" fill="#c4262e"/><text x="17.2" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">A</text>'),
+  appicon: svg('<rect x="2" y="2" width="9.6" height="9.6" rx="2" fill="#2b579a"/><text x="6.8" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">W</text><rect x="12.4" y="2" width="9.6" height="9.6" rx="2" fill="#217346"/><text x="17.2" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">X</text><rect x="2" y="12.4" width="9.6" height="9.6" rx="2" fill="#d24726"/><text x="6.8" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">P</text><rect x="12.4" y="12.4" width="9.6" height="9.6" rx="2" fill="#c4262e"/><text x="17.2" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">F</text>'),
   docs: svg(`<circle cx="12" cy="12" r="10.2" ${S1} stroke-width="1.8"/><text x="12" y="15.6" font-size="10" font-weight="700" fill="currentColor" text-anchor="middle" font-family="Arial,sans-serif">All</text>`),
   history: svg(`<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" ${S1} stroke-width="2.1"/><path d="M3.2 3.8v4.9h4.9" ${S1} stroke-width="2.1"/><path d="M12 7.6V12l3.2 2" ${S1} stroke-width="2.1"/>`),
   star: svg('<path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z" fill="currentColor"/>'),
@@ -387,6 +387,7 @@ async function updCheck(manual){
   if (U.phase === 'checking' || U.phase === 'downloading') return;
   await updInit();
   if (!U.enabled){ U.phase = 'unsupported'; if (S.page === 'about') renderAbout(); return; }
+  const prevTag = U.rel && U.rel.tag;
   U.phase = 'checking'; U.err = '';
   if (S.page === 'about') renderAbout();
   try {
@@ -395,24 +396,30 @@ async function updCheck(manual){
     U.rel = r.available ? r : null;
     if (r.available){
       U.phase = (!manual && r.tag === skippedTag()) ? 'skipped' : 'available';
-      if (U.phase === 'available' && !manual) toast('Pembaruan tersedia: ' + latestName(r) + '. Buka Tentang untuk memperbarui.');
+      if (U.phase === 'available' && !manual && r.tag !== prevTag) toast('Pembaruan tersedia: ' + latestName(r) + '. Buka Tentang untuk memperbarui.');
     } else U.phase = r.norelease ? 'norelease' : 'uptodate';
   } catch(e){
     U.phase = 'error'; U.errAct = 'upd-check'; U.err = (e && e.message) || 'Gagal memeriksa';
     if (!manual) U.phase = 'idle';   /* cek otomatis diam-diam: jangan tampilkan galat */
   }
-  renderHeader();
+  if (!S.search) renderHeader();   /* jangan ganggu kotak pencarian yang sedang diketik */
   if (S.page === 'about') renderAbout();
 }
 
-/* dipanggil sesaat setelah aplikasi dibuka: maksimal sekali sehari, bila diaktifkan */
-async function updAutoCheck(){
+/* Cek otomatis: setiap aplikasi dibuka, saat kembali ke aplikasi, dan saat internet tersambung lagi.
+   minGap = jeda minimal sejak cek berhasil terakhir (batas GitHub: 60 permintaan per jam per IP). */
+async function updAutoCheck(minGap){
   if (!N.isNative || !N.Updater) return;
   await updInit();
   if (!U.enabled || !LS.get(KEYS.updauto, true)) return;
-  if (Date.now() - LS.get(KEYS.updlast, 0) < 24 * 3600 * 1000) return;
+  /* jangan menimpa proses unduh/pasang yang sedang berjalan */
+  if (['downloading', 'installing', 'started', 'needperm', 'badsig', 'error'].includes(U.phase)) return;
+  if (minGap && Date.now() - LS.get(KEYS.updlast, 0) < minGap) return;
   updCheck(false);
 }
+const UPD_GAP = 30 * 60 * 1000;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updAutoCheck(UPD_GAP); });
+window.addEventListener('online', () => updAutoCheck(U.rel ? UPD_GAP : 0));
 
 async function updDownload(){
   if (!U.rel || U.phase === 'downloading') return;
@@ -529,7 +536,7 @@ function renderAbout(){
     `<section class="ab-card"><h2>Pembaruan</h2>${updCard()}</section>` +
     (canUpd && U.enabled ?
       `<section class="ab-card"><button class="ab-sw" data-a="upd-auto"><span class="tx"><div class="tt">Periksa pembaruan otomatis</div>` +
-      `<div class="ss">Cek versi baru di GitHub Releases saat aplikasi dibuka, maksimal sekali sehari. Hanya mengirim satu permintaan ke api.github.com.</div></span>` +
+      `<div class="ss">Cek versi baru di GitHub Releases saat aplikasi dibuka atau dilanjutkan. Hanya mengirim satu permintaan ke api.github.com.</div></span>` +
       `<span class="tgl${auto ? ' on' : ''}"></span></button></section>` : '') +
     '<section class="ab-card"><h2>Tentang aplikasi</h2>' +
       '<p>Word, Excel, PowerPoint, dan PDF yang berjalan sepenuhnya <b>offline</b> di perangkat Anda.</p>' +
@@ -874,7 +881,7 @@ if (N.isNative){
   indexFiles();
 }
 render();
-if (N.isNative){ rescan(); checkLaunch(); updAutoCheck(); }
+if (N.isNative){ rescan(); checkLaunch(); updAutoCheck(0); }
 const h0 = location.hash.slice(1);
 if (FM[h0] && !N.isNative) start(h0, null);
 

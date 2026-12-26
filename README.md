@@ -71,8 +71,8 @@ Cara kerjanya sama dengan Alethra Browser, lewat **GitHub Releases**:
 - **Unduh & pasang**: APK diunduh dengan bilah progres (bisa dibatalkan), lalu diperiksa ukuran, SHA-256, dan
   **tanda tangannya harus sama** dengan aplikasi terpasang sebelum pemasang Android dibuka. Android akan meminta izin
   *Pasang aplikasi tidak dikenal* sekali saja; setelah diizinkan, kembali ke aplikasi dan pemasangan dilanjutkan.
-- **Lewati versi ini** dan sakelar **Periksa pembaruan otomatis** (maksimal sekali sehari saat aplikasi dibuka;
-  bila ada versi baru muncul titik di ikon aplikasi dan sebuah notifikasi singkat).
+- **Lewati versi ini** dan sakelar **Periksa pembaruan otomatis** (setiap aplikasi dibuka, dilanjutkan, atau internet tersambung lagi;
+  bila ada versi baru muncul label "Perbarui" di ikon aplikasi dan sebuah notifikasi singkat).
 - Alamat repositori ditanam saat build dari `GITHUB_REPOSITORY` (otomatis di GitHub Actions). Untuk build lokal isi
   `updateRepo=pemilik/repo` di `android/gradle.properties`.
 - **Repositori harus publik**: pemeriksa memakai API GitHub tanpa login, jadi repositori privat dianggap "rilis tidak
