@@ -43,7 +43,7 @@ Izin ini cocok untuk sideload; Google Play membatasi izin tersebut.
 ## Perilaku khusus di Android
 
 - **Simpan**: berkas yang dibuka dari daftar **ditimpa di lokasi aslinya** (tidak lagi muncul `(1)`, `(2)`);
-  dokumen baru disimpan ke folder **Download** dan simpan berikutnya menimpa berkas yang sama.
+  dokumen baru disimpan ke folder **Documents/Alethra** (bisa dipilih folder lain di dialog simpan) dan simpan berikutnya menimpa berkas yang sama.
   Tanpa izin akses berkas, penyimpanan memakai folder Download biasa.
 - **Buka dari aplikasi lain**: file manager / WhatsApp / dsb. bisa membuka `.docx/.xlsx/.pptx/.pdf` langsung di aplikasi ini.
 - **Cetak** membuka dialog cetak Android (pilih *Simpan sebagai PDF* untuk membuat PDF).
@@ -142,7 +142,7 @@ opasitas gambar/isian tersimpan; opsi media dan bayangan/efek bentuk khusus ters
 - **Simpan pertama** dokumen baru (Word, Excel, PowerPoint, PDF) kini menampilkan dialog **"Simpan sebagai"** untuk mengisi nama
   (ekstensi otomatis). Judul dokumen ikut berubah ke nama yang dipilih.
 - Menu **Berkas** punya dua tombol: **Simpan** (menimpa berkas yang sama tanpa bertanya) dan **Simpan Sebagai…** (selalu minta nama baru,
-  hasilnya berkas baru di folder Download; simpan berikutnya menimpa berkas baru itu).
+  hasilnya berkas baru di folder Documents/Alethra atau folder yang dipilih; simpan berikutnya menimpa berkas baru itu).
 - Berkas yang dibuka dari daftar tetap ditimpa di lokasi aslinya. Jika nama sudah dipakai, Android menambahkan `(1)` agar tidak menimpa berkas lain.
 
 ## Rumus (persamaan) di Word

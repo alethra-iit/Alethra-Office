@@ -2,7 +2,7 @@
    - Menyediakan window.OfficeNative (plugin native Files / FileSaver / App) untuk shell.js.
    - <a download href="blob:..."> tidak jalan di WebView, jadi disimpan lewat plugin native:
        * berkas yang dibuka dari daftar  -> ditimpa di lokasi aslinya
-       * berkas baru                     -> disimpan di folder Download (lalu disimpan ulang ke berkas yang sama)
+       * berkas baru                     -> disimpan di folder Documents/Alethra, bisa dipilih lain (lalu disimpan ulang ke berkas yang sama)
        * tanpa izin akses berkas         -> MediaStore (folder Download)
    - window.print() diarahkan ke dialog cetak Android (bisa "Simpan sebagai PDF").
    Di browser biasa (bukan Android) berkas ini hanya menyiapkan objek kosong. */
@@ -144,8 +144,57 @@
   N.named = {};      /* nama berkas yang sudah dikonfirmasi pengguna / sudah punya lokasi */
   N.forceAs = false; /* true = tombol "Simpan Sebagai..." ditekan: minta nama baru */
 
+  const ROOT = '/storage/emulated/0', DEF_DIR = ROOT + '/Documents/Alethra';
+  N.saveDir = DEF_DIR;   /* folder tujuan berkas baru / "Simpan Sebagai..." */
+
+  /* penjelajah folder: ketuk untuk masuk, lalu "Pilih folder ini". Mengembalikan path atau null. */
+  function pickFolder(start){
+    return new Promise(ok => {
+      let cur = start, seq = 0;
+      const bg = document.createElement('div');
+      bg.dataset.fpick = '1';
+      bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;font:14px system-ui,sans-serif';
+      const btn = 'font:inherit;padding:8px 12px;border-radius:6px;border:1px solid #999;background:#f3f3f3;color:#222;cursor:pointer';
+      const row = 'display:block;width:100%;text-align:left;font:inherit;padding:12px 8px;border:0;border-bottom:1px solid #eee;background:#fff;color:#222;cursor:pointer;overflow-wrap:anywhere';
+      bg.innerHTML = '<div style="background:#fff;color:#222;border-radius:10px;padding:14px;width:min(92vw,380px);max-height:100%;display:flex;flex-direction:column;box-sizing:border-box">' +
+        '<div style="font-weight:600;font-size:16px">Pilih folder</div>' +
+        '<div data-path style="font-size:12px;color:#666;margin:4px 0 8px;overflow-wrap:anywhere"></div>' +
+        '<div data-list style="height:45vh;min-height:80px;overflow:auto;border:1px solid #ccc;border-radius:6px"></div>' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px"><button data-n style="' + btn + ';margin-right:auto">+ Folder baru</button><button data-c style="' + btn + '">Batal</button><button data-o style="' + btn + ';background:#2b579a;border-color:#2b579a;color:#fff">Pilih folder ini</button></div></div>';
+      const list = bg.querySelector('[data-list]');
+      const add = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = row; b.textContent = text; b.onclick = fn; list.appendChild(b); };
+      const note = text => { const d = document.createElement('div'); d.style.cssText = 'padding:12px 8px;color:#666'; d.textContent = text; list.appendChild(d); };
+      const up = () => { cur = cur.slice(0, cur.lastIndexOf('/')); show(); };
+      async function show(){
+        const my = ++seq;
+        bg.querySelector('[data-path]').textContent = cur === ROOT ? 'Penyimpanan internal' : 'Penyimpanan internal/' + shortPath(cur);
+        list.textContent = '';
+        let dirs = [], err = '';
+        try { dirs = (await Files.listDirs({ path:cur })).dirs || []; }
+        catch(e){ err = 'Gagal membaca folder: ' + (e && e.message || e); }
+        if (my !== seq) return;
+        if (cur.startsWith(ROOT + '/')) add('\u2B06 Naik satu tingkat', up);
+        dirs.forEach(n => add('\uD83D\uDCC1 ' + n, () => { cur = cur + '/' + n; show(); }));
+        if (err || !dirs.length) note(err || 'Tidak ada subfolder');
+      }
+      const done = v => { seq++; bg.remove(); ok(v); };
+      bg.querySelector('[data-n]').onclick = () => {
+        const v = (window.prompt('Nama folder baru') || '').replace(/[\\/:*?"<>|]+/g, '').trim();
+        if (!v || v.startsWith('.')) return;
+        cur = cur + '/' + v; show(); /* dibuat di disk saat berkas disimpan */
+      };
+      bg.querySelector('[data-c]').onclick = () => done(null);
+      bg.querySelector('[data-o]').onclick = () => done(cur);
+      bg.addEventListener('fpback', () => { if (cur.startsWith(ROOT + '/')) up(); else done(null); });
+      document.body.appendChild(bg);
+      show();
+    });
+  }
+
   /* dialog nama berkas (muncul saat simpan pertama dan saat "Simpan Sebagai...") */
-  function askName(name){
+  function askName(name, from){
+    /* berkas yang dibuka: bawaan = folder asalnya; berkas baru: Documents/Alethra */
+    const first = from ? from.slice(0, from.lastIndexOf('/')) : DEF_DIR;
     return new Promise(ok => {
       const m = /(\.[A-Za-z0-9]{1,5})$/.exec(name || ''), ext = m ? m[1] : '';
       const base = String(name || 'Dokumen').replace(/\.[A-Za-z0-9]{1,5}$/, '');
@@ -155,20 +204,30 @@
       bg.innerHTML = '<div style="background:#fff;color:#222;border-radius:10px;padding:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.35)">' +
         '<div style="font-weight:600;font-size:16px;margin-bottom:10px">Simpan sebagai</div>' +
         '<div style="display:flex;align-items:center;gap:6px"><input type="text" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;font:inherit;padding:8px;border:1px solid #999;border-radius:6px;background:#fff;color:#222"><span style="color:#555"></span></div>' +
-        '<div style="font-size:12px;color:#666;margin-top:8px">Disimpan di folder Download</div>' +
+        (N.access ? '<div style="font-size:12px;color:#666;margin:12px 0 4px">Simpan di</div>' +
+          '<button type="button" data-dir style="' + btn + ';width:100%;text-align:left;overflow-wrap:anywhere"></button>'
+          : '<div style="font-size:12px;color:#666;margin-top:8px">Disimpan di folder Download</div>') +
         '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button data-c style="' + btn + '">Batal</button><button data-o style="' + btn + ';background:#2b579a;border-color:#2b579a;color:#fff">Simpan</button></div></div>';
       const inp = bg.querySelector('input');
       inp.value = base; bg.querySelector('span').textContent = ext;
+      const sel = bg.querySelector('[data-dir]');
+      let dir = first;
+      const showDir = () => { sel.textContent = '\uD83D\uDCC1 ' + (dir === ROOT ? 'Penyimpanan internal' : shortPath(dir)) + '  \u203A'; };
+      if (sel){
+        showDir();
+        sel.onclick = async () => { const d = await pickFolder(dir); if (d){ dir = d; showDir(); } };
+      }
       const done = v => { bg.remove(); ok(v); };
       const go = () => {
         let v = inp.value.replace(/[\\/:*?"<>|]+/g, '').trim();
         if (!v){ inp.focus(); return; }
         if (ext && v.toLowerCase().endsWith(ext.toLowerCase())) v = v.slice(0, -ext.length);
+        if (sel) N.saveDir = dir;
         done(v + ext);
       };
       bg.querySelector('[data-c]').onclick = () => done(null);
       bg.querySelector('[data-o]').onclick = go;
-      bg.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } else if (e.key === 'Escape'){ e.preventDefault(); done(null); } });
+      bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === inp){ e.preventDefault(); go(); } else if (e.key === 'Escape'){ e.preventDefault(); done(null); } });
       bg.addEventListener('mousedown', e => { if (e.target === bg) done(null); });
       document.body.appendChild(bg);
       inp.focus(); inp.select();
@@ -186,14 +245,14 @@
       N.forceAs = false;
       let outName = name || 'berkas';
       if (ask){
-        const n = await askName(outName);
+        const n = await askName(outName, N.paths[key]);
         if (!n){ toast('Penyimpanan dibatalkan'); return; }
         outName = n;
       }
       const data = await blobToBase64(blob);
       let finalName = outName;
       if (await N.checkAccess()){
-        const res = await Files.writeFile({ name: outName, data, path: asNew || (ask && outName !== name) ? '' : (N.paths[key] || '') });
+        const res = await Files.writeFile({ name: outName, data, path: asNew || (ask && outName !== name) ? '' : (N.paths[key] || ''), dir: ask ? N.saveDir : DEF_DIR });
         finalName = res.name || outName;
         N.paths[key] = res.path; N.paths[finalName.toLowerCase()] = res.path;
         toast('Tersimpan: ' + shortPath(res.path));

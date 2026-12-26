@@ -93,6 +93,28 @@ public class FilesPlugin extends Plugin {
     /* ------------------------------------------------------------ daftar berkas */
 
     @PluginMethod
+    public void listDirs(PluginCall call) {
+        if (!hasAccess()) {
+            call.reject("Tidak ada izin akses berkas", "no_access");
+            return;
+        }
+        final File dir = new File(call.getString("path", "/storage/emulated/0"));
+        new Thread(() -> {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            File[] kids = dir.listFiles();
+            if (kids != null) {
+                for (File k : kids) {
+                    if (k.isDirectory() && !k.getName().startsWith(".")) names.add(k.getName());
+                }
+            }
+            java.util.Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+            JSObject r = new JSObject();
+            r.put("dirs", new org.json.JSONArray(names));
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
     public void list(PluginCall call) {
         if (!hasAccess()) {
             call.reject("Tidak ada izin akses berkas", "no_access");
@@ -244,6 +266,7 @@ public class FilesPlugin extends Plugin {
             return;
         }
         final String safeName = sanitize(name);
+        final String dirPath = call.getString("dir", "");
         new Thread(() -> {
             try {
                 File target;
@@ -252,8 +275,9 @@ public class FilesPlugin extends Plugin {
                     File parent = target.getParentFile();
                     if (parent != null && !parent.exists()) parent.mkdirs();
                 } else {
-                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    if (!dir.exists()) dir.mkdirs();
+                    File dir = dirPath == null || dirPath.isEmpty()
+                            ? new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Alethra") : new File(dirPath);
+                    if (!dir.isDirectory() && !dir.mkdirs()) throw new RuntimeException("Folder tujuan tidak bisa dibuat");
                     target = uniqueFile(dir, safeName);
                 }
                 try (FileOutputStream os = new FileOutputStream(target)) {
@@ -317,6 +341,85 @@ public class FilesPlugin extends Plugin {
         }
         MediaScannerConnection.scanFile(getContext(), new String[]{f.getAbsolutePath()}, null, null);
         call.resolve();
+    }
+
+    /* ------------------------------------------------------------ pilih banyak */
+
+    /** Pindahkan atau salin satu berkas ke folder lain; nama bentrok diberi nomor, tidak menimpa. */
+    @PluginMethod
+    public void transfer(PluginCall call) {
+        final File src = new File(call.getString("path", ""));
+        final File dir = new File(call.getString("dir", ""));
+        final boolean copy = Boolean.TRUE.equals(call.getBoolean("copy", false));
+        if (!src.isFile()) {
+            call.reject("Berkas tidak ditemukan");
+            return;
+        }
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            call.reject("Folder tujuan tidak bisa dibuat");
+            return;
+        }
+        new Thread(() -> {
+            File dst = uniqueFile(dir, src.getName());
+            if (dst.exists()) {
+                call.reject("Sudah ada berkas dengan nama itu");
+                return;
+            }
+            if (copy || !src.renameTo(dst)) {
+                try (InputStream in = new FileInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } catch (Exception e) {
+                    dst.delete();
+                    call.reject("Gagal menyalin berkas", e);
+                    return;
+                }
+                if (!copy && !src.delete()) {
+                    dst.delete();
+                    call.reject("Gagal memindahkan berkas");
+                    return;
+                }
+            }
+            MediaScannerConnection.scanFile(getContext(), new String[]{src.getAbsolutePath(), dst.getAbsolutePath()}, null, null);
+            JSObject r = new JSObject();
+            r.put("path", dst.getAbsolutePath());
+            r.put("name", dst.getName());
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void shareMany(PluginCall call) {
+        final JSArray paths = call.getArray("paths", new JSArray());
+        final Activity act = getActivity();
+        act.runOnUiThread(() -> {
+            try {
+                java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+                ClipData clip = null;
+                for (int k = 0; k < paths.length(); k++) {
+                    File f = new File(paths.getString(k));
+                    if (!f.isFile()) continue;
+                    Uri u = uriFor(f);
+                    uris.add(u);
+                    if (clip == null) clip = ClipData.newRawUri(f.getName(), u);
+                    else clip.addItem(new ClipData.Item(u));
+                }
+                if (uris.isEmpty()) {
+                    call.reject("Berkas tidak ditemukan");
+                    return;
+                }
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.setType("*/*");
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                i.setClipData(clip);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                act.startActivity(Intent.createChooser(i, "Bagikan"));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Gagal membagikan berkas", e);
+            }
+        });
     }
 
     /* ------------------------------------------------------------ bagikan / buka dengan */

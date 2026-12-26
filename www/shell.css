@@ -114,7 +114,7 @@ table.dt{border-collapse:collapse;width:100%}
 }
 
 /* halaman Tentang */
-.ab{padding:20px 16px calc(var(--sab) + 28px);max-width:560px;margin:0 auto}
+.ab{padding:20px 16px calc(var(--sab) + 28px);width:100%;box-sizing:border-box}
 .ab-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 22px}
 .ab-hero svg{width:84px;height:84px;margin-bottom:12px}
 .ab-hero h1{margin:0;font-size:24px}
@@ -274,3 +274,31 @@ html,body,
 #list[data-view^=preview] .fm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #list[data-view=preview3] .fm i{display:none}
 #list[data-view=preview3] .fm span{display:block;overflow:hidden;text-overflow:ellipsis}
+
+/* mode pilih banyak */
+#list .row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* Daftar & Daftar pratinjau: bingkai menjorok ke dalam, ada jarak antar berkas yang dipilih */
+#list:is([data-view=list],[data-view=preview]) .row.sel{position:relative;background:transparent}
+#list:is([data-view=list],[data-view=preview]) .row.sel::after{content:"";position:absolute;inset:3px 8px;border:2px solid var(--sel);border-radius:14px;background:var(--selbg);pointer-events:none}
+/* tampilan kotak: cukup warnai bingkai kotak yang sudah ada, ukuran tidak bergeser */
+#list:is([data-view=cards],[data-view^=grid],[data-view=preview2],[data-view=preview3]) .row.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel);background:var(--selbg)}
+#list.selecting .dots{visibility:hidden}
+#bnav .ni:disabled{opacity:.35}
+
+/* popup lokasi penyimpanan */
+.sheet.loc-sheet{display:flex;flex-direction:column;padding:0 0 var(--sab);overflow:hidden;max-height:76dvh}
+.loc-hd{flex:none;text-align:center;padding:10px 20px 12px}
+.loc-hd i{display:block;width:40px;height:4px;margin:0 auto 12px;border-radius:2px;background:var(--line)}
+.loc-hd h3{margin:0;font-size:18px}
+.loc-body{overflow-y:auto;overscroll-behavior:contain;padding:0 12px 14px;display:flex;flex-direction:column;gap:8px}
+.loc{flex:none;display:flex;align-items:center;gap:14px;width:100%;padding:11px 14px 11px 12px;border:1.5px solid var(--line);border-radius:16px;background:none;color:inherit;text-align:left}
+.loc:active{background:var(--line)}
+.loc-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--selbg);color:var(--sel)}
+.loc-ic svg{width:25px;height:25px}
+.loc-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.loc-tx b,.loc-tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc-tx b{font-size:16px;font-weight:600}
+.loc-tx small{font-size:12.5px;color:var(--mut)}
+.loc-n{flex:none;min-width:30px;padding:3px 9px;border-radius:12px;background:var(--line);font-size:13px;font-weight:600;text-align:center}
+.loc.on{border-color:var(--sel);background:var(--selbg)}
+.loc.on .loc-ic,.loc.on .loc-n{background:var(--sel);color:#fff}

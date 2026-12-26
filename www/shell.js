@@ -47,7 +47,7 @@ const IC = {
   plus: svg(`<path d="M12 5v14M5 12h14" ${S1} stroke-width="2.4"/>`),
   folder: svg(`<path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z" ${S1}/>`),
   appicon: svg('<rect x="2" y="2" width="9.6" height="9.6" rx="2" fill="#2b579a"/><text x="6.8" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">W</text><rect x="12.4" y="2" width="9.6" height="9.6" rx="2" fill="#217346"/><text x="17.2" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">X</text><rect x="2" y="12.4" width="9.6" height="9.6" rx="2" fill="#d24726"/><text x="6.8" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">P</text><rect x="12.4" y="12.4" width="9.6" height="9.6" rx="2" fill="#c4262e"/><text x="17.2" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">F</text>'),
-  docs: svg(`<circle cx="12" cy="12" r="10.2" ${S1} stroke-width="1.8"/><text x="12" y="15.6" font-size="10" font-weight="700" fill="currentColor" text-anchor="middle" font-family="Arial,sans-serif">All</text>`),
+  docs: svg(`<path d="M12 3 21.5 8 12 13 2.5 8zM2.5 12.5 12 17.5l9.5-5M2.5 17 12 22l9.5-5" ${S1}/>`),
   history: svg(`<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" ${S1} stroke-width="2.1"/><path d="M3.2 3.8v4.9h4.9" ${S1} stroke-width="2.1"/><path d="M12 7.6V12l3.2 2" ${S1} stroke-width="2.1"/>`),
   star: svg('<path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z" fill="currentColor"/>'),
   storage: svg(`<path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.2v8.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" ${S1}/><path d="M12 17.2s-3-2.7-3-4.9a3 3 0 0 1 6 0c0 2.2-3 4.9-3 4.9z" fill="currentColor"/>`),
@@ -61,6 +61,7 @@ const IC = {
   bt: svg(`<path d="m6.5 7.5 11 9-5.5 4.5V3l5.5 4.5-11 9" ${S1} stroke-width="2"/>`),
   drive: svg(`<path d="M8.5 4h7l5 8.8-3.5 6.2H7L3.5 12.8z" ${S1}/><path d="M19 15v6M16 18h6" ${S1}/>`),
   trash: svg(`<path d="M4.5 7h15M9.5 7V4.2h5V7M6.5 7l1 13h9l1-13M10.2 11v6M13.8 11v6" ${S1}/>`),
+  copy: svg(`<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.6" ${S1}/><path d="M15.5 5.5V4.8A1.3 1.3 0 0 0 14.2 3.5H4.8A1.3 1.3 0 0 0 3.5 4.8v9.4a1.3 1.3 0 0 0 1.3 1.3h.7" ${S1}/>`),
   info: svg(`<rect x="4" y="3.5" width="16" height="17" rx="2" ${S1}/><path d="M12 11v5.5" ${S1} stroke-width="2.2"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/>`),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
 };
@@ -87,7 +88,7 @@ const S = {
   sort: LS.get(KEYS.sort, 'date-desc'),
   view: LS.get(KEYS.view, 'list'),
   files: [], favs: new Set(LS.get(KEYS.favs, [])), recents: LS.get(KEYS.recents, {}),
-  access: null, scanning:false, inEditor:false, page:null
+  access: null, scanning:false, inEditor:false, page:null, sel:null /* Set path saat mode pilih */
 };
 let byPath = new Map();
 const indexFiles = () => { byPath = new Map(S.files.map(f => [f.path, f])); };
@@ -134,6 +135,12 @@ const hdr = $('#hdr'), subtabs = $('#subtabs'), list = $('#list'), bnav = $('#bn
 const shell = $('#shell'), app = $('#app'), layer = $('#layer'), picker = $('#picker');
 
 function renderHeader(){
+  if (S.sel){
+    hdr.innerHTML = `<button class="ib" data-a="sel-close" aria-label="Batal pilih">${IC.back}</button>` +
+      `<h2 class="ptitle" id="selcount">${S.sel.size} dipilih</h2><div class="sp"></div>` +
+      `<button class="pill" data-a="sel-all">${IC.check}<span>Semua</span></button>`;
+    return;
+  }
   if (S.page === 'about'){
     hdr.innerHTML = `<button class="ib" data-a="about-close" aria-label="Kembali">${IC.back}</button><h2 class="ptitle">Tentang</h2>`;
     return;
@@ -165,6 +172,12 @@ function renderSubtabs(){
 function renderNav(){
   bnav.hidden = !!S.page;
   if (S.page) return;
+  if (S.sel){
+    const b = (a, ic, label) => `<button class="ni" data-a="${a}"${S.sel.size ? '' : ' disabled'}><span class="pb">${IC[ic]}</span><span>${label}</span></button>`;
+    bnav.innerHTML = b('sel-share', 'share', 'Bagikan') + b('sel-move', 'folder', 'Pindahkan') + b('sel-copy', 'copy', 'Salin') +
+      b('sel-fav', 'starplus', 'Favorit') + b('sel-del', 'trash', 'Hapus');
+    return;
+  }
   const items = [['home', 'Beranda', IC.home, '#e0390b']].concat(
     Object.values(FM).map(f => [f.id, f.nav, IC[f.id], f.c]));
   bnav.innerHTML = items.map(([id, label, icon, c]) =>
@@ -174,7 +187,7 @@ function renderNav(){
 function row(f){
   const m = FM[f.type];
   const icon = `<div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}</div>`;
-  return `<div class="row" data-p="${esc(f.path)}">` + (S.view.startsWith('preview') ? `<div class="pv"><div class="pv-c"></div>${icon}</div>` : icon) +
+  return `<div class="row${S.sel && S.sel.has(f.path) ? ' sel' : ''}" data-p="${esc(f.path)}">` + (S.view.startsWith('preview') ? `<div class="pv"><div class="pv-c"></div>${icon}</div>` : icon) +
     `<div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span>${fmtSize(f.size)}</span><i> | </i><span>${fmtDate(f.mtime)}</span></div></div>` +
     `<button class="dots" data-m="${esc(f.path)}" aria-label="Menu">${IC.dots}</button></div>`;
 }
@@ -202,6 +215,11 @@ function renderList(){
   }
   list.dataset.view = VIEW_LABEL[S.view] ? S.view : 'list';
   list.innerHTML = html;
+  list.classList.toggle('selecting', !!S.sel);
+  /* warna pilihan ikut tab; Beranda memakai warna utama aplikasi */
+  const sc = S.tab === 'home' ? '#e0390b' : FM[S.tab].c;
+  list.style.setProperty('--sel', sc);
+  list.style.setProperty('--selbg', sc + '17');   /* warna sama, tembus pandang */
   window.Previews.watch(list, p => byPath.get(p), fileFromEntry);
 }
 
@@ -210,7 +228,7 @@ function render(){ renderHeader(); renderSubtabs(); renderList(); renderNav(); r
 
 /* ------------------------------------------------------------------ navigasi */
 function setTab(t){
-  S.page = null;
+  S.page = null; S.sel = null;
   S.tab = t; S.q = ''; S.search = false; S.folder = null; S.limit = PAGE;
   render(); list.scrollTop = 0;
 }
@@ -218,6 +236,13 @@ function closeSearch(){ S.search = false; S.q = ''; S.limit = PAGE; renderHeader
 
 function act(a){
   switch (a){
+    case 'sel-close': endSelect(); break;
+    case 'sel-all': selectAll(); break;
+    case 'sel-share': shareSelected(); break;
+    case 'sel-move': pickTarget(false); break;
+    case 'sel-copy': pickTarget(true); break;
+    case 'sel-fav': favSelected(); break;
+    case 'sel-del': deleteSelected(); break;
     case 'new': start(S.tab, null); break;
     case 'open': pickFile(S.tab); break;
     case 'search': S.search = true; renderHeader(); { const i = $('#q'); if (i) i.focus(); } break;
@@ -245,9 +270,13 @@ function act(a){
 shell.addEventListener('click', e => {
   const t = e.target.closest('[data-a],[data-tab],[data-sub],[data-m],.row');
   if (!t) return;
+  if (S.sel){
+    if (t.classList.contains('row')) return toggleSelect(t);
+    if (t.dataset.sub) S.sel = null;   /* pindah subtab = keluar dari mode pilih */
+  }
   if (t.dataset.m) return menu(t.dataset.m);
   if (t.dataset.tab) return setTab(t.dataset.tab);
-  if (t.dataset.sub){ S.sub = t.dataset.sub; S.limit = PAGE; renderSubtabs(); renderList(); return; }
+  if (t.dataset.sub){ S.sub = t.dataset.sub; S.limit = PAGE; render(); return; }
   if (t.dataset.a) return act(t.dataset.a);
   if (t.classList.contains('row')){ const f = byPath.get(t.dataset.p); if (f) openEntry(f); }
 });
@@ -345,12 +374,31 @@ function pickSortView(b){
 }
 
 function folderSheet(){
+  /* jumlah berkas mengikuti tab yang sedang dibuka */
+  const files = S.tab === 'home' ? S.files : S.files.filter(f => f.type === S.tab);
   const cnt = new Map();
-  S.files.forEach(f => { const d = dirOf(f.path); cnt.set(d, (cnt.get(d) || 0) + 1); });
-  const items = [{ dir:null, label:`Semua lokasi (${S.files.length})`, check:!S.folder }];
-  [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).forEach(([d, c]) =>
-    items.push({ dir:d, label:`${d.split('/').pop() || '/'} (${c})`, sub:shortPath(d), check:S.folder === d }));
-  sheet('Lokasi penyimpanan', items, it => { S.folder = it.dir; S.limit = PAGE; renderSubtabs(); renderList(); });
+  files.forEach(f => { const d = dirOf(f.path); cnt.set(d, (cnt.get(d) || 0) + 1); });
+  const dirs = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40);
+  const color = S.tab === 'home' ? '#e0390b' : FM[S.tab].c;
+  const item = (dir, icon, name, sub, count) => {
+    const on = S.folder === dir;
+    return `<button class="loc${on ? ' on' : ''}" data-i="${items.push(dir) - 1}" aria-pressed="${on}">` +
+      `<span class="loc-ic">${icon}</span><span class="loc-tx"><b>${esc(name)}</b><small>${esc(sub)}</small></span>` +
+      `<span class="loc-n">${count}</span></button>`;
+  };
+  const items = [];
+  const name = d => d === '/storage/emulated/0' ? 'Penyimpanan internal' : (d.split('/').pop() || '/');
+  const html = item(null, IC.storage, 'Semua lokasi', `${dirs.length} folder`, files.length) +
+    dirs.map(([d, c]) => item(d, IC.folder, name(d), shortPath(d), c)).join('');
+  layer.innerHTML = `<div class="dim" data-x="1"></div><div class="sheet loc-sheet" style="--sel:${color};--selbg:${color}17">` +
+    `<div class="loc-hd"><i></i><h3>Lokasi penyimpanan</h3></div><div class="loc-body">${html}</div></div>`;
+  layer._pick = null;
+  layer.querySelector('.loc-body').addEventListener('click', e => {
+    const b = e.target.closest('.loc');
+    if (!b) return;
+    closeLayer();
+    S.folder = items[+b.dataset.i]; S.limit = PAGE; renderSubtabs(); renderList(); list.scrollTop = 0;
+  });
 }
 
 /* ------------------------------------------------------------------ Tentang (halaman) + pembaruan */
@@ -530,6 +578,7 @@ function updCard(){
 function renderAbout(){
   const auto = LS.get(KEYS.updauto, true);
   const canUpd = N.isNative && !!N.Updater;
+  list.dataset.view = 'about'; /* lepas tata letak grid milik Beranda */
   list.innerHTML = '<div class="ab">' +
     `<div class="ab-hero">${IC.appicon}<h1>Alethra Office</h1>` +
       `<p>${U.version ? 'Versi ' + esc(U.version) + (U.build ? ' (build ' + U.build + ')' : '') : ''}</p></div>` +
@@ -549,6 +598,7 @@ function menu(p){
   const f = byPath.get(p); if (!f) return;
   const fav = S.favs.has(p);
   const items = [
+    { k:'select',icon:IC.check,    label:'Pilih beberapa' },
     { k:'with',  icon:IC.openwith, label:'Buka dengan...' },
     { k:'rename',icon:IC.rename,   label:'Ubah Nama' },
     { k:'fav',   icon:IC.starplus, label:fav ? 'Hapus dari Favorit' : 'Tambahkan ke Favorit' },
@@ -578,10 +628,121 @@ function movePath(oldP, newP, newName){
   indexFiles(); saveFavs(); saveRecents(); LS.set(KEYS.files, S.files); renderList();
 }
 
+/* ------------------------------------------------------------------ pilih banyak */
+let selBusy = false;
+function startSelect(p){ S.sel = new Set([p]); render(); }
+function endSelect(){ S.sel = null; render(); }
+function updateSelect(){ renderHeader(); renderNav(); }
+function toggleSelect(el){
+  const p = el.dataset.p;
+  if (!S.sel.delete(p)) S.sel.add(p);
+  el.classList.toggle('sel', S.sel.has(p));
+  updateSelect();
+}
+function selectAll(){
+  const all = visible().map(f => f.path);
+  S.sel = new Set(all.every(p => S.sel.has(p)) ? [] : all);
+  list.querySelectorAll('.row').forEach(el => el.classList.toggle('sel', S.sel.has(el.dataset.p)));
+  updateSelect();
+}
+const selFiles = () => [...S.sel].map(p => byPath.get(p)).filter(Boolean);
+
+list.addEventListener('contextmenu', e => {
+  const r = e.target.closest('.row');
+  if (!r) return;
+  e.preventDefault();
+  if (S.sel) return;
+  startSelect(r.dataset.p);
+  if (navigator.vibrate) navigator.vibrate(25);
+});
+
+/* jalankan fn satu per satu; yang gagal tetap terpilih */
+async function eachSelected(verb, fn){
+  if (selBusy) return;
+  selBusy = true;
+  let ok = 0; const failed = [];
+  for (const f of selFiles()){
+    try { await fn(f); ok++; } catch(e){ failed.push(f.path); }
+  }
+  selBusy = false;
+  S.sel = failed.length ? new Set(failed.filter(p => byPath.has(p))) : null;
+  indexFiles(); saveFavs(); saveRecents(); LS.set(KEYS.files, S.files); render();
+  toast(failed.length ? `${ok} berkas ${verb}, ${failed.length} gagal` : `${ok} berkas ${verb}`);
+}
+
+function deleteSelected(){
+  const n = S.sel.size;
+  dialog({
+    title:`Hapus ${n} berkas?`, ok:'Hapus',
+    html:'<p class="mut">Berkas akan dihapus permanen dari perangkat.</p>',
+    onOk: () => {
+      eachSelected('dihapus', async f => {
+        await Files.delete({ path:f.path });
+        S.files = S.files.filter(x => x.path !== f.path);
+        S.favs.delete(f.path); delete S.recents[f.path];
+        delete N.paths[f.name.toLowerCase()];
+      });
+    }
+  });
+}
+
+async function shareSelected(){
+  const a = selFiles(); if (!a.length) return;
+  try { await Files.shareMany({ paths:a.map(f => f.path) }); }
+  catch(e){ toast(e.message || 'Gagal membagikan berkas'); }
+}
+
+function favSelected(){
+  const a = selFiles();
+  const remove = a.every(f => S.favs.has(f.path));
+  a.forEach(f => remove ? S.favs.delete(f.path) : S.favs.add(f.path));
+  saveFavs(); S.sel = null; render();
+  toast(`${a.length} berkas ${remove ? 'dihapus dari' : 'ditambahkan ke'} Favorit`);
+}
+
+function transferSelected(dir, copy){
+  return eachSelected(copy ? 'disalin' : 'dipindahkan', async f => {
+    if (!copy && dirOf(f.path) === dir) return;
+    const r = await Files.transfer({ path:f.path, dir, copy });
+    if (copy){
+      const n = Object.assign({}, f, { path:r.path, name:r.name });
+      S.files.push(n); byPath.set(n.path, n);
+    } else {
+      delete N.paths[f.name.toLowerCase()];
+      if (S.favs.delete(f.path)) S.favs.add(r.path);
+      if (S.recents[f.path]){ S.recents[r.path] = S.recents[f.path]; delete S.recents[f.path]; }
+      f.path = r.path; f.name = r.name;
+    }
+  });
+}
+
+function pickTarget(copy){
+  const verb = copy ? 'Salin' : 'Pindahkan';
+  const dirs = [...new Set(S.files.map(f => dirOf(f.path)))].sort((a, b) => a.localeCompare(b));
+  const items = [{ dir:null, icon:IC.plus, label:'Folder baru di Documents' }].concat(
+    dirs.map(d => ({ dir:d, icon:IC.folder, label:d.split('/').pop() || '/', sub:shortPath(d) })));
+  sheet(`${verb} ${S.sel.size} berkas ke`, items, it => {
+    if (it.dir){ transferSelected(it.dir, copy); return; }
+    dialog({
+      title:'Folder baru', ok:verb,
+      html:'<input class="inp" maxlength="80" autocomplete="off" placeholder="Nama folder">',
+      onOk: el => {
+        const v = el.querySelector('input').value.replace(/[\\/:*?"<>|]/g, '_').trim();
+        if (!v || v === '.' || v === '..') return false;
+        transferSelected('/storage/emulated/0/Documents/' + v, copy);
+      }
+    });
+  });
+}
+
+/* daftar folder berisi dokumen, untuk pilihan "Simpan di" */
+N.docDirs = () => [...new Set(S.files.map(f => dirOf(f.path)))].sort((a, b) => a.localeCompare(b));
+
 async function doMenu(k, f){
   const mime = MIME[extOf(f.name)] || '*/*';
   try {
     switch (k){
+      case 'select': startSelect(f.path); break;
       case 'with': await Files.openWith({ path:f.path, mime }); break;
       case 'share': await Files.share({ path:f.path, mime }); break;
       case 'bt': {
@@ -859,7 +1020,10 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
+    if (S.sel && !S.inEditor && !layer.innerHTML){ endSelect(); return; }
     if (closeAsk){ closeAsk(); return; }
+    const fp = document.querySelector('[data-fpick]');
+    if (fp){ fp.dispatchEvent(new Event('fpback')); return; }
     const show = document.querySelector('.pp .show');
     if (show){ show.dispatchEvent(new Event('endshow')); return; }
     if (layer.innerHTML){ closeLayer(); return; }
