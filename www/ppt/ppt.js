@@ -2,7 +2,7 @@
    Tahap 1: tab BERANDA (Papan klip, Slide, Font, Paragraf, Gambar, Penyuntingan) + panel slide + kanvas slide.
    Buka/Simpan .pptx: lihat pptx-io.js (window.PptxIO). */
 (function(){
-const W=1280,H=720;
+let W=1280;const H=720;
 const CDN={
   jszip:'lib/jszip.min.js',
   pptx:'lib/pptxgen.bundle.js',
@@ -194,6 +194,7 @@ const CSS=`
 .pp .ob.tbl .tx table{height:100%}
 .pp .tx table,.pp-print .tx table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:inherit}
 .pp .tx td,.pp-print .tx td{border:1px solid #fff;padding:4px 8px;vertical-align:top;height:40px;overflow-wrap:anywhere}
+.pp .tx table[data-sz] td,.pp-print .tx table[data-sz] td{height:auto}
 .pp .tx a,.pp-print .tx a{color:#0563c1;text-decoration:underline}
 .pp .ob[data-lk]{cursor:pointer}
 .pp .stg .ob[data-lk]{cursor:default}
@@ -541,6 +542,13 @@ function shapeSVG(o){
   if(o.img||o.media)return '';
   const sw=o.stroke?(+o.sw||1):0,i=sw/2,w=Math.max(1,o.w),h=Math.max(1,o.h),x0=i,y0=i,x1=w-i,y1=h-i,t=o.shape;
   const A=`fill="${o.fill||'none'}"${o.fop!=null&&o.fop<100?` fill-opacity="${o.fop/100}"`:''} stroke="${o.stroke||'none'}" stroke-width="${sw}" stroke-linejoin="round"${o.dash?` stroke-dasharray="${o.dash}"`:''}`;
+  const gf=o.gf&&o.gf.base===o.fill&&window.PptxIO?window.PptxIO.svgFill(o.gf):null;
+  if(gf||t==='custom'){
+    const P=gf?gf.defs:'',B=gf?A.replace(/^fill="[^"]*"/,`fill="${gf.paint}"`):A;
+    if(t==='custom'&&o.geom&&o.geom.paths)return P+o.geom.paths.map(p=>{let a=B;if(!p.fill)a=a.replace(/^fill="[^"]*"/,'fill="none"');if(!p.stroke)a=a.replace(/ stroke="[^"]*"/,' stroke="none"');
+      return `<g transform="scale(${w/p.w},${h/p.h})"><path d="${p.d}" ${a} vector-effect="non-scaling-stroke"/></g>`;}).join('');
+    if(gf)return P+shapeSVG(Object.assign({},o,{gf:null})).replace(/fill="[^"]*"/,`fill="${gf.paint}"`);
+  }
   if(t==='line'||t==='arrow'){const y=h/2;
     return `<line x1="${x0}" y1="${y}" x2="${t==='arrow'?w-12:w-i}" y2="${y}" ${A} fill="none"/>`+(t==='arrow'?`<polygon points="${w},${y} ${w-14},${y-7} ${w-14},${y+7}" fill="${o.stroke||'#000'}" stroke="none"/>`:'');}
   if(t==='oval')return `<ellipse cx="${w/2}" cy="${h/2}" rx="${Math.max(0,(x1-x0)/2)}" ry="${Math.max(0,(y1-y0)/2)}" ${A}/>`;
@@ -603,7 +611,8 @@ function mediaHTML(o,mode,ms){
 let uid=1;
 const mk=p=>Object.assign({id:'o'+(uid++),k:'tb',shape:'rect',fill:'',stroke:'',sw:1,dash:'',fx:'',rot:0,fh:0,fv:0,anchor:'t',vert:'h',cols:1,html:'',ph:'',x:100,y:100,w:300,h:80},p,
   {ts:Object.assign({font:'Calibri',size:18,color:'#000',align:'left'},p.ts||{})});
-function layoutObjs(l){
+function layoutObjs(l){const k=W/1280;return layoutBase(l).map(o=>Object.assign(o,{x:Math.round(o.x*k),w:Math.round(o.w*k)}));}
+function layoutBase(l){
   const ti=(p)=>mk(Object.assign({k:'ph',role:'title',ph:'Klik untuk menambahkan judul',x:88,y:29,w:1104,h:140,anchor:'m',ts:{font:'Calibri Light',size:44,align:'left'}},p));
   const bd=(x,w)=>mk({k:'ph',role:'body',bul:1,ph:'Klik untuk menambahkan teks',x,y:168,w:w,h:500,anchor:'t',ts:{size:28}});
   switch(l){
@@ -615,7 +624,7 @@ function layoutObjs(l){
     default:return[];
   }
 }
-const mkSlide=l=>({layout:l,objs:layoutObjs(l),notes:''});
+const mkSlide=l=>({layout:l,objs:layoutObjs(l),notes:'',cw:W});
 const textOf=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent;};
 const lines=h=>{const d=document.createElement('div');d.innerHTML=String(h).replace(/<\/(li|div|p|h\d)>|<br\s*\/?>/gi,'\n');return d.textContent.split('\n').filter((x,i,a)=>x.trim()||i<a.length-1&&0);};
 const plainHTML=(o,h)=>{const L=lines(h).map(x=>x.trim()).filter(Boolean);if(!L.length)return'';
@@ -931,7 +940,7 @@ const FORMAT_CSS=`
 @media (pointer:coarse){.pp .hd{width:calc(22px*var(--inv));height:calc(22px*var(--inv))}.pp .rh{width:calc(24px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.t{top:calc(-12px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.b{bottom:calc(-12px*var(--inv));height:calc(24px*var(--inv))}.pp .ed.l{left:calc(-12px*var(--inv));width:calc(24px*var(--inv))}.pp .ed.r{right:calc(-12px*var(--inv));width:calc(24px*var(--inv))}.pp .nin{height:32px}.pp .nin input{height:28px;font-size:15px;width:70px}.pp .nin input[type=text]{width:120px}}
 `;
 
-function mount(root,opts={}){
+function mount(root,opts={}){W=1280;
   if(!document.getElementById('pp-css')){const s=document.createElement('style');s.id='pp-css';s.textContent=CSS+FORMAT_CSS;document.head.appendChild(s);}
   let name='Presentasi1.pptx',scale=.8,autoFit=true,slides=[mkSlide('title')],cur=0,sel=[],hist=[],hi=-1,clip=null,painting=null,lastR=null,lastTx=null,drawing=null,view='normal',fk=-1,timer=0,sortFrom=null;
   let ctxKind=null,ctxPrev=null,ctxRc=false,pinching=false,ctxReady=false;
@@ -986,7 +995,11 @@ function mount(root,opts={}){
   const redo=()=>{if(hi<hist.length-1){hi++;restore(hi);}};
 
   /* ===== render ===== */
-  function draw(){renumber();stg.innerHTML=objs().map(o=>obHTML(o,true)).join('');stg.style.background=S0().bg||'';
+  function syncSize(){const w=(slides.find(s=>s.cw)||{}).cw||1280;
+    let st=document.getElementById('pp-size');if(!st){st=document.createElement('style');st.id='pp-size';document.head.appendChild(st);}
+    st.textContent=`.pp .slide,.pp .sc,.pp-print .pg{width:${w}px!important}@page{size:${w}px ${H}px;margin:0}.pp .pvn{aspect-ratio:${w}/${H}!important}`;
+    if(w!==W){W=w;fit();}}
+  function draw(){syncSize();renumber();stg.innerHTML=objs().map(o=>obHTML(o,true)).join('');stg.style.background=S0().bg||'';
     (S0().comments||[]).forEach((c,i)=>stg.insertAdjacentHTML('beforeend',`<div class="cm" data-ci="${i}" style="left:${c.x}px;top:${c.y}px" title="${esc(c.t)}">💬</div>`));animBadges();decorate();status();syncTr();syncSs();updRev();}
   function decorate(){
     $$('.stg .ob').forEach(el=>{const on=sel.includes(el.dataset.id);el.classList.toggle('sel',on);if(!on)el.classList.remove('edt');el.querySelectorAll('.hd,.ed').forEach(x=>x.remove());});
@@ -1373,12 +1386,17 @@ function mount(root,opts={}){
   function restoreDraft(d){
     slides=d.slides;cur=Math.min(d.cur||0,slides.length-1);let mx=0;
     slides.forEach(s=>s.objs.forEach(o=>{const k=parseInt(String(o.id).replace(/\D/g,''),10);if(k>mx)mx=k;}));if(mx>=uid)uid=mx+1;
-    sel=[];hist=[];hi=-1;name=d.name;setName();draw();thumbs();notes.innerHTML=S0().notes||'';commit();
+    sel=[];hist=[];hi=-1;name=d.name;setName();if(slides.some(x=>x.bgf||x.objs.some(o=>o.gf)))lib('jszip',()=>window.JSZip).then(()=>lib('pptxio',()=>window.PptxIO)).then(()=>{draw();thumbs();});draw();thumbs();notes.innerHTML=S0().notes||'';commit();
     saved='';off=false;check();
+  }
+  /* ukuran slide dipilih saat membuat presentasi baru */
+  function pickSize(done,cancel){
+    const make=w=>()=>{W=w;hfs.all=0;customShows=[];slides=[mkSlide('title')];cur=0;sel=[];name='Presentasi1.pptx';setName();hist=[];hi=-1;draw();fit();thumbs();notes.innerHTML='';commit();if(done)done();};
+    ask('Pilih ukuran slide untuk presentasi baru',[['16:9 (layar lebar)',make(1280),1],['4:3 (standar)',make(960)]].concat(cancel?[['Batal']]:[]));
   }
   async function begin(){
     const d=child?null:await idb('readonly',s=>s.get('draft')).catch(()=>null);
-    const go=async()=>{mark();if(opts.file)await openFile(opts.file);};
+    const go=async()=>{mark();if(opts.file)await openFile(opts.file);else if(!child)pickSize(mark);};
     if(!d||!root.isConnected)return go();
     ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`+(d.lost?` ${d.lost} video/audio/narasi tidak bisa dipulihkan.`:''),
       [['Pulihkan',()=>restoreDraft(d),1],['Buang draf',go]]);
@@ -1393,6 +1411,8 @@ function mount(root,opts={}){
   const watch=setInterval(alive,1000);
   const st0=document.createElement('style');st0.textContent='.pp .fn.dirty::before{content:"\\25CF  "}';root.appendChild(st0);
 
+  /* urutan animasi dari berkas (id bentuk asli -> id objek editor) */
+  const anPick=(s,objs)=>{const r={};if(s.order)r.ao=s.order.map(sid=>(objs.find(o=>o.sid===sid)||{}).id).filter(Boolean);if(s.tm)r.tm=s.tm;return r;};
   async function openFile(file){
     if(!/\.pptx$/i.test(file.name))return toast('Hanya berkas .pptx yang bisa dibuka');
     try{
@@ -1401,11 +1421,13 @@ function mount(root,opts={}){
       const buf=await file.arrayBuffer(),r=await PptxIO.read(buf,window.JSZip);
       /* diperiksa sebelum isi dipasang: berkas yang tidak bisa disimpan utuh tidak pernah memakai nama aslinya */
       const lost=await OfficeNative.lossy(buf,'pptx',window.JSZip);
+      if(r.warn.anim)lost.push('sebagian animasi');
       if(r.warn.media)lost.push('gambar (format tidak didukung)');
-      if(r.warn.other&&!lost.some(x=>x==='SmartArt'||x==='objek tersemat'))lost.push('objek lain');
+      if(r.warn.smart)lost.push('SmartArt yang tidak punya gambar cadangan');
+      if(r.warn.other&&!lost.some(x=>/SmartArt/.test(x)||x==='objek tersemat'))lost.push('objek lain');
       const target=lost.length?OfficeNative.copyName(file.name,'pptx'):file.name;
       slides=r.slides.map(s=>{const n={layout:s.layout,notes:s.notes||'',objs:s.objs.map(o=>mk(o.k==='ph'?Object.assign({},o,{ph:PH[o.role]||PH.body}):o))};
-        if(s.bg)n.bg=s.bg;if(s.tr)n.tr=s.tr;if(s.hid)n.hid=1;if(s.sec!=null)n.sec=s.sec;return n;});
+        n.cw=s.cw;if(s.bg)n.bg=s.bg;if(s.bgf)n.bgf=s.bgf;Object.assign(n,anPick(s,n.objs));if(s.tr)n.tr=s.tr;if(s.hid)n.hid=1;if(s.sec!=null)n.sec=s.sec;return n;});
       themeOn=false;customShows=[];cur=0;sel=[];lastR=null;name=target;setName();hist=[];hi=-1;
       draw();thumbs();notes.innerHTML=S0().notes||'';commit();mark();
       toast('Dibuka: '+file.name);
@@ -1421,8 +1443,8 @@ function mount(root,opts={}){
       pending={fn:a.download,key};document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       /* di Android, simpan baru dianggap berhasil setelah office:done (dialog nama bisa dibatalkan) */
       if(!(window.OfficeNative&&OfficeNative.isNative)){saved=key;pending=null;check();}
-      const nm=slides.reduce((c,s)=>c+s.objs.filter(o=>o.media).length,0),nx=slides.reduce((c,s)=>c+s.objs.filter(o=>o.img&&!/^data:/.test(o.img)).length,0),na=slides.reduce((c,s)=>c+s.objs.filter(o=>o.an&&o.an.t&&o.an.t!=='none').length,0);
-      toast('Tersimpan: '+a.download+(nm?' — '+nm+' video/audio tidak ikut tersimpan':'')+(nx?' — '+nx+' gambar online tidak ikut tersimpan':'')+(na?' — '+na+' animasi tidak ikut tersimpan':'')+(slides.some(x=>x.narr)?' — narasi tidak ikut tersimpan':''),nm||nx||na||slides.some(x=>x.narr)?7000:3000);
+      const nm=slides.reduce((c,s)=>c+s.objs.filter(o=>o.media).length,0),nx=slides.reduce((c,s)=>c+s.objs.filter(o=>o.img&&!/^data:/.test(o.img)).length,0);
+      toast('Tersimpan: '+a.download+(nm?' — '+nm+' video/audio tidak ikut tersimpan':'')+(nx?' — '+nx+' gambar online tidak ikut tersimpan':'')+(slides.some(x=>x.narr)?' — narasi tidak ikut tersimpan':''),nm||nx||slides.some(x=>x.narr)?7000:3000);
     }catch(e){toast('Gagal menyimpan: '+e.message,6000);}
   }
   fin.addEventListener('change',()=>{const f=fin.files[0];fin.value='';if(f)openFile(f);});
@@ -1463,7 +1485,7 @@ function mount(root,opts={}){
     dd:v=>{const j=v.indexOf(':'),sl=$(`[data-s=${v.slice(0,j)}]`);if(!sl)return;sl.selectedIndex=+v.slice(j+1);sl.dispatchEvent(new Event('change',{bubbles:true}));},
     ck:v=>{const[t,k]=v.split('=');const c=$(`[data-${t}="${k}"]`);if(!c)return;c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));},
     menu(){fm.hidden=!fm.hidden;},
-    new(){hfs.all=0;customShows=[];slides=[mkSlide('title')];cur=0;sel=[];name='Presentasi1.pptx';setName();hist=[];hi=-1;draw();thumbs();notes.innerHTML='';commit();},
+    new(){pickSize(null,true);},
     open(){guard(()=>fin.click());},
     save:savePptx,
     print:printAll,home(){guard(()=>{off=true;dropDraft();opts.onHome&&opts.onHome();});},undo,redo,
@@ -1474,7 +1496,7 @@ function mount(root,opts={}){
       if(hasRange()){try{const t=await navigator.clipboard.readText();target(()=>document.execCommand('insertText',false,t));}catch{toast('Gunakan Ctrl+V untuk menempel');}return;}
       if(!pasteObjs())toast('Tidak ada yang ditempel');
     },
-    async pastetext(){try{const t=await navigator.clipboard.readText();if(hasRange())target(()=>document.execCommand('insertText',false,t));else addObj(mk({k:'tb',x:400,y:300,w:480,h:60,html:'<div>'+esc(t)+'</div>'}),false);}catch{toast('Gunakan Ctrl+Shift+V untuk menempel');}},
+    async pastetext(){try{const t=await navigator.clipboard.readText();if(hasRange())target(()=>document.execCommand('insertText',false,t));else addObj(mk({k:'tb',x:Math.round((W-480)/2),y:300,w:480,h:60,html:'<div>'+esc(t)+'</div>'}),false);}catch{toast('Gunakan Ctrl+Shift+V untuk menempel');}},
     painter(){const f=fmtNow();if(!f)return toast('Pilih teks atau objek sumber format');painting=f;stg.classList.add('paint');toast('Pilih teks atau objek untuk menerapkan format');},
     newslide:newSlide,
     layout(l){sync();applyLayout(S0(),l,false);sel=[];draw();commit();},
@@ -1721,7 +1743,7 @@ function mount(root,opts={}){
     chart(t){chartDlg(t);},
     sm(kind){
       const L={blocks:['Teks','Teks','Teks','Teks'],process:['Langkah 1','Langkah 2','Langkah 3'],list:['Teks','Teks','Teks']}[kind];
-      const out=smartBoxes(kind,L,{x:140,y:190,w:1000,h:340});sync();objs().push(...out);sel=out.map(x=>x.id);draw();commit();
+      const out=smartBoxes(kind,L,{x:Math.round(W*140/1280),y:190,w:Math.round(W*1000/1280),h:340});sync();objs().push(...out);sel=out.map(x=>x.id);draw();commit();
     },
     apps(){toast('Aplikasi untuk Office belum tersedia pada versi web ini');},
     hlink(){
@@ -1763,7 +1785,7 @@ function mount(root,opts={}){
         if(/\.(csv|tsv)$/i.test(f.name)){const rows=parseCSV(t).slice(0,12).map(r=>r.slice(0,10));if(!rows.length)return toast('Berkas kosong');insertTable(rows.length,Math.max(...rows.map(r=>r.length)),rows);return;}
         if(/\.html?$/i.test(f.name)){const d=new DOMParser().parseFromString(t,'text/html');d.querySelectorAll('script,style').forEach(e=>e.remove());t=d.body?d.body.textContent:'';}
         const L=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,200);if(!L.length)return toast('Berkas tidak berisi teks');
-        addObj(mk({k:'tb',x:100,y:120,w:1080,h:Math.min(560,L.length*34+20),html:L.map(x=>'<div>'+esc(x)+'</div>').join(''),ts:{size:20}}),false);
+        addObj(mk({k:'tb',x:100,y:120,w:W-200,h:Math.min(560,L.length*34+20),html:L.map(x=>'<div>'+esc(x)+'</div>').join(''),ts:{size:20}}),false);
       }catch(e){toast('Gagal menyisipkan objek: '+e.message,5000);}
     },
     vtb(){drawVert=true;drawing='tb';stg.classList.add('draw');toast('Seret pada slide untuk menggambar kotak teks vertikal (Esc untuk batal)');},
@@ -2160,6 +2182,40 @@ function mount(root,opts={}){
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.n){e.preventDefault();e.target.blur();}});
 
   /* --- tabel --- */
+  /* kisi tabel: g[baris][kolom] = sel yang menempati posisi itu (memperhitungkan colspan/rowspan) */
+  const tgrid=tb=>{const g=[...tb.rows].map(()=>[]);[...tb.rows].forEach((r,i)=>{let j=0;[...r.cells].forEach(c=>{while(g[i][j])j++;
+    for(let a=0;a<c.rowSpan&&g[i+a];a++)for(let b=0;b<c.colSpan;b++)g[i+a][j+b]=c;j+=c.colSpan;});});return g;};
+  const tpos=(g,c)=>{for(let i=0;i<g.length;i++){const j=g[i].indexOf(c);if(j>=0)return[i,j];}return[0,0];};
+  const tblank=td=>{const n=td.cloneNode(true);n.innerHTML='<br>';n.removeAttribute('rowspan');n.removeAttribute('colspan');return n;};
+  /* sisipkan baris pada posisi at (0..jumlah baris) meniru baris ref */
+  function trowAdd(tb,at,ref){
+    const g=tgrid(tb),nr=tb.rows[ref].cloneNode(false),done=new Set();
+    for(let j=0;j<g[ref].length;j++){const c=g[ref][j];
+      if(at>0&&at<g.length&&g[at-1][j]&&g[at-1][j]===g[at][j]){const s=g[at][j];if(!done.has(s)){done.add(s);s.rowSpan++;}continue;}
+      if(c){const n=tblank(c);nr.appendChild(n);}}
+    if(at<tb.rows.length)tb.rows[at].before(nr);else tb.rows[tb.rows.length-1].after(nr);
+    return nr;
+  }
+  function tcolAdd(tb,at,ref){
+    const g=tgrid(tb),done=new Set();
+    g.forEach((row,i)=>{
+      if(at>0&&row[at-1]&&row[at-1]===row[at]){const s=row[at];if(!done.has(s)){done.add(s);s.colSpan++;}return;}
+      const src=row[ref];if(!src)return;
+      const next=row.slice(at).find(c=>c&&c.parentElement===tb.rows[i]);tb.rows[i].insertBefore(tblank(src),next||null);});
+    const col=tb.querySelectorAll('col')[ref];if(col)col[at>ref?'after':'before'](col.cloneNode());
+  }
+  function trowDel(tb,at){
+    const g=tgrid(tb),done=new Set();
+    g[at].forEach((c,j)=>{if(!c||done.has(c))return;done.add(c);if(c.rowSpan<2)return;
+      if(c.parentElement===tb.rows[at]){const next=g[at+1].slice(j+1).find(x=>x&&x.parentElement===tb.rows[at+1]);tb.rows[at+1].insertBefore(c,next||null);}
+      c.rowSpan--;});
+    tb.rows[at].remove();
+  }
+  function tcolDel(tb,at){
+    const done=new Set();
+    tgrid(tb).forEach(row=>{const c=row[at];if(!c||done.has(c))return;done.add(c);if(c.colSpan>1)c.colSpan--;else c.remove();});
+    const col=tb.querySelectorAll('col')[at];if(col)col.remove();
+  }
   const tbl0=o=>o.tbs||{p:0,hdr:1,band:1,first:0};
   const tcell=o=>{
     const el=elOf(o.id),tb=el&&el.querySelector('table');if(!tb)return null;
@@ -2169,14 +2225,16 @@ function mount(root,opts={}){
   };
   const tcells=o=>{
     const el=elOf(o.id),tb=el&&el.querySelector('table'),c=tcell(o);if(!tb||!c)return[];
-    const sc=($('[data-s=tscope]')||{}).value||'cell',ci=c.cellIndex;
-    return[...tb.rows].flatMap(r=>[...r.cells].filter(x=>sc==='all'||(sc==='row'&&x.parentElement===c.parentElement)||(sc==='col'&&x.cellIndex===ci)||(sc==='cell'&&x===c)));
+    const sc=($('[data-s=tscope]')||{}).value||'cell',g=tgrid(tb),[,ci]=tpos(g,c);
+    const col=new Set(g.map(r=>r[ci]));
+    return[...tb.rows].flatMap(r=>[...r.cells].filter(x=>sc==='all'||(sc==='row'&&x.parentElement===c.parentElement)||(sc==='col'&&col.has(x))||(sc==='cell'&&x===c)));
   };
   const tfin=o=>{redrawOb(o);commit();};
   function tblStyle(o,clearCustom){
     const el=elOf(o.id),tb=el&&el.querySelector('table');if(!tb)return;
     const st=tbl0(o),P=TBS[st.p]||TBS[0];
-    [...tb.rows].forEach((r,i)=>[...r.cells].forEach((c,j)=>{
+    const g=tgrid(tb);
+    [...tb.rows].forEach((r,i)=>[...r.cells].forEach(c=>{const j=tpos(g,c)[1];
       if(clearCustom)delete c.dataset.cf;
       const hd=st.hdr&&i===0;
       if(!c.dataset.cf)c.style.background=!P[1]?'':hd?P[1]:(st.band&&(i-(st.hdr?1:0))%2===0?P[2]:P[3]);
@@ -2194,23 +2252,21 @@ function mount(root,opts={}){
   }
   function tblIns(where){
     const o=prim();if(!o||!isTbl(o))return;sync();
-    const el=elOf(o.id),tb=el.querySelector('table'),c=tcell(o),tr=c.parentElement,ci=c.cellIndex;
-    const blank=td=>{const n=td.cloneNode(true);n.innerHTML='<br>';return n;};
+    const el=elOf(o.id),tb=el.querySelector('table'),c=tcell(o),g=tgrid(tb),[ri,ci]=tpos(g,c);
     if(where==='above'||where==='below'){
       if(tb.rows.length>=20)return toast('Jumlah baris maksimum 20');
-      const nr=tr.cloneNode(true);[...nr.cells].forEach(td=>td.innerHTML='<br>');
-      tr.parentNode.insertBefore(nr,where==='above'?tr:tr.nextSibling);o.h+=46;
+      trowAdd(tb,where==='above'?ri:ri+c.rowSpan,ri);o.h+=46;
     }else{
-      if(tr.cells.length>=12)return toast('Jumlah kolom maksimum 12');
-      [...tb.rows].forEach(r=>{const src=r.cells[Math.min(ci,r.cells.length-1)],nc=blank(src);r.insertBefore(nc,where==='left'?src:src.nextSibling);});
+      if(g[0].length>=12)return toast('Jumlah kolom maksimum 12');
+      tcolAdd(tb,where==='left'?ci:ci+c.colSpan,ci);
     }
     tfin(o);
   }
   function tblDel(what){
     const o=prim();if(!o||!isTbl(o))return;sync();
-    const tb=elOf(o.id).querySelector('table'),c=tcell(o),tr=c.parentElement,ci=c.cellIndex;
-    if((what==='row'&&tb.rows.length<=1)||(what==='col'&&tr.cells.length<=1)){delSel();return toast('Tabel dihapus karena tidak ada baris/kolom tersisa');}
-    if(what==='row'){tr.remove();o.h=Math.max(46,o.h-46);}else[...tb.rows].forEach(r=>{if(r.cells[ci])r.cells[ci].remove();});
+    const tb=elOf(o.id).querySelector('table'),c=tcell(o),g=tgrid(tb),[ri,ci]=tpos(g,c);
+    if((what==='row'&&tb.rows.length<=1)||(what==='col'&&g[0].length<=1)){delSel();return toast('Tabel dihapus karena tidak ada baris/kolom tersisa');}
+    if(what==='row'){trowDel(tb,ri);o.h=Math.max(46,o.h-46);}else tcolDel(tb,ci);
     tfin(o);
   }
 
@@ -2443,8 +2499,8 @@ function mount(root,opts={}){
       if(intx){e.preventDefault();intx.blur();getSelection().removeAllRanges();lastR=null;stg.focus({preventScroll:true});}else{sel=[];decorate();}return;}
     if(e.key==='Tab'&&intx){const s=getSelection(),n=s.anchorNode,el=n&&(n.nodeType===3?n.parentElement:n),td=el&&el.closest&&el.closest('td');
       if(td&&intx.contains(td)){e.preventDefault();const tb=td.closest('table'),cells=[...tb.querySelectorAll('td')],i=cells.indexOf(td);let nx=cells[i+(e.shiftKey?-1:1)];
-        if(!nx&&!e.shiftKey){const tr=td.parentElement,nr=tr.cloneNode(true);tr.parentNode.appendChild(nr);
-          nr.querySelectorAll('td').forEach(c=>{c.innerHTML='<br>';c.style.background=(tb.rows.length-1)%2?'#cfd5ea':'#e9ebf5';c.style.color='#000000';c.style.fontWeight='';});
+        if(!nx&&!e.shiftKey){const last=tb.rows.length-1,nr=trowAdd(tb,last+1,last);
+          if(!tb.dataset.sz)nr.querySelectorAll('td').forEach(c=>{c.innerHTML='<br>';c.style.background=(tb.rows.length-1)%2?'#cfd5ea':'#e9ebf5';c.style.color='#000000';c.style.fontWeight='';});
           nx=nr.cells[0];const ob=intx.closest('.ob'),o=byId(ob.dataset.id);if(o){o.h+=46;ob.style.height=o.h+'px';}}
         if(nx){const r=document.createRange();r.selectNodeContents(nx);s.removeAllRanges();s.addRange(r);}commitSoon();return;}}
     if(intx||!sel.length)return;
@@ -2624,7 +2680,7 @@ function mount(root,opts={}){
       toast('Membandingkan dengan '+f.name+'…',60000);
       await lib('jszip',()=>window.JSZip);await lib('pptxio',()=>window.PptxIO);
       const r=await PptxIO.read(await f.arrayBuffer(),window.JSZip);
-      const other=r.slides.map(s=>({layout:s.layout,notes:s.notes||'',bg:s.bg,objs:s.objs.map(o=>mk(o.k==='ph'?Object.assign({},o,{ph:PH[o.role]||PH.body}):o))}));
+      const other=r.slides.map(s=>({layout:s.layout,notes:s.notes||'',bg:s.bg,bgf:s.bgf,objs:s.objs.map(o=>mk(o.k==='ph'?Object.assign({},o,{ph:PH[o.role]||PH.body}):o))})).map((n,i)=>Object.assign(n,anPick(r.slides[i],n.objs)));
       sync();slides.forEach(s=>{if(!s.rv)s.rv='r'+(rvN++);});
       const items=[],tb=s=>s.objs.filter(o=>textOf(o.html||'').trim());
       for(let i=0;i<Math.max(slides.length,other.length);i++){

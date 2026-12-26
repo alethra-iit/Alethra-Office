@@ -58,30 +58,29 @@
       } else if (kind === 'pptx'){
         const slides = await text(/^ppt\/slides\/[^/]+\.xml$/);
         check(slides, [
-          ['bagan', /drawingml\/2006\/chart(ex)?"|\/chartex"/], ['SmartArt', /drawingml\/2006\/diagram"/],
+          ['bagan', /drawingml\/2006\/chart(ex)?"|\/chartex"/], ['kemampuan edit SmartArt (tampilannya menjadi bentuk biasa)', /drawingml\/2006\/diagram"/],
           ['objek tersemat', /presentationml\/2006\/ole"/], ['video/audio', /<a:(videoFile|audioFile|wavAudioFile)\b|<p14:media\b/],
-          ['animasi', /<p:(anim|animEffect|animMotion|animRot|animScale|animClr|set|cmd)\b/],
+          
           ['rumus/tinta/objek versi baru', /<mc:Choice\b(?:(?!<\/mc:Choice>)[\s\S])*?<(p:sp|p:pic|p:graphicFrame|p:grpSp|p:contentPart|a14:m)\b|<p:contentPart\b/],
           ['tautan', /<a:hlink(Click|Hover)\b/], ['potongan gambar', /<a:srcRect\b[^>]*\b[lrtb]="-?[1-9]/],
-          ['isian gradasi/pola/gambar', /<a:(gradFill|pattFill)\b|<p:(spPr|bgPr)>(?:(?!<\/p:(spPr|bgPr)>)[\s\S])*?<a:blipFill\b/],
+          ['gradasi pada teks/garis/sel', /<a:(rPr|defRPr|tcPr|ln)\b[^>]*[^/]>(?:(?!<\/a:\1>)[\s\S])*?<a:(gradFill|pattFill|blipFill)\b/],
           ['efek', /<a:(glow|reflection|softEdge|innerShdw|sp3d|scene3d)\b/],
-          ['sorotan/superskrip/huruf kapital', /<a:highlight\b|\bbaseline="-?[1-9]|\bcap="(all|small)"/],
           ['gambar tertaut', /<a:blip\b[^>]*\br:link=/]]);
         /* tabel buatan aplikasi terbaca utuh; yang ditandai hanya fitur tabel yang tidak ikut ditulis ulang */
         const tables = slides.match(/<a:tbl>[\s\S]*?<\/a:tbl>/g) || [];
-        const uneven = (t, re) => { const v = [...t.matchAll(re)].map(m => +m[1]); return v.length > 1 && Math.max(...v) - Math.min(...v) > Math.max(...v) * 0.02; };
-        const sides = t => (t.match(/<a:tcPr\b[^>]*?(?:\/>|>[\s\S]*?<\/a:tcPr>)/g) || []).some(pr =>
-          new Set(['L','R','T','B'].map(k => (new RegExp('<a:ln' + k + '\\b([\\s\\S]*?)</a:ln' + k + '>').exec(pr) || ['', ''])[1])).size > 1);
-        if (tables.some(t => /\s(gridSpan|rowSpan|hMerge|vMerge)=/.test(t))) found.push('sel tabel gabungan');
-        if (tables.some(t => /<a:tableStyleId>/.test(t))) found.push('gaya tabel');
-        if (tables.some(t => uneven(t, /<a:gridCol w="(\d+)"/g) || uneven(t, /<a:tr h="(\d+)"/g))) found.push('ukuran kolom/baris tabel');
-        if (tables.some(sides)) found.push('garis tepi sel tabel');
+        /* gaya tabel diratakan saat dibuka; hanya yang definisinya tidak ada yang ditandai */
+        const defs = await text(/^ppt\/tableStyles\.xml$/);
+        const known = id => (window.PptxIO && window.PptxIO.builtinStyle && window.PptxIO.builtinStyle(id)) ||
+          new RegExp('<a:tblStyle\\b[^>]*styleId="' + id.replace(/[{}]/g, '\\$&') + '"[^>]*[^/]>').test(defs);
+        if (tables.some(t => { const m = /<a:tableStyleId>([^<]+)</.exec(t); return m && !known(m[1].trim()); })) found.push('gaya tabel');
+        if (tables.some(t => /<a:ln(TlToBr|BlToTr)\b[^>]*>(?!\s*<a:noFill)/.test(t))) found.push('garis diagonal tabel');
         const shapes = (window.PptxIO && window.PptxIO.SHAPE_IN) || {};
-        if (/<a:custGeom\b/.test(slides) || [...slides.matchAll(/<a:prstGeom\b[^>]*\bprst="([^"]+)"/g)].some(m => !shapes[m[1]])) found.push('bentuk khusus');
+        const others = (slides.match(/<p:(pic|cxnSp)>[\s\S]*?<\/p:\1>/g) || []).join('');
+        if (/<a:custGeom\b/.test(others) || [...others.matchAll(/<a:prstGeom\b[^>]*\bprst="([^"]+)"/g)].some(m => !shapes[m[1]])) found.push('bentuk khusus');
         /* hiasan di master/layout (logo, garis, latar gambar) tidak ikut ditulis ulang */
         const design = await text(/^ppt\/(slideMasters|slideLayouts)\/[^/]+\.xml$/);
         const extra = (design.match(/<p:(sp|pic|graphicFrame|cxnSp)>[\s\S]*?<\/p:\1>/g) || []).some(x => !/<p:ph\b/.test(x));
-        if (extra || /<p:bgPr>(?:(?!<\/p:bgPr>)[\s\S])*?<a:(blipFill|gradFill|pattFill)\b/.test(design)) found.push('desain master/layout');
+        if (extra || /<p:bgPr>(?:(?!<\/p:bgPr>)[\s\S])*?<a:(blipFill|gradFill|pattFill)\b/.test(design)) found.push('struktur master/layout (hiasannya disalin ke tiap slide)');
         if (has(/^ppt\/comments\//)) found.push('komentar');
         if (has(/vbaProject\.bin$/)) found.push('makro');
       } else {
