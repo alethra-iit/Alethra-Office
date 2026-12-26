@@ -1183,7 +1183,7 @@ function mount(root,opts={}){
         store.set('lsnum',[v,...lsSaved('lsnum').filter(x=>x.join()!==v.join())].slice(0,5));lsApply([v]);});
     }else{
       const li=liAt(),cur=li?specOf(rootOf(li)):window.WordList.MULTI[0],style=kind==='style';
-      const d=dlg(style?'Gaya Daftar Baru':'Daftar Bertingkat Baru',(style?'<label>Nama gaya <input type="text" class="ln" maxlength="30" value="Gaya Daftar 1"></label>':'')+
+      const d=dlg(style?'Gaya Daftar Baru':'Daftar Bertingkat Baru',(style?'<label>Nama gaya <input type="text" class="ln" maxlength="30" value="Gaya Daftar 1" style="flex:1;width:auto;min-width:0"></label>':'')+
         '<div style="font-size:12px;color:#666">%1 = nomor level 1, %2 = nomor level 2, dan seterusnya.</div><div style="max-height:40vh;overflow:auto">'+
         cur.map((l,i)=>`<div style="display:flex;gap:4px;align-items:center;margin:3px 0"><span style="width:50px">Level ${i+1}</span>${fmtSel(l[0],'lf',LSF)}<input type="text" class="lt" maxlength="40" value="${attr(l[1])}" style="flex:1;min-width:60px"></div>`).join('')+'</div>',()=>{
         const t=[...d.querySelectorAll('.lt')],spec=[...d.querySelectorAll('.lf')].map((f,i)=>[f.value,f.value==='bullet'?(/%/.test(t[i].value)||!t[i].value?'●':t[i].value):t[i].value,...(cur[i][2]?[1]:[])]);
