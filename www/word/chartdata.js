@@ -116,7 +116,7 @@ function select(img,apply,ok,dlg,toast){
   /* pindah seri beserta tanda sembunyinya */
   const order=o=>{M=M.map(r=>[r[0],...o.map(i=>r[i+1])]);hs=new Set(o.map((v,i)=>hs.has(v)?i:-1).filter(i=>i>=0));shape=true;};
   const series=add=>{const j=add?ns()+1:si+1;
-    const s=dlg(add?'Tambah Seri':'Edit Seri',`<label>Nama seri <input type="text" class="sn" value="${escH(add?'Seri '+j:M[0][j])}"></label><p>Nilai, satu baris per kategori</p><textarea class="sv" rows="${Math.min(8,Math.max(3,nc()))}">${escH(M.slice(1).map(r=>add?'':show(r[j],1,1)).join('\n'))}</textarea>`,()=>{
+    const s=dlg(add?'Tambah Seri':'Edit Seri',`<label class="snl">Nama seri <input type="text" class="sn" value="${escH(add?'Seri '+j:M[0][j])}"></label><p>Nilai, satu baris per kategori</p><textarea class="sv" rows="${Math.min(8,Math.max(3,nc()))}">${escH(M.slice(1).map(r=>add?'':show(r[j],1,1)).join('\n'))}</textarea>`,()=>{
       const v=q(s,'.sv').value.split('\n');M.forEach((r,i)=>r[j]=i?num(v[i-1]||''):clean(q(s,'.sn').value));if(add){si=j-1;shape=true;}draw();});};
   d.addEventListener('click',e=>{const b=e.target.closest('[data-s]'),it=e.target.closest('.sdi');
     if(it){const box=e.target.tagName==='INPUT';if(it.dataset.i!==undefined){si=+it.dataset.i;if(box)hs[e.target.checked?'delete':'add'](si);}else if(box)hc[e.target.checked?'delete':'add'](+it.dataset.k);draw();return;}

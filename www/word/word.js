@@ -135,7 +135,7 @@ const textures=()=>TEXC||(TEXC=[['Papirus','w','#e8cc87'],['Kanvas','w','#dfd5bd
   if(type==='k')for(let i=0;i<60;i++){const b=R()*S;line(R()*2.5+.5,.3,0,b,S,b);}
   if(type==='d')for(let i=0;i<28;i++){const a=R()*S,b=R()*S,r=3+R()*8,g=x.createRadialGradient(a-r/3,b-r/3,1,a,b,r);g.addColorStop(0,'#fff');g.addColorStop(.5,'rgba(170,220,230,.5)');g.addColorStop(1,'rgba(40,110,130,.6)');x.fillStyle=g;x.beginPath();x.arc(a,b,r,0,7);x.fill();}
   return[n,c.toDataURL('image/jpeg',.82)];}));
-window.WordShape={apply:fxApply,shadows:SHAD,kinds:SHP,flat:FLAT,open:OPEN,html:shapeHTML,set:shapeSet};
+window.WordShape={apply:fxApply,fill:fillDefs,css:fxCss,shadows:SHAD,kinds:SHP,flat:FLAT,open:OPEN,html:shapeHTML,set:shapeSet};
 /* gaya cepat: baris = warna, kolom = garis saja / isi penuh / isi muda */
 const SSTY=[['#ffffff','#70ad47'],['#000000','#000000'],['#5b9bd5','#41719c'],
   ...[['#000000','#000000','#d9d9d9'],['#5b9bd5','#41719c','#deebf7'],['#ed7d31','#ae5a21','#fbe5d6'],['#a5a5a5','#787878','#ededed'],['#ffc000','#bc8c00','#fff2cc'],['#70ad47','#507e32','#e2f0d9']].flatMap(([c,d,l])=>[['#ffffff',c],[c,d],[l,c]])];
@@ -632,6 +632,7 @@ const CSS=`
 .wd .wpop hr{border:0;border-top:1px solid #ddd;margin:3px 0}
 .wd .db label{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .wd .db label input[type=text]{width:72px}
+.wd .db label.snl input[type=text]{flex:1;min-width:0;width:auto}
 @media (pointer:coarse){
  .wd .b.big .ic,.wd .clr.big .ic{width:30px;height:30px}
  .wd .b.big em{height:32px}
@@ -1048,6 +1049,12 @@ const TL={
  margin:ICS('<rect x="3.5" y="3.5" width="17" height="17" fill="#fff"/><rect x="7.500" y="7.500" width="9" height="9" stroke="#2b579a" stroke-dasharray="2 1.500"/>')
 };
 const al9Icon=(v,h)=>{const y={t:3,m:6.5,b:10}[v],x=n=>({l:3,c:(18-n)/2,r:15-n})[h];return`<svg width="18" height="16" viewBox="0 0 18 16" fill="none"><rect x="1.500" y="1.500" width="15" height="13" stroke="#777"/><path d="M${x(9)} ${y+.5}h9M${x(6)} ${y+3}h6" stroke="#2b579a" stroke-width="1.300"/></svg>`;};
+/* Gaya Bentuk + Gaya WordArt: dipakai tab format bentuk dan bagan */
+const SHSTY=()=>
+  G('Gaya Bentuk',`<div class="sgal" style="display:flex;border:1px solid #c6c6c6;padding:2px">${swRow(0)}</div><div style="display:flex;flex-direction:column;margin-right:6px">${arrow('sstyp:-3','Gaya sebelumnya','▲')}${arrow('sstyp:3','Gaya berikutnya','▼')}${arrow('sstym','Semua gaya','<u>▼</u>')}</div>`+
+   `<div class="rows">${B(CXI.pen,'Isi bentuk','smenu:fill','rw','Isi Bentuk ▾')}${B(CXI.pen,'Garis luar bentuk','smenu:line','rw','Garis Luar ▾')}${B(CXI.shadow,'Efek bayangan','smenu:sh','rw','Efek ▾')}</div>`)+
+  G('Gaya WordArt',`<div class="wagal" style="display:flex;border:1px solid #c6c6c6;padding:2px">${waRow(0)}</div><div style="display:flex;flex-direction:column;margin-right:6px">${arrow('wap:-3','Gaya sebelumnya','▲')}${arrow('wap:3','Gaya berikutnya','▼')}${arrow('wam','Semua gaya WordArt','<u>▼</u>')}</div>`+
+    `<div class="rows">${B('<b style="border-bottom:3px solid #c00000">A</b>','Isi teks','smenu:tfill','rw','Isi Teks ▾')}${B('<b style="-webkit-text-stroke:1px #2b579a;color:#fff">A</b>','Garis luar teks','smenu:toline','rw','Garis Teks ▾')}${B('<b style="text-shadow:0 0 4px #5b9bd5">A</b>','Efek teks','smenu:tfx','rw','Efek Teks ▾')}</div>`);
 const CXH={
  cdes:
   G('Tata Letak Bagan',B(ICS('<g stroke="none"><rect x="3" y="9" width="5" height="12" fill="#9a9a9a"/><rect x="8.5" y="2" width="5" height="19" fill="#e8b04a"/><rect x="14" y="7" width="5" height="14" fill="#2e75b6"/><path d="M15.5 13h3v3.5H22v3h-3.5V23h-3v-3.5H12v-3h3.5z" fill="#5e9c76" stroke="#fff" stroke-width="1"/></g>'),'Tambah elemen bagan','chadd','big','Tambah<br>Elemen ▾')+B(ICS('<g stroke="#555" stroke-width="1" fill="#fff"><rect x="2" y="2" width="20" height="20"/><path d="M7 5.5h10" stroke="#999" stroke-width="2"/><path d="M5 18v-6h2.5v6M7.5 18V9H10v9M11 18v-4h2.5v4M4 18h11"/><path d="M16.5 10h3.5v7h-3.5z"/><path d="M17.5 12h1.5M17.5 14.5h1.5"/></g>'),'Tata letak cepat','chlay','big','Tata Letak<br>Cepat ▾'))+
@@ -1057,18 +1064,12 @@ const CXH={
  cfmt:
   G('Pilihan Saat Ini',`<div class="rows">${S('cpart',[['ca','Area Bagan']],120,'Elemen bagan',0)}${B(CXI.pen,'Format pilihan: warna isi','chfmt','rw','Format Pilihan')}${B(CXI.del,'Atur ulang agar cocok dengan gaya','chreset','rw','Atur Ulang Gaya')}</div>`)+
   G('Sisipkan Bentuk',B(WI.shapes,'Sisipkan bentuk','shapes','big','Bentuk ▾')+'<button class="b big" disabled style="opacity:.4" title="Tidak berlaku untuk bagan"><em>⬠</em><span class="lbl">Ubah<br>Bentuk</span></button>')+
-  G('Gaya Bentuk',['#ffffff,#222222','#ffffff,#5b9bd5','#ffffff,#ed7d31','#ffffff,#a5a5a5','#ffffff,#ffc000','#ffffff,#4472c4','#ffffff,#70ad47'].map(v=>`<button class="b" data-a="chss:${v}" title="Gaya bentuk" style="width:36px;height:36px;border:2px solid ${v.split(',')[1]};border-radius:6px;background:#fff">Abc</button>`).join('')+
-   `<div class="rows">${C('cfill','#ffffff','Isi bentuk',CXI.pen,'Isi Bentuk')}${C('cline','#4472c4','Garis luar bentuk',CXI.pen,'Garis Luar')}${B(CXI.shadow,'Efek bentuk','chfx','rw','Efek Bentuk ▾')}</div>`)+
-  G('Gaya WordArt',['#000000,','#5b9bd5,','#f4b183,#c55a11'].map(v=>`<button class="b" data-a="chwa:${v}" title="Gaya teks" style="width:36px;height:40px;font:bold 28px Arial;color:${v.split(',')[0]}">A</button>`).join('')+
-   `<div class="rows">${C('ctf','#000000','Isi teks','<b>A</b>','Isi Teks')}${C('cto','#2b579a','Garis luar teks','<b>A</b>','Garis Teks')}${B('<b style="text-shadow:0 0 4px #5b9bd5">A</b>','Efek teks','chtfx','rw','Efek Teks ▾')}</div>`)+
+  SHSTY()+
   ARR()+
-  G('Ukuran',R2(N('ihc',0,'Tinggi bagan (cm)','0.1',UI.h,'Tinggi'),N('iwc',0,'Lebar bagan (cm)','0.1',UI.w,'Lebar'))),
+  G('Ukuran',R2(N('iw',0,'Lebar bagan (px)','5',UI.w,'Lebar'),N('ih',0,'Tinggi bagan (px)','5',UI.h,'Tinggi'))),
  shp:
   G('Sisipkan Bentuk',B(WI.shapes,'Sisipkan bentuk','shapes','big','Bentuk ▾'))+
-  G('Gaya Bentuk',`<div class="sgal" style="display:flex;border:1px solid #c6c6c6;padding:2px">${swRow(0)}</div><div style="display:flex;flex-direction:column;margin-right:6px">${arrow('sstyp:-3','Gaya sebelumnya','▲')}${arrow('sstyp:3','Gaya berikutnya','▼')}${arrow('sstym','Semua gaya','<u>▼</u>')}</div>`+
-   `<div class="rows">${B(CXI.pen,'Isi bentuk','smenu:fill','rw','Isi Bentuk ▾')}${B(CXI.pen,'Garis luar bentuk','smenu:line','rw','Garis Luar ▾')}${B(CXI.shadow,'Efek bayangan','smenu:sh','rw','Efek ▾')}</div>`)+
-  G('Gaya WordArt',`<div class="wagal" style="display:flex;border:1px solid #c6c6c6;padding:2px">${waRow(0)}</div><div style="display:flex;flex-direction:column;margin-right:6px">${arrow('wap:-3','Gaya sebelumnya','▲')}${arrow('wap:3','Gaya berikutnya','▼')}${arrow('wam','Semua gaya WordArt','<u>▼</u>')}</div>`+
-    `<div class="rows">${B('<b style="border-bottom:3px solid #c00000">A</b>','Isi teks','smenu:tfill','rw','Isi Teks ▾')}${B('<b style="-webkit-text-stroke:1px #2b579a;color:#fff">A</b>','Garis luar teks','smenu:toline','rw','Garis Teks ▾')}${B('<b style="text-shadow:0 0 4px #5b9bd5">A</b>','Efek teks','smenu:tfx','rw','Efek Teks ▾')}</div>`)+
+  SHSTY()+
   G('Teks',`<div class="rows">${B('<b>A↓</b>','Arah teks','tmenu:tdir','rw','Arah Teks ▾')}${B('≡','Ratakan teks','tmenu:tal','rw','Ratakan Teks ▾')}${B('✎','Tambah atau edit teks','tedit','rw','Edit Teks')}</div>`)+
   ARR()+
   G('Ukuran',R2(N('iw',0,'Lebar bentuk (px)','5',UI.w,'Lebar'),N('ih',0,'Tinggi bentuk (px)','5',UI.h,'Tinggi')))+
@@ -2249,11 +2250,11 @@ function bib(){
         const o=page.querySelector('img[data-new]');if(o){delete o.dataset.new;pick(o,true);setWrap(o,store.get("dwrapS","front"));shapeDone();o.onload=()=>{o.onload=null;ctxFill(true);place();};}
       });
     },
-    ssty(v){const o=selObj;if(o&&o.dataset.shape){const[fill,line]=SSTY[v];shapeSet(o,{fill,line});shapeDone();}},
-    sstyp(v){styOff=(styOff+ +v+SSTY.length)%SSTY.length;$('.sgal').innerHTML=swRow(styOff);},
+    ssty(v){const o=selObj;if(chartSel()){const[fill,line]=SSTY[v];return chartShape({fill,line});}if(o&&o.dataset.shape){const[fill,line]=SSTY[v];shapeSet(o,{fill,line});shapeDone();}},
+    sstyp(v){styOff=(styOff+ +v+SSTY.length)%SSTY.length;curAnchor.closest('.grp').querySelector('.sgal').innerHTML=swRow(styOff);},
     sstym(){
       /* popup menempel di kiri bawah galeri, kolomnya sejajar dengan 3 kotak */
-      const g=$('.sgal'),btn=curAnchor;
+      const btn=curAnchor,g=btn.closest('.grp').querySelector('.sgal');
       if(wp&&wp._o===btn){closeWP();return;}
       openWP(g,`<div class="sgm" style="display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;row-gap:2px;max-height:60vh;overflow:auto">${SSTY.map((_,i)=>swatch(i,`data-ss="${i}"`)).join('')}</div>`,e=>{
         const t=e.target.closest('[data-ss]');if(t){closeWP();acts.ssty(t.dataset.ss);}});
@@ -2266,10 +2267,10 @@ function bib(){
     },
     txfx(){fxMenu();},
     lsul(){lsMenu('ul');},lsol(){lsMenu('ol');},lsml(){lsMenu('ml');},
-    wa(i){const[tc,to,tfx]=WART[+i];textSet({tc,to,tsh:tfx==='shadow'?'br':'',tgl:tfx==='glow'?tc+'|8':'',trf:tfx==='reflect'?'1':''});},
-    wap(v){waOff=(waOff+ +v+WART.length)%WART.length;$('.wagal').innerHTML=waRow(waOff);},
+    wa(i){const[tc,to,tfx]=WART[+i];if(chartSel())return chartText({tc,to,tsh:tfx==='shadow'?'br':'',tgl:tfx==='glow'?tc+'|8':''});textSet({tc,to,tsh:tfx==='shadow'?'br':'',tgl:tfx==='glow'?tc+'|8':'',trf:tfx==='reflect'?'1':''});},
+    wap(v){waOff=(waOff+ +v+WART.length)%WART.length;curAnchor.closest('.grp').querySelector('.wagal').innerHTML=waRow(waOff);},
     wam(){
-      const g=$('.wagal'),btn=curAnchor;
+      const btn=curAnchor,g=btn.closest('.grp').querySelector('.wagal');
       if(wp&&wp._o===btn){closeWP();return;}
       openWP(g,`<div style="display:grid;grid-template-columns:repeat(3,48px);justify-content:space-between;gap:2px 0;padding:0 2px">${WART.map((_,n)=>waBtn(n).replace('data-a="wa:','data-w="')).join('')}</div>`,e=>{const t=e.target.closest('[data-w]');if(t){closeWP();acts.wa(t.dataset.w);}});
       if(!wp)return;
@@ -2303,10 +2304,12 @@ function bib(){
     },
     snone(v){const o=selObj;if(o&&o.dataset.shape){shapeSet(o,{[v]:'none'});shapeDone();}},
     smenu(m){
-      let o=selObj;if(!o||o.tagName!=='IMG'||(!o.dataset.shape&&!/^(line|sh)$/.test(m)))return;
-      const fxSet=(t,ch)=>t.dataset.shape?shapeSet(t,ch):acts.picSet(t,ch);
+      let o=selObj;const ch=!!chartSel();
+      if(!o||o.tagName!=='IMG'||(!ch&&!o.dataset.shape&&!/^(line|sh)$/.test(m)))return;
+      const fxSet=(t,p)=>ch&&(txt||m!=='sh')?(txt?chartText(p):chartShape(p)):t.dataset.shape?shapeSet(t,p):acts.picSet(t,p);
       const txt=m[0]==='t',real=o,KEY={fill:'tc',line:'to',lw:'tow',dash:'tod',sh:'tsh',rf:'trf',gl:'tgl',bv:'tbv',r3:'tr3',twp:'twp'};
-      if(txt){if(!textOk())return;if(!real.dataset.txt)return acts.tedit();
+      if(ch&&m!=='sh'){o={dataset:chartState(txt)};if(txt)m={tfill:'fill',toline:'line',tfx:'sh'}[m];}
+      else if(txt){if(!textOk())return;if(!real.dataset.txt)return acts.tedit();
         o={dataset:Object.fromEntries(Object.entries(KEY).map(([a,b])=>[a,real.dataset[b]||'']))};o.dataset.shape=1;m={tfill:'fill',toline:'line',tfx:'sh'}[m];}
       const item=(p,v,t)=>`<div class="mi" data-p="${p}" data-v="${v}"><span>${t}</span></div>`,
         cell=(p,v,c,w)=>`<button data-p="${p}" data-v="${v}" title="${v}" style="box-sizing:border-box;width:${w}px;height:${w}px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #bbb;background:${c}"></button>`,
@@ -2378,7 +2381,7 @@ function bib(){
           head('Lengkung')+`<div style="display:grid;grid-template-columns:repeat(4,54px);gap:4px;padding:4px 8px">${Object.keys(WARP).map(k=>tw(k,WARP[k][0])).join('')}</div>`});
       }
       const FXM=[['pre','Preset','box-shadow:2px 3px 4px #0006'],['sh','Bayangan','box-shadow:3px 3px 2px #0005'],['rf','Pantulan','-webkit-box-reflect:below 1px linear-gradient(transparent 50%,#0007)'],['gl','Cahaya','box-shadow:0 0 5px 2px #5b9bd5'],['se','Tepi Lembut','filter:blur(1px)'],['bv','Bevel','box-shadow:inset -3px -3px 3px #0006'],['r3','Rotasi 3-D','transform:perspective(40px) rotateY(30deg)']];
-      const FX2=txt?[...FXM.filter(f=>!/pre|se/.test(f[0])),['twp','Transform','']]:FXM;
+      const FX2=txt&&ch?FXM.filter(f=>/^(sh|gl)$/.test(f[0])):txt?[...FXM.filter(f=>!/pre|se/.test(f[0])),['twp','Transform','']]:FXM;
       const html=m==='sh'?FX2.map(([k,t,c])=>`<div class="mi" data-sub="${k}" style="padding-top:9px;padding-bottom:9px"><span style="width:18px;height:18px;border:1px solid #777;border-radius:3px;background:#fff;${c}"></span><span>${t}</span><b style="color:#444;font-size:9px">▶</b></div>`).join('')
         :(txt?item(m,m==='fill'?'#000000':'#000000','Otomatis'):'')+colors+item(m,'none',m==='fill'?'Tanpa isi':'Tanpa garis')+`<label class="mi"><span>Warna lain… <input type="color" value="${/^#/.test(o.dataset[m])?o.dataset[m]:'#5b9bd5'}"></span></label>`+
           (m==='line'?sub('lw','Tebal')+sub('dash','Garis Putus'):txt?sub('grad','Gradien'):'<div class="mi" data-pic="img"><span>Gambar…</span></div>'+sub('grad','Gradien')+sub('tex','Tekstur'));
@@ -3049,7 +3052,8 @@ function bib(){
   /* ===== Alat Bagan: tab Desain & Format ===== */
   function chartImg(c,cb){const im=new Image();im.onload=()=>{const v=document.createElement('canvas');v.width=960;v.height=600;const x=v.getContext('2d');x.drawImage(im,0,0,960,600);cb(v.toDataURL('image/png'));};
     im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(chartSVG(c.t,c.d,c));}
-  function chartDraw(o,c){o.dataset.chart=JSON.stringify(c);chartImg(c,u=>{o.src=u;done(1);});}
+  function chartDraw(o,c){o.dataset.chart=JSON.stringify(c);chartImg(c,u=>{const d=o.dataset;delete d.org;o.src=u;
+    if(d.bv||d.se||/^in/.test(d.sh||''))o.decode().catch(()=>{}).then(()=>acts.picSet(o,{}));else done(1);});}
   const chartSel=()=>selObj&&selObj.dataset.chart?selObj:null;
   const chartOk=c=>{const s=chartSVG(c.t,c.d,c);return!!s&&!s.includes('data-kurang');};
   const dataXl=o=>window.WordChartData.excel(o,chartDraw,chartOk,toast);
@@ -3059,17 +3063,46 @@ function bib(){
   const chartMenu=list=>pickMenu(list.map(([l,p])=>({l,p})),i=>chartMod(c=>Object.assign(c,typeof i.p==='function'?i.p(c):i.p)));
   /* elemen terpilih: ca=area bagan, pa=area plot, tt=judul/teks, lg=legenda, angka=seri */
   const chartPart=()=>{const e=$('[data-s=cpart]');return e?e.value:'ca';};
-  function chartPaint(kind,v){chartMod((c,o)=>{const p=chartPart(),none=v==='none';
-    if(/^\d+$/.test(p)){c.sc=c.sc||[];c.sc[+p]=none?'transparent':v;}
-    else if(p==='tt'||p==='lg')c[kind==='fill'?'tf':'to']=none?'':v;
-    else c[p==='pa'?(kind==='fill'?'pa':'pl'):(kind==='fill'?'ca':'cl')]=none?'':v;});}
+  const EL=/^(ax|ay|gl)$/;
+  const paneGet=()=>{const c=JSON.parse(chartSel().dataset.chart),p=chartPart(),d=chartSel().dataset;
+    if(EL.test(p)){const e=c[p]||{},g=(e.gl||'').split('|');return{...e,line0:e.line==='none'?'none':e.line?'solid':'',fill0:!e.fill?'':e.fill==='none'?'none':e.fill[0]==='g'?'grad':'solid',lw:e.lw?+(e.lw*.75).toFixed(2):'',glc:g[0],gls:g[1]?g[1]*.75:'',nto:!e.to};}
+    const s=chartState(),g=(p==='ca'?d.gl||'':'').split('|');
+    return{fill:s.fill,line:s.line,lw:s.lw?+(s.lw*.75).toFixed(2):'',dash:s.dash,fill0:s.fill[0]==='g'?'grad':'',line0:s.line==='none'?'':'solid',tc:c.tf,to:c.to,nto:!c.to,rot:0,sh:p==='ca'?d.sh:'',glc:g[0],gls:g[1]?g[1]*.75:''};};
+  function paneSet(k,v){const p=chartPart(),o=chartSel(),now=paneGet();
+    const col=/^#\w{6}$/.test(now.fill||'')?now.fill:'#5b9bd5';
+    if(k==='fill0')return chartShape({fill:v==='none'?'none':v==='solid'?col:v==='grad'?`g|l|90|${col}|#ffffff`:''});
+    if(k==='line0')return chartShape({line:v==='none'?'none':v==='solid'?'#595959':''});
+    if(k==='lw')v=v>0?+(v*4/3).toFixed(2):'';
+    if(k==='fill'||k==='line'||k==='lw'||k==='dash')return chartShape({[k]:v});
+    if(k==='glc'||k==='gls'){const c=k==='glc'?v:now.glc||'#5b9bd5',s=k==='gls'?v:now.gls||8;k='gl';v=s>0?c+'|'+(s*4/3).toFixed(1):'';}
+    if(p==='ca'&&(k==='sh'||k==='gl'))return acts.picSet(o,{[k]:v});
+    if(k==='nto'){k='to';v=v?'':'#595959';}
+    if(EL.test(p))return chartMod(c=>{c[p]={...c[p],[k]:v};});
+    if(k==='tc'||k==='to')chartText({[k]:v});}
+  /* nilai bentuk elemen terpilih, dibaca menu Isi/Garis */
+  function chartState(txt){const c=JSON.parse(chartSel().dataset.chart),p=chartPart();
+    if(!txt&&EL.test(p)){const e=c[p]||{};return{shape:1,fill:e.fill||'#ffffff',line:e.line||'none',lw:e.lw||'',dash:e.dash||''};}
+    if(txt)return{shape:1,fill:c.tf||'#555555',line:c.to||'none',lw:c.tow||'',dash:c.tod||'',sh:c.tsh||'',gl:c.tgl||''};
+    const n=/^\d+$/.test(p),ln=(c.ln||{})[p]||{};
+    return{shape:1,fill:(n?(c.sc||[])[p]:p==='pa'?c.pa:p==='ca'?c.ca:c.tf)||(n?window.WordChart.CPAL[p]:'#ffffff'),
+      line:(n?(c.sl||[])[p]:p==='pa'?c.pl:p==='ca'?c.cl:c.to)||'none',lw:ln.w||'',dash:ln.d||''};}
+  /* Gaya Bentuk: kena pada elemen yang dipilih di Pilihan Saat Ini */
+  function chartShape(ch){chartMod(c=>{const p=chartPart(),n=/^\d+$/.test(p),text=p==='tt'||p==='lg';
+    if(EL.test(p)){c[p]={...c[p],...ch};return;}
+    if('fill' in ch){const v=ch.fill;if(n){c.sc=c.sc||[];c.sc[+p]=v==='none'?'transparent':v;}else c[text?'tf':p]=v==='none'?(p==='ca'?'transparent':''):v;}
+    if('line' in ch){const v=ch.line==='none'?'':ch.line;if(n){c.sl=c.sl||[];c.sl[+p]=v;}else c[text?'to':p==='pa'?'pl':'cl']=v;}
+    if('lw' in ch||'dash' in ch){c.ln=c.ln||{};const l=c.ln[p]={...c.ln[p]};if('lw' in ch)l.w=ch.lw;if('dash' in ch)l.d=ch.dash;
+      if(n){c.sl=c.sl||[];if(!c.sl[+p])c.sl[+p]='#000000';}else if(!text){const k=p==='pa'?'pl':'cl';if(!c[k])c[k]='#000000';}}});}
+  /* Gaya WordArt: kena pada semua teks bagan */
+  function chartText(ch){const K={tc:'tf',to:'to',tow:'tow',tod:'tod',tsh:'tsh',tgl:'tgl'};
+    chartMod(c=>{delete c.te;for(const k in ch)if(K[k])c[K[k]]=ch[k];});}
   const CHPAL=(()=>{const P=x=>x.split(' ').map(c=>'#'+c),
       mono=['41719c 4e84b6 5893cb 7ba9da a4c1e4 c5d5ec','ab5820 c56628 e1772f f0946a f4b29b f8cdc0','767676 8d8d8d a5a5a5 b6b6b6 c9c9c9 dadada','bc8c00 daa300 f3b700 ffc85a ffd595 ffe2bd','30528f 3961aa 426dbf 6d89cc 9daed9 c0c9e6','507e32 5f933c 6da945 8bb971 aeca9f c9dbc1'].map(P);
     return[CPAL,...['5b9bd5 a5a5a5 4472c4 255e91 636363 264478','ed7d31 ffc000 70ad47 9e480e 997300 43682b','70ad47 4472c4 ffc000 43682b 264478 997300'].map(P),
       ...mono,P('636363 b4b4b4 8d8d8d 222222 dadada ababab'),...mono.map(r=>[...r].reverse())];})();
   const CHST=[{},{lbl:1,grid:0,gC:1,legend:'t',up:1},{fx:'stripe',legend:'t',up:1},{ca:'grad',bold:1},{fx:'soft'},{fx:'grad',bold:1},{pa:'hatch',bold:1},{ca:'#2b2b2b',tf:'#f2f2f2',fx:'grad',bold:1},
     {fx:'fade',grid:0},{fx:'line',legend:'t',bold:1},{fx:'grad',legend:'t',up:1,gHm:1},{ca:'#404040',tf:'#f2f2f2',fx:'line',legend:'t',bold:1},{fx:'alpha',grid:0},{fx:'shadow',legend:'t',bold:1}];
-  const chStyle=(c,i)=>{['lbl','grid','gC','gHm','gCm','gVm','ca','pa','cl','pl','tf','to','te','sc','fx','up','bold','legend'].forEach(k=>delete c[k]);Object.assign(c,CHST[i]);c.st=i;};
+  const chStyle=(c,i)=>{['lbl','grid','gC','gHm','gCm','gVm','ca','pa','cl','pl','tf','to','te','ax','ay','gl','sc','sl','ln','tsh','tgl','tow','tod','fx','up','bold','legend'].forEach(k=>delete c[k]);Object.assign(c,CHST[i]);c.st=i;};
   /* galeri Gaya Bagan: satu baris di pita + naik, turun, semua gaya */
   let chRow=0;const chThumbs=[],chPer=()=>window.innerWidth>=900?8:4;
   const chThumb=i=>chThumbs[i]||(chThumbs[i]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(chartSVG('col','x,a,b,c\n1,4,2,2\n2,2,4,2\n3,3,2,3',CHST[i])));
@@ -3151,16 +3184,13 @@ function bib(){
       pickMenu([{l:'Edit Data',ic:'<svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 3.5h17v15h-17z M2.5 8.5h17 M2.5 13.5h17 M8 3.5v15 M14 3.5v15" fill="none" stroke="#777"/><path d="M11 21.5l1-4.500 8.500-8.500 3.500 3.500-8.500 8.500z" fill="#2e75b6" stroke="#fff"/></svg>',f:dataWin},{l:'Edit Data di Excel',ic:'<svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 3.5h17v15h-17z M2.5 8.5h17 M2.5 13.5h17 M8 3.5v15 M14 3.5v15" fill="none" stroke="#777"/><rect x="10" y="11" width="13" height="12" fill="#217346"/><path d="M13 14l7 6M20 14l-7 6" stroke="#fff" stroke-width="2"/></svg>',f:dataXl}],i=>i.f(o));},
     chtype(){const o=chartSel();if(!o)return toast('Pilih bagan dulu');chartDlg(o);},
     chfmt(){const a=$('[data-cp=cfill]');if(a)a.click();},
-    chreset(){chartMod(c=>chStyle(c,c.st||0));},
-    chss(v){const[f,l]=v.split(',');chartMod(c=>{const p=chartPart(),k=/^\d+$/.test(p);if(k){c.sc=c.sc||[];c.sc[+p]=l;}else if(p==='pa'){c.pa=f;c.pl=l;}else{c.ca=f;c.cl=l;}});},
-    chwa(v){const[tf,to]=v.split(',');chartMod(c=>Object.assign(c,{tf,to}));},
-    chfx(){const o=chartSel();if(!o)return;pickMenu([{l:'Tanpa efek',v:''},{l:'Bayangan luar',v:'6px 6px 14px rgba(0,0,0,.4)'},{l:'Cahaya',v:'0 0 14px #5b9bd5'}],i=>{o.style.boxShadow=i.v;done(1);});},
-    chtfx(){chartMenu([['Tanpa efek teks',{te:0}],['Bayangan teks',{te:1}]]);}
+    chreset(){chartMod(c=>chStyle(c,c.st||0));}
   };
   function chartParts(o){const e=$('[data-s=cpart]');if(!e)return;const c=JSON.parse(o.dataset.chart),r=chartRows(c.d),names=/^pie/.test(c.t)?r.slice(1).map(x=>x[0]):r[0].slice(1,7),keep=e.value;
-    e.innerHTML=[['ca','Area Bagan'],['pa','Area Plot'],['tt','Judul Bagan'],['lg','Legenda'],...names.map((n,i)=>[i,'Seri "'+n+'"'])].map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('');
+    e.innerHTML=[['ca','Area Bagan'],['pa','Area Plot'],['tt','Judul Bagan'],['lg','Legenda'],['ax','Sumbu Horizontal (Kategori)'],['ay','Sumbu Vertikal (Nilai)'],['gl','Garis Kisi Mayor'],...names.map((n,i)=>[i,'Seri "'+n+'"'])].map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('');
     e.value=keep;if(e.selectedIndex<0)e.selectedIndex=0;ddSync('cpart');}
   Object.assign(acts,chartActs);
+  acts.chfmt=()=>{if(!chartSel())return toast('Pilih bagan dulu');window.WordChartData.close();window.ChartPane.show({host:$('.wd'),part:chartPart,get:paneGet,set:paneSet});};
   Object.assign(acts,{cover:coverGallery,chart:chartDlg,hdrm(){hfGallery('h');},ftrm(){hfGallery('f');},pnm:pnMenu});
   const caseOf=(t,m)=>m==='upper'?t.toUpperCase():m==='lower'?t.toLowerCase():t.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
   let styOff=0,waOff=0;
@@ -3172,7 +3202,7 @@ function bib(){
   const shapeDone=()=>{page.dispatchEvent(new Event('input',{bubbles:true}));place();};
   const shapeProp=(k,v)=>{const o=selObj;if(o&&o.dataset.shape&&v!==''){shapeSet(o,{[k]:v});shapeDone();}};
   const sels={
-    cfill:v=>chartPaint('fill',v),cline:v=>chartPaint('line',v),ctf:v=>chartMod(c=>{c.tf=v;}),cto:v=>chartMod(c=>{c.to=v;}),cpart:()=>{},
+    cpart:()=>window.ChartPane.refresh(),
     sfill:v=>shapeProp('fill',v),sline:v=>shapeProp('line',v),slw:v=>shapeProp('lw',v),
     font:v=>exec('fontName',v),size:v=>setSize(v),color:v=>exec('foreColor',v),hilite:v=>exec('hiliteColor',v),
     case(v){focus();const t=getSelection().toString();if(t&&v)exec('insertText',caseOf(t,v));},
@@ -3393,6 +3423,7 @@ function bib(){
     const kind=!selObj?null:selObj.tagName==='TABLE'?'tbl':selObj.tagName==='IMG'?(selObj.dataset.shape?'shp':selObj.dataset.chart?'cdes':'pic'):'hr';
     $$('.tab.ctx').forEach(t=>t.hidden=t.dataset.tab!==kind&&!(kind==='tbl'&&t.dataset.tab==='tbll')&&!(kind==='cdes'&&t.dataset.tab==='cfmt'));
     const wd=$('.wd'),act=$('.tab.on');
+    if(kind!=='cdes')window.ChartPane.close();
     if(kind&&kind!==ctxKind){
       if(kind!=='tbl'||force){ctxWasRc=wd.classList.contains('rc');showTab(kind,false);}
       else{const t=$(`.tab[data-tab=${kind}]`),bar=$('.tabs');if(t&&bar)bar.scrollTo({left:Math.max(0,t.offsetLeft-60),behavior:'smooth'});}
