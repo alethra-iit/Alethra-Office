@@ -705,7 +705,8 @@ function mount(root,opts={}){
 
   /* berkas */
   const setContent=h=>{page.innerHTML=(h&&window.WordClean(h))||'<p><br></p>';pick(null);stats();};
-  async function openFile(file){
+  function openFile(file){return Loader.run(file.name,'word',()=>openRaw(file));}
+  async function openRaw(file){
     const ext=file.name.split('.').pop().toLowerCase();
     try{
       await lib('clean',()=>window.WordClean);
@@ -741,7 +742,7 @@ function mount(root,opts={}){
         const lost=await OfficeNative.lossy(await file.arrayBuffer(),'docx',window.JSZip);
         if(lost.length){setName(OfficeNative.copyName(file.name,'docx'));toast('Disimpan sebagai salinan agar asli aman. Belum didukung: '+lost.join(', '));}
       }
-    }catch(e){setName(OfficeNative.copyName(file.name,'docx'));toast('Tidak bisa membuka berkas: '+e.message);}
+    }catch(e){setName(OfficeNative.copyName(file.name,'docx'));Loader.fail(e.message);}
   }
   /* ===== penanda perubahan, konfirmasi, draf otomatis ===== */
   let saved=null,dirty=false,pending=null,timer=0,off=true,queue=Promise.resolve();   /* off: draf belum boleh ditulis */
@@ -776,7 +777,7 @@ function mount(root,opts={}){
     const d=await idb('readonly',s=>s.get('draft')).catch(()=>null);
     const go=async()=>{if(opts.file)await openFile(opts.file);mark();focus();};
     if(!d)return go();
-    ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`,[
+    Loader.hide();ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`,[
       ['Buang draf',()=>{draft('readwrite',s=>s.delete('draft'));go();}],
       ['Pulihkan',async()=>{await lib('clean',()=>window.WordClean);setName(d.name);hdr=WordClean(d.hdr);ftr=WordClean(d.ftr);Object.assign(cfg,d.cfg);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=WordClean(cfg.hf[k]);paper.style.background=d.bg;setContent(d.html);apply();saved='';off=false;check();}]]);
   }

@@ -436,7 +436,7 @@ async function fixup(buf,cols,JSZip,type,trs,hids,geoms,fills,plans){
 /* ======================================================================
    BACA: .pptx -> model
    ====================================================================== */
-async function read(buf,JSZip){
+async function read(buf,JSZip,onProgress){
   const zip=await JSZip.loadAsync(buf),DP=new DOMParser(),warn={chart:0,media:0,other:0,anim:0,smart:0};
   const cache={};
   const parse=async p=>{if(p in cache)return cache[p];const f=zip.file(p);let d=null;
@@ -509,7 +509,9 @@ async function read(buf,JSZip){
     return null;
   };
 
-  const dataURL=async p=>{const m=MIME[p.split('.').pop().toLowerCase()],f=zip.file(p);return m&&f?'data:'+m+';base64,'+await f.async('base64'):null;};
+  const urls={};   // satu salinan base64 per media
+  const b64=async(f,m)=>urls[f.name]||(urls[f.name]='data:'+m+';base64,'+await f.async('base64'));
+  const dataURL=async p=>{const m=MIME[p.split('.').pop().toLowerCase()],f=zip.file(p);return m&&f?b64(f,m):null;};
   /* isian gradasi/pola/gambar di dalam holder (spPr atau bgPr); rels = relasi bagian pemiliknya */
   async function richFill(holder,color,rels){
     if(!holder)return null;
@@ -535,6 +537,7 @@ async function read(buf,JSZip){
 
   const out=[];
   for(let si=0;si<slideRefs.length;si++){
+    if(onProgress){onProgress(si+1,slideRefs.length);await new Promise(r=>setTimeout(r));}
     const part=slideRefs[si].part,doc=await parse(part);if(!doc){out.push({layout:'blank',objs:[],notes:''});continue;}
     const C=await ctxFor(part),color=mkColor(C),sld=doc.documentElement;
     const tree=path(sld,'cSld','spTree'),objs=[],roles=[],groups={};let deco=false;
@@ -738,7 +741,7 @@ async function read(buf,JSZip){
       const ext=r.target.split('.').pop().toLowerCase(),mime=MIME[ext],f=zip.file(r.target);
       if(!mime||!f){warn.media++;return;}
       const b=box(path(el,'spPr','xfrm'),T);if(!b)return;
-      objs.push({sid,k:'sh',shape:'rect',x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.w),h:Math.round(b.h),rot:b.rot,fh:b.fh,fv:b.fv,img:'data:'+mime+';base64,'+await f.async('base64'),html:''});
+      objs.push({sid,k:'sh',shape:'rect',x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.w),h:Math.round(b.h),rot:b.rot,fh:b.fh,fv:b.fv,img:await b64(f,mime),html:''});
     }
     async function shape(el,T){
       const nv=path(el,'nvSpPr')||path(el,'nvCxnSpPr'),cNv=kid(nv,'cNvPr'),nme=at(cNv,'name')||'';

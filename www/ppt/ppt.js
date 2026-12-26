@@ -1011,7 +1011,16 @@ function mount(root,opts={}){W=1280;
     syncUI();syncAn();ctxSync();
   }
   function redrawOb(o){sync();const el=elOf(o.id);if(el){el.outerHTML=obHTML(o,true);}decorate();}
-  function thumbHTML(s,i,w,c){const k=w/W;return `<div class="${c}${i===cur?' on':''}${s.hid?' hid':''}" data-i="${i}" draggable="true"><span class="n">${i+1}${s.tr&&s.tr.t&&s.tr.t!=='none'?'<br><i class="trm">★</i>':''}</span><div class="tv" style="width:${w}px;height:${Math.round(H*k)}px${s.bg?';background:'+s.bg:''}"><div class="sc" style="transform:scale(${k})">${s.objs.map(o=>obHTML(o,false)).join('')}</div></div></div>`;}
+  function thumbRaw(s,i,w,c){const k=w/W;return `<div class="${c}${i===cur?' on':''}${s.hid?' hid':''}" data-i="${i}" draggable="true"><span class="n">${i+1}${s.tr&&s.tr.t&&s.tr.t!=='none'?'<br><i class="trm">★</i>':''}</span><div class="tv" style="width:${w}px;height:${Math.round(H*k)}px${s.bg?';background:'+s.bg:''}"><div class="sc" style="transform:scale(${k})">${s.objs.map(o=>obHTML(o,false)).join('')}</div></div></div>`;}
+  function thumbHTML(s,i,w,c){return thumbRaw(s,i,w,c).replace(/data:image\/gif;base64,[A-Za-z0-9+\/=]+/g,u=>u.length>2e5?still(u):u);}
+  /* GIF di thumbnail ditampilkan diam: belasan animasi sekaligus menghabiskan memori HP */
+  const stills=new Map(),BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  let stillQ=Promise.resolve();
+  function still(src){
+    let v=stills.get(src);if(v!==undefined)return v;stills.set(src,BLANK);
+    stillQ=stillQ.then(()=>new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);stills.set(src,c.toDataURL());im.src=BLANK;thumbs();ok();};im.onerror=ok;im.src=src;}));
+    return BLANK;
+  }
   function thumbs(){
     renumber();const tp=thumbsEl.scrollTop,secs=slides.map((s,i)=>s.sec!=null?i:-1).filter(i=>i>=0);let h='';
     slides.forEach((s,i)=>{if(s.sec!=null){const nx=secs[secs.indexOf(i)+1];h+=`<div class="sec" data-sec="${i}"><i>▾</i><b>${esc(s.sec)}</b> (${(nx==null?slides.length:nx)-i})</div>`;}h+=thumbHTML(s,i,160,'th');});
@@ -1398,7 +1407,7 @@ function mount(root,opts={}){W=1280;
     const d=child?null:await idb('readonly',s=>s.get('draft')).catch(()=>null);
     const go=async()=>{mark();if(opts.file)await openFile(opts.file);else if(!child)pickSize(mark);};
     if(!d||!root.isConnected)return go();
-    ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`+(d.lost?` ${d.lost} video/audio/narasi tidak bisa dipulihkan.`:''),
+    Loader.hide();ask(`Ada draf belum disimpan: "${d.name}" (${new Date(d.at).toLocaleString('id-ID')}).`+(d.lost?` ${d.lost} video/audio/narasi tidak bisa dipulihkan.`:''),
       [['Pulihkan',()=>restoreDraft(d),1],['Buang draf',go]]);
   }
   const alive=()=>{if(root.isConnected)return true;check();off=true;clearInterval(watch);mo.disconnect();
@@ -1413,12 +1422,12 @@ function mount(root,opts={}){W=1280;
 
   /* urutan animasi dari berkas (id bentuk asli -> id objek editor) */
   const anPick=(s,objs)=>{const r={};if(s.order)r.ao=s.order.map(sid=>(objs.find(o=>o.sid===sid)||{}).id).filter(Boolean);if(s.tm)r.tm=s.tm;return r;};
-  async function openFile(file){
+  function openFile(file){return Loader.run(file.name,'ppt',()=>openRaw(file));}
+  async function openRaw(file){
     if(!/\.pptx$/i.test(file.name))return toast('Hanya berkas .pptx yang bisa dibuka');
     try{
-      toast('Membuka '+file.name+'…',60000);
       await lib('jszip',()=>window.JSZip);await lib('pptxio',()=>window.PptxIO);
-      const buf=await file.arrayBuffer(),r=await PptxIO.read(buf,window.JSZip);
+      const buf=await file.arrayBuffer(),r=await PptxIO.read(buf,window.JSZip,(i,n)=>Loader.progress(i,n,'slide'));
       /* diperiksa sebelum isi dipasang: berkas yang tidak bisa disimpan utuh tidak pernah memakai nama aslinya */
       const lost=await OfficeNative.lossy(buf,'pptx',window.JSZip);
       if(r.warn.anim)lost.push('sebagian animasi');
@@ -1432,7 +1441,7 @@ function mount(root,opts={}){W=1280;
       draw();thumbs();notes.innerHTML=S0().notes||'';commit();mark();
       toast('Dibuka: '+file.name);
       if(lost.length)ask(`Sebagian isi "${file.name}" belum didukung dan tidak akan ikut tersimpan: ${lost.join(', ')}. Agar berkas asli aman, hasil simpan menjadi berkas baru "${target}".`,[['Mengerti',null,1]]);
-    }catch(e){toast('Tidak bisa membuka berkas: '+e.message,6000);}
+    }catch(e){Loader.fail(e.message||String(e));toast('Tidak bisa membuka berkas: '+e.message,6000);}
   }
   async function savePptx(){
     try{

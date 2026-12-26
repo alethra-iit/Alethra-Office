@@ -4921,7 +4921,8 @@ function mount(root,opts={}){
     if(f!==''||row.length){row.push(f);rows.push(row);}
     return rows;
   }
-  async function openFile(file){
+  function openFile(file){return Loader.run(file.name,'excel',()=>openRaw(file));}
+  async function openRaw(file){
     try{
       const ext=file.name.split('.').pop().toLowerCase();let sheets;
       if(ext==='xlsx'||ext==='xlsm')sheets=await importXlsx(await file.arrayBuffer());
@@ -4940,7 +4941,7 @@ function mount(root,opts={}){
         const lost=await OfficeNative.lossy(await file.arrayBuffer(),'xlsx',window.JSZip);
         if(lost.length){setName(OfficeNative.copyName(file.name,'xlsx'));toast('Disimpan sebagai salinan agar asli aman. Belum didukung: '+lost.join(', '));}
       }
-    }catch(e){console.error(e);setName(OfficeNative.copyName(file.name,'xlsx'));toast('Tidak bisa membuka berkas: '+e.message);}
+    }catch(e){console.error(e);setName(OfficeNative.copyName(file.name,'xlsx'));Loader.fail(e.message);}
   }
   function confirmNew(){
     const run=()=>{wb.conns=[];wb.names=[];wb.watch=[];wb.manual=false;wb.sheets=[newSheet('Sheet1')];wb.active=0;cur=wb.sheets[0];undoS=[];redoS=[];clip=null;dirty=false;setName('Buku1.xlsx');recalcAll();updUndo();drawTabs();vp.scrollLeft=0;vp.scrollTop=0;select(0,0);};

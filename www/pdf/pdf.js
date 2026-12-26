@@ -1783,7 +1783,7 @@ const XI={
     if(String.fromCharCode(...buf.slice(0,5))!=='%PDF-'){toast('Berkas bukan PDF yang valid: '+fname);return;}
     await addDoc({name:fname,bytes:buf,hist:[{bytes:buf,annots:[]}],hi:0});
   }
-  async function openFile(f){await openBytes(new Uint8Array(await f.arrayBuffer()),f.name);}
+  function openFile(f){return Loader.run(f.name,'pdf',async()=>openBytes(new Uint8Array(await f.arrayBuffer()),f.name));}
   async function embedImg(doc,f){
     let b=new Uint8Array(await f.arrayBuffer());
     if(f.type==='image/png')return doc.embedPng(b);

@@ -154,6 +154,35 @@ public class FilesPlugin extends Plugin {
 
     /* ------------------------------------------------------------ baca / tulis */
 
+    /* Salin berkas dari aplikasi lain (mis. WhatsApp) ke cache, tanpa base64 */
+    @PluginMethod
+    public void copyToCache(PluginCall call) {
+        final String uri = call.getString("uri", "");
+        final String name = call.getString("name", "berkas");
+        new Thread(() -> {
+            try {
+                File dir = new File(getContext().getCacheDir(), "dibuka");
+                dir.mkdirs();
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                String clean = sanitize(name);
+                File out = new File(dir, clean.isEmpty() ? "berkas" : clean);
+                try (InputStream in = getContext().getContentResolver().openInputStream(Uri.parse(uri));
+                     FileOutputStream os = new FileOutputStream(out)) {
+                    if (in == null) throw new Exception("Berkas tidak bisa dibuka");
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
+                }
+                JSObject res = new JSObject();
+                res.put("path", out.getAbsolutePath());
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "Gagal membaca berkas", e);
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void readFile(PluginCall call) {
         final String uri = call.getString("uri", "");
@@ -189,6 +218,8 @@ public class FilesPlugin extends Plugin {
                 res.put("name", name);
                 res.put("size", bytes.length);
                 call.resolve(res);
+            } catch (OutOfMemoryError e) {
+                call.reject("Berkas terlalu besar untuk memori perangkat");
             } catch (Exception e) {
                 call.reject(e.getMessage() != null ? e.getMessage() : "Gagal membaca berkas", e);
             }

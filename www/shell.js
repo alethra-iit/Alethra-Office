@@ -602,7 +602,7 @@ function loadModule(id){
 
 async function start(id, file){
   try { await loadModule(id); }
-  catch(e){ return toast(e.message); }
+  catch(e){ Loader.fail(e.message); return toast(e.message); }
   S.page = null; S.inEditor = true; shell.hidden = true; app.hidden = false; app.innerHTML = '';
   /* Tiap editor dipasang di wadah baru. Editor memasang listener di elemen root-nya;
      bila root dipakai ulang (#app), listener menumpuk tiap kali dokumen dibuka dan satu ketukan
@@ -647,12 +647,13 @@ async function fileFromEntry(f){
 
 async function openEntry(f){
   try {
-    toast('Membuka ' + f.name + '…');
+    const id = Loader.begin(f.name, f.type);
     const file = await fileFromEntry(f);
     N.paths[f.name.toLowerCase()] = f.path;
     noteRecent(f.path);
+    if (!Loader.alive(id)) return;
     await start(f.type, file);
-  } catch(e){ toast('Gagal membuka: ' + ((e && e.message) || e)); }
+  } catch(e){ Loader.fail((e && e.message) || String(e)); }
 }
 
 /* dibuka dari aplikasi lain / jalan pintas */
@@ -667,7 +668,7 @@ async function handleLaunch(r){
   const type = TYPE_BY_EXT[ext] || typeFromMime(r.mime);
   if (!type) return toast('Jenis berkas tidak didukung');
   try {
-    toast('Membuka ' + name + '…');
+    const id = Loader.begin(name, type);
     let file;
     if (r.path){
       const f = byPath.get(r.path) || { path:r.path, name, size:0, mtime:0, type };
@@ -675,11 +676,14 @@ async function handleLaunch(r){
       N.paths[name.toLowerCase()] = r.path;
       noteRecent(r.path);
     } else {
-      const d = await Files.readFile({ uri:r.uri });
-      file = b64File(d.data, name, MIME[ext]);
+      const c = await Files.copyToCache({ uri:r.uri, name });
+      const res = await fetch(window.Capacitor.convertFileSrc(c.path));
+      if (!res.ok) throw new Error('Gagal membaca salinan berkas (' + res.status + ')');
+      file = new File([await res.blob()], name, { type:MIME[ext] || '' });
     }
+    if (!Loader.alive(id)) return;
     await start(type, file);
-  } catch(e){ toast('Gagal membuka: ' + ((e && e.message) || e)); }
+  } catch(e){ Loader.fail((e && e.message) || String(e)); }
 }
 async function checkLaunch(){
   if (!Files) return;
@@ -741,4 +745,46 @@ if (N.isNative){ rescan(); checkLaunch(); updAutoCheck(); }
 const h0 = location.hash.slice(1);
 if (FM[h0] && !N.isNative) start(h0, null);
 
+})();
+
+/* Satu kartu "Membuka berkas" untuk semua editor */
+window.Loader = (() => {
+  const COLOR = { word:'#2b579a', excel:'#217346', ppt:'#d24726', pdf:'#b30b00' };
+  let el = null, timer = 0, id = 0, busy = false, failed = false;
+  const q = s => el.querySelector(s);
+  const close = () => { clearTimeout(timer); if (el) el.remove(); el = null; busy = false; };
+  function build(name, type){
+    const c = COLOR[type] || '#555';
+    el = document.createElement('div');
+    el.setAttribute('role', 'dialog');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#0005;display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif';
+    el.innerHTML = `<style>@keyframes ld{from{margin-left:-40%}to{margin-left:100%}}</style><div style="width:min(85vw,340px);box-sizing:border-box;background:#fff;color:#222;border-radius:14px;padding:18px;box-shadow:0 8px 30px #0005"><b class="t" style="font-size:16px">Membuka berkas…</b><div class="n" style="margin-top:4px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="b" style="height:8px;border-radius:4px;background:#e5e5e5;overflow:hidden;margin-top:14px"><i style="display:block;height:100%;width:40%;background:${c};animation:ld 1.1s linear infinite"></i></div><div class="s" style="margin-top:8px;color:#666;overflow-wrap:anywhere">Mohon tunggu</div><div style="text-align:right;margin-top:10px"><button style="border:0;background:none;color:${c};font:600 14px system-ui;padding:8px 4px">Batal</button></div></div>`;
+    q('.n').textContent = name;
+    q('button').onclick = () => { const stop = !failed; id++; close(); if (stop) goHome(); };
+  }
+  function begin(name, type){
+    if (busy) return id;
+    close(); busy = true; failed = false; build(name, type);
+    timer = setTimeout(() => el && document.body.appendChild(el), 400);
+    return ++id;
+  }
+  function progress(i, n, unit){
+    if (!el) return;
+    const bar = q('.b i'), pct = Math.round(i / n * 100);
+    bar.style.animation = 'none'; bar.style.width = pct + '%';
+    q('.s').textContent = `Memuat ${unit} ${i} dari ${n} (${pct}%)`;
+  }
+  function fail(msg){
+    if (!el) return;
+    failed = true; busy = false; clearTimeout(timer);
+    q('.t').textContent = 'Gagal membuka berkas'; q('.s').textContent = msg;
+    q('.b').style.display = 'none'; q('button').textContent = 'Tutup';
+    document.body.appendChild(el);
+  }
+  async function run(name, type, fn){
+    const mine = begin(name, type);
+    try { await fn(); } catch(e){ if (mine === id) fail((e && e.message) || String(e)); return; }
+    if (mine === id && !failed) requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === id) close(); }));
+  }
+  return { begin, progress, fail, run, hide: close, alive: n => n === id };
 })();
