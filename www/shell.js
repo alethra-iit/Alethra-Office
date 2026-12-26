@@ -24,7 +24,7 @@ const MIME = {
   pdf:'application/pdf'
 };
 const TYPE_LABEL = { docx:'Dokumen Word (.docx)', xlsx:'Lembar kerja Excel (.xlsx)', pptx:'Presentasi PowerPoint (.pptx)', pdf:'Dokumen PDF (.pdf)' };
-const KEYS = { files:'ofc.files.v1', favs:'ofc.favs.v1', recents:'ofc.recents.v1', sort:'ofc.sort.v1', updauto:'ofc.updauto.v1', updlast:'ofc.updlast.v1', updskip:'ofc.updskip.v1' };
+const KEYS = { files:'ofc.files.v1', favs:'ofc.favs.v1', recents:'ofc.recents.v1', sort:'ofc.sort.v1', updauto:'ofc.updauto.v1', updlast:'ofc.updlast.v1', updskip:'ofc.updskip.v1', view:'ofc.view.v1' };
 const PAGE = 300;
 
 const LS = {
@@ -42,7 +42,7 @@ const IC = {
   ppt: svg('<circle cx="14.5" cy="12" r="7.3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14.5 4.7v7.3h7.3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2.5" y="7" width="10" height="10" rx="1.4" fill="currentColor"/><text x="7.5" y="14.6" font-size="7.6" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">P</text>'),
   pdf: svg('<path d="M6.2 20.4c3.4-1.2 6.6-6 7.6-12.4.5-3.2-1.9-3.4-2.1-1-.4 4.7 2.9 8.9 8 8.9 2.2 0 2.1-2-.2-2-3.4 0-9 .9-12.7 7.1-.8 1.2.1 1.9 1 1.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
   search: svg(`<circle cx="10.5" cy="10.5" r="6.3" ${S1}/><path d="m15.4 15.4 5 5" ${S1}/>`),
-  sort: svg(`<path d="M4 7h16M4 12h10.5M4 17h5.5" ${S1} stroke-width="2.2"/>`),
+  sort: svg(`<path d="M5.5 5v14M2.5 16l3 3 3-3M11 19V5M8 8l3-3 3 3" ${S1} stroke-width="1.8"/><path d="M14 12.5h3.4v3.4H14zM18.8 12.5h3.4v3.4h-3.4zM14 17.3h3.4v3.4H14zM18.8 17.3h3.4v3.4h-3.4z" fill="currentColor"/>`),
   back: svg(`<path d="M15 5 8 12l7 7" ${S1} stroke-width="2.2"/>`),
   plus: svg(`<path d="M12 5v14M5 12h14" ${S1} stroke-width="2.4"/>`),
   folder: svg(`<path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z" ${S1}/>`),
@@ -85,6 +85,7 @@ const norm = o => ({ path:o.path, name:o.name, size:+o.size || 0, mtime:+o.mtime
 const S = {
   tab:'home', sub:'all', q:'', search:false, folder:null, limit:PAGE,
   sort: LS.get(KEYS.sort, 'date-desc'),
+  view: LS.get(KEYS.view, 'list'),
   files: [], favs: new Set(LS.get(KEYS.favs, [])), recents: LS.get(KEYS.recents, {}),
   access: null, scanning:false, inEditor:false, page:null
 };
@@ -126,6 +127,8 @@ function visible(){
   return a;
 }
 
+const VIEW_LABEL = { list:'Daftar', cards:'Daftar kotak', grid2:'Kotak 2 kolom', grid3:'Kotak 3 kolom', preview:'Daftar pratinjau', preview2:'Pratinjau 2 kolom', preview3:'Pratinjau 3 kolom' };
+
 /* ------------------------------------------------------------------ render */
 const hdr = $('#hdr'), subtabs = $('#subtabs'), list = $('#list'), bnav = $('#bnav'), scanbar = $('#scanbar');
 const shell = $('#shell'), app = $('#app'), layer = $('#layer'), picker = $('#picker');
@@ -141,13 +144,13 @@ function renderHeader(){
     return;
   }
   const left = S.tab === 'home'
-    ? `<button class="ib lg" data-a="about" aria-label="Tentang">${IC.appicon}${updBadge() ? '<i class="bdg"></i>' : ''}</button>`
+    ? `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`
     : `<div class="hl" style="--c:${FM[S.tab].c}">` +
         `<button class="pill fill" data-a="new">${IC.plus}<span>Baru</span></button>` +
         `<button class="pill" data-a="open">${IC.folder}<span>Buka</span></button></div>`;
   hdr.innerHTML = left + '<div class="sp"></div>' +
     `<button class="ib" data-a="search" aria-label="Cari">${IC.search}</button>` +
-    `<button class="ib" data-a="sort" aria-label="Urutkan">${IC.sort}</button>`;
+    `<button class="ib" data-a="sort" aria-label="Urutkan dan tampilan">${IC.sort}</button>`;
 }
 
 function renderSubtabs(){
@@ -170,8 +173,9 @@ function renderNav(){
 
 function row(f){
   const m = FM[f.type];
-  return `<div class="row" data-p="${esc(f.path)}"><div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}</div>` +
-    `<div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm">${fmtSize(f.size)} | ${fmtDate(f.mtime)}</div></div>` +
+  const icon = `<div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}</div>`;
+  return `<div class="row" data-p="${esc(f.path)}">` + (S.view.startsWith('preview') ? `<div class="pv"><div class="pv-c"></div>${icon}</div>` : icon) +
+    `<div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span>${fmtSize(f.size)}</span><i> | </i><span>${fmtDate(f.mtime)}</span></div></div>` +
     `<button class="dots" data-m="${esc(f.path)}" aria-label="Menu">${IC.dots}</button></div>`;
 }
 
@@ -196,7 +200,9 @@ function renderList(){
         (a.length > S.limit ? `<button class="more" data-a="more">Tampilkan lebih banyak (${a.length - S.limit})</button>` : '');
     }
   }
+  list.dataset.view = VIEW_LABEL[S.view] ? S.view : 'list';
   list.innerHTML = html;
+  window.Previews.watch(list, p => byPath.get(p), fileFromEntry);
 }
 
 function renderScan(){ scanbar.hidden = !S.scanning || !!S.page; }
@@ -279,6 +285,10 @@ async function runOk(){
 
 layer.addEventListener('click', e => {
   if (e.target.dataset.x) return closeLayer();
+  const svh = e.target.closest('.svh');
+  if (svh){ svTab = svh.dataset.svh; return sortSheet(); }
+  const sv = e.target.closest('.sv');
+  if (sv) return pickSortView(sv);
   const si = e.target.closest('.si');
   if (si && layer._pick) return layer._pick(+si.dataset.i);
   const d = e.target.closest('[data-d]');
@@ -286,9 +296,52 @@ layer.addEventListener('click', e => {
 });
 layer.addEventListener('keydown', e => { if (e.key === 'Enter' && layer._ok && e.target.tagName === 'INPUT') runOk(); });
 
+/* ikon popup urutkan & tampilan (garis, mengikuti warna teks) */
+const svIc = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const box = (x, y, w, h) => `M${x} ${y}h${w}v${h}h-${w}z`;
+const clock = 'M2.5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 8v4l2.5 2';
+const down = 'M20 5v14M17 16l3 3 3-3', up = 'M20 19V5M17 8l3-3 3 3';
+const az = 'M3 11l3.5-8 3.5 8M4.3 8h4.4';
+const SV_ICON = {
+  'date-desc': clock + down, 'date-asc': clock + up,
+  'name-asc': az + 'M3 14h7l-7 7h7' + down, 'name-desc': 'M3 3h7l-7 7h7M3 21l3.5-8 3.5 8M4.3 18h4.4' + up,
+  'size-desc': 'M3 6h12M3 12h8M3 18h4' + down, 'size-asc': 'M3 6h4M3 12h8M3 18h12' + up,
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  cards: box(3,4,18,6) + box(3,14,18,6),
+  grid2: box(3,3,7,7) + box(14,3,7,7) + box(3,14,7,7) + box(14,14,7,7),
+  grid3: [3,10,17].map(y => [3,10,17].map(x => box(x,y,4,4)).join('')).join(''),
+  preview: box(3,3,7,7) + box(3,14,7,7) + 'M13 5h8M13 8h5M13 16h8M13 19h5',
+  preview2: box(3,3,7,12) + box(14,3,7,12) + 'M3 19h7M14 19h7',
+  preview3: box(2,4,5,11) + box(9.5,4,5,11) + box(17,4,5,11) + 'M2 19h5M9.5 19h5M17 19h5'
+};
+
+/* ikon judul: panah naik-turun dan kotak (tombol pojok kanan atas menggabungkan keduanya) */
+const SV_TAB_ICON = {
+  sort: svIc('M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4'),
+  view: svg('<path d="M13.5 11h3v3h-3zM18.5 11h3v3h-3zM13.5 16h3v3h-3zM18.5 16h3v3h-3z" fill="currentColor"/>', '11.5 9 12 12')
+};
+
+/* popup urutkan & tampilan: dua judul di atas, hanya opsi judul terpilih yang tampil. */
+let svTab = 'sort';
 function sortSheet(){
-  const items = Object.keys(SORT_LABEL).map(k => ({ k, label:SORT_LABEL[k], check:S.sort === k }));
-  sheet('Urutkan berdasarkan', items, it => { S.sort = it.k; LS.set(KEYS.sort, S.sort); S.limit = PAGE; renderList(); });
+  const tabs = { sort:'Urutkan berdasarkan', view:'Tampilan daftar berkas' };
+  const head = Object.keys(tabs).map(k =>
+    `<button class="svh${svTab === k ? ' on' : ''}" role="tab" aria-selected="${svTab === k}" data-svh="${k}">${SV_TAB_ICON[k]}<span>${tabs[k]}</span></button>`).join('');
+  const panel = (labels, kind) => `<div class="sv-p${svTab === kind ? ' on' : ''}" role="tabpanel">` +
+    Object.keys(labels).map(k => {
+      const on = S[kind] === k;
+      return `<button class="sv${on ? ' on' : ''}" data-${kind}="${k}" aria-pressed="${on}">${svIc(SV_ICON[k])}<span>${labels[k]}</span>${on ? IC.check : ''}</button>`;
+    }).join('') + '</div>';
+  const html = `<div class="sv-tabs" role="tablist">${head}</div><div class="sv-body">${panel(SORT_LABEL, 'sort')}${panel(VIEW_LABEL, 'view')}</div>`;
+  /* bila popup sudah terbuka, ganti isinya saja agar animasi muncul tidak terulang */
+  const open = layer.querySelector('.sheet.sv-sheet');
+  if (open) open.innerHTML = html;
+  else layer.innerHTML = `<div class="dim" data-x="1"></div><div class="sheet sv-sheet">${html}</div>`;
+}
+function pickSortView(b){
+  const kind = b.dataset.sort ? 'sort' : 'view';
+  S[kind] = b.dataset[kind]; LS.set(KEYS[kind], S[kind]); S.limit = PAGE;
+  renderList(); list.scrollTop = 0; sortSheet();
 }
 
 function folderSheet(){
@@ -624,8 +677,35 @@ function listDocs(cur){
   }
   menu.appendChild(box);
 }
-function closeDoc(d, cur){
-  if (!confirm('Tutup "' + appName(d) + '"? Perubahan yang belum disimpan akan hilang.')) return;
+/* ---------- popup "Tutup berkas?" (dipakai Word, Excel, PowerPoint, PDF) ---------- */
+const CLOSE_LOOK = { word:['#2b579a','W'], excel:['#217346','X'], ppt:['#d24726','P'], pdf:['#b30b00','PDF'] };
+let closeAsk = null;   /* fungsi pembatal popup yang sedang terbuka */
+/* dirty: true = ada perubahan, false = tidak ada, undefined = tidak diketahui */
+function askClose({ type, name, dirty }){
+  if (closeAsk) return Promise.resolve(false);
+  const [color, letter] = CLOSE_LOOK[type], prev = document.activeElement;
+  const box = document.createElement('div'); box.className = 'cdlg'; box.style.setProperty('--c', color);
+  box.innerHTML = '<div class="cdlg-card" role="alertdialog" aria-modal="true" aria-labelledby="cdlg-t" aria-describedby="cdlg-m">' +
+    `<div class="cdlg-ic">${letter}</div><h2 id="cdlg-t">Tutup berkas?</h2><div class="cdlg-n"></div><p id="cdlg-m"></p>` +
+    '<div class="cdlg-btns"><button class="no">Batal</button><button class="yes">Tutup</button></div></div>';
+  box.querySelector('.cdlg-n').textContent = name;
+  box.querySelector('p').textContent = dirty === false ? 'Tidak ada perubahan yang belum disimpan.' : 'Perubahan yang belum disimpan akan hilang.';
+  document.body.appendChild(box);
+  return new Promise(res => {
+    const done = v => { closeAsk = null; box.remove(); if (!v && prev && prev.isConnected) prev.focus(); res(v); };
+    closeAsk = () => done(false);
+    box.onclick = e => { if (e.target === box || e.target.closest('.no')) done(false); else if (e.target.closest('.yes')) done(true); };
+    box.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') done(false);
+      else if (e.key === 'Tab'){ e.preventDefault(); box.querySelector(document.activeElement.matches('.no') ? '.yes' : '.no').focus(); }
+    };
+    box.querySelector('.no').focus();
+  });
+}
+window.askClose = askClose;
+async function closeDoc(d, cur){
+  if (!await askClose({ type:d.id, name:appName(d) }) || !DOCS.includes(d)) return;
   DOCS.splice(DOCS.indexOf(d), 1); d.host.remove();
   if (d !== cur) return listDocs(cur);
   const next = DOCS.filter(x => x.id === d.id).pop();
@@ -772,10 +852,13 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
+    if (closeAsk){ closeAsk(); return; }
     const show = document.querySelector('.pp .show');
     if (show){ show.dispatchEvent(new Event('endshow')); return; }
     if (layer.innerHTML){ closeLayer(); return; }
     if (S.page){ closeAbout(); return; }
+    const pen = S.inEditor && document.querySelector('#app > div:not([hidden]) .pd.penmode');
+    if (pen){ pen.dispatchEvent(new Event('penstop')); return; }
     if (S.inEditor){ toast('Gunakan menu Berkas > Kembali ke menu utama'); return; }
     if (S.search){ closeSearch(); return; }
     if (S.tab !== 'home'){ setTab('home'); return; }

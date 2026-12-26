@@ -733,6 +733,8 @@ const IC={
 };
 
 /* ====================== ribbon ====================== */
+const PENW_MIN=0.5,PENW_MAX=40;
+const PENSIZE=`<div class="psize"><div class="pvert"><input type="range" class="prange" min="${PENW_MIN}" max="${PENW_MAX}" step="0.5" aria-label="Ukuran pena" aria-orientation="vertical"></div><div class="pnum"><button class="pstep" data-a="peninc" title="Perbesar pena" aria-label="Perbesar pena">+</button><output class="pval"></output><button class="pstep" data-a="pendec" title="Perkecil pena" aria-label="Perkecil pena">−</button></div></div>`;
 const G=(n,b)=>`<div class="grp"><div class="gb">${b}</div><div class="gn">${n}</div></div>`;
 const fld=(l,c,x='')=>`<label class="fld${x}"><span>${l}</span>${c}</label>`;
 const opt=(a)=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
@@ -755,7 +757,7 @@ convert:
  G('Create',big('portfolio','Portfolio','portfolio')),
 review:
  G('Markup',big('select','Select','select',{t:1})+big('highlight','Highlight','hl',{t:1})+big('textbox','Text Box','textbox',{t:1})+big('callout','Call Out','callout',{t:1})+big('note','Add Note','note',{t:1})+`<div class="rows">${sm('strike','Cross Out','strike',{t:1})}${sm('underline','Underline','underline',{t:1})}${sm('replace','Replace','replace',{t:1})}</div>`)+
- G('Review Tools',big('stamp','Stamp','stamp',{dd:1})+big('shapes','Shapes','shapes',{dd:1})+big('drawing','Drawing','drawing',{dd:1})+`<div class="rows">${sm('addimage','Add Image','addimage',{dd:1})}${sm('measure','Measure','measure',{dd:1})}${sm('attach','Attach Files','attach')}</div>`)+
+ G('Review Tools',big('stamp','Stamp','stamp',{dd:1})+big('shapes','Shapes','shapes',{dd:1})+big('drawing','Drawing','drawing',{dd:1})+PENSIZE+`<div class="rows">${sm('addimage','Add Image','addimage',{dd:1})}${sm('measure','Measure','measure',{dd:1})}${sm('attach','Attach Files','attach')}</div>`)+
  G('Document',big('ocr','OCR','ocr',{x:1})+big('compare','Compare','compare'))+
  G('Comments',`<div class="rows">${sm('summarize','Summarize Comments','summ',{dd:1})}${sm('migrate','Migrate','migrate',{x:1})}${sm('hidecm','Hide Comments','hide')}</div>`),
 layout:
@@ -795,7 +797,7 @@ const PANDUAN={
  select:'Pilih objek atau sorot teks.',text:'Ketuk halaman lalu ketik teks baru.',sign:'Buat atau tempel tanda tangan.',create:'Buat PDF baru (kosong, dari gambar, atau teks).',combine:'Gabungkan beberapa PDF jadi satu.',
  toword:'Ubah ke dokumen Word.',toexcel:'Ubah ke lembar Excel.',topptx:'Ubah ke presentasi PowerPoint.',toimage:'Simpan halaman sebagai PNG atau JPEG.',pdfa:'Format arsip PDF/A.',torich:'Ubah ke Rich Text.',toplain:'Ambil teksnya saja.',extimg:'Ambil gambar dari dalam PDF.',portfolio:'Kemas beberapa berkas dalam satu PDF sebagai lampiran.',
  highlight:'Sorot teks. Sorot dulu atau ketuk tombol dulu.',textbox:'Tambah kotak teks.',callout:'Kotak teks dengan garis penunjuk.',note:'Tempel catatan di halaman.',strike:'Coret teks yang salah.',underline:'Garis bawahi teks.',replace:'Coret teks lalu tambahkan teks pengganti. Teks asli tidak berubah.',
- stamp:'Tempel stempel seperti DISETUJUI atau DRAF.',shapes:'Gambar persegi, elips, garis, atau panah dengan menyeret.',drawing:'Coret bebas dengan pena atau marker.',addimage:'Sisipkan gambar ke halaman.',measure:'Ukur jarak dengan menyeret.',attach:'Lampirkan berkas ke dalam PDF.',ocr:'Mengenali teks pada hasil scan.',compare:'Bandingkan teks dengan PDF lain.',summarize:'Buat ringkasan semua komentar.',migrate:'Pindahkan komentar.',hidecm:'Sembunyikan atau tampilkan komentar.',
+ stamp:'Tempel stempel seperti DISETUJUI atau DRAF.',shapes:'Gambar persegi, elips, garis, atau panah dengan menyeret.',drawing:'Coret bebas dengan pena atau marker. Ketuk lagi pena yang tersorot untuk berhenti.',addimage:'Sisipkan gambar ke halaman.',measure:'Ukur jarak dengan menyeret.',attach:'Lampirkan berkas ke dalam PDF.',ocr:'Mengenali teks pada hasil scan.',compare:'Bandingkan teks dengan PDF lain.',summarize:'Buat ringkasan semua komentar.',migrate:'Pindahkan komentar.',hidecm:'Sembunyikan atau tampilkan komentar.',
  insert:'Sisipkan halaman kosong, PDF, atau gambar.',rotate:'Putar halaman ini atau semua halaman.',del:'Hapus halaman ini atau halaman pilihan.',crop:'Pangkas area halaman.',extract:'Salin halaman pilihan menjadi PDF baru.',replpg:'Ganti halaman dengan halaman dari PDF lain.',splitdoc:'Pecah PDF jadi beberapa berkas (.zip).',
  hf:'Tambah header, footer, dan nomor halaman.',wm:'Tambah tanda air.',bates:'Beri nomor urut dokumen (Bates).',bm:'Atur penanda halaman.',lk:'Buat area tautan.',deskew:'Meluruskan hasil scan yang miring.',find:'Cari teks di dokumen.',addtools:'Atur alat favorit di Home.',
  markred:'Tandai teks atau area yang akan dihapus permanen.',redapply:'Terapkan semua tanda redaksi. Isinya hilang permanen.',redsearch:'Cari kata lalu tandai untuk diredaksi.',rmmeta:'Hapus data info berkas seperti penulis dan judul.',pwd:'Lindungi PDF dengan kata sandi.',
@@ -1033,6 +1035,14 @@ const CSS=`
 .pd .hll i.st::after{content:"";position:absolute;left:0;right:0;top:55%;border-top:calc(var(--s)*1.2px) solid var(--c,#d90000)}
 .pd .hll i.rd{background:rgba(217,0,0,.18);mix-blend-mode:normal;border-radius:0;outline:calc(var(--s)*1px) solid #d90000}
 .pd .desk.hidecm .cm{display:none}
+.pd .psize{display:flex;align-items:center;gap:2px;height:66px;padding:0 4px}
+.pd .pvert{position:relative;width:28px;height:64px;flex:none}
+.pd .prange{position:absolute;left:50%;top:50%;width:64px;height:28px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--acc);touch-action:none}
+.pd .pnum{display:flex;flex-direction:column;align-items:center;width:44px}
+.pd .pstep{width:32px;height:22px;padding:0;border:1px solid #bbb;border-radius:4px;background:#fff;font-size:15px;line-height:1;cursor:pointer}
+.pd .pval{height:22px;line-height:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pd .pmenu button.on{background:#d9d9d9;box-shadow:inset 0 0 0 2px var(--acc)}
+@media (pointer:coarse){.pd .psize{height:84px}.pd .pvert{width:32px;height:82px}.pd .prange{width:82px;height:32px}.pd .pstep{height:30px}.pd .pval{height:24px;line-height:24px}}
 .pd .t-textbox .tl,.pd .t-callout .tl,.pd .t-note .tl,.pd .t-stamp .tl,.pd .t-shape .tl,.pd .t-pen .tl,.pd .t-measure .tl,.pd .t-link .tl,.pd .t-redarea .tl{pointer-events:none}
 .pd .t-textbox,.pd .t-callout,.pd .t-note,.pd .t-stamp,.pd .t-shape,.pd .t-pen,.pd .t-measure,.pd .t-link,.pd .t-redarea{cursor:crosshair}
 .pd .t-shape .pg,.pd .t-pen .pg,.pd .t-measure .pg,.pd .t-link .pg,.pd .t-redarea .pg{touch-action:none;user-select:none}
@@ -1050,7 +1060,7 @@ function mount(root,opts={}){
   let zoom=100,S=4/3,autoFit=true,tool='select',dirty=false,pristine=false,cur=0,selId=null,idc=0,locked=false,io=null,ddBtn=null;
   let sign=store.get('sign',null),favs=store.get('favs',[]);
   let fq='',fm=[],fi=-1,ft=0;
-  let stampSel='DISETUJUI',shapeSel='rect',penSel='black',measureUnit='cm',linkMode='url',hidecm=false;
+  let stampSel='DISETUJUI',shapeSel='rect',penSel='black',penW=store.get('penw',{}),measureUnit='cm',linkMode='url',hidecm=false;
   let dragged=false,sel=[],editId=null,curEditDone=null,lastMain='home',ctxOn=false,edShown=false,quiet=false,author=store.get('author',''),defs=store.get('defs',{});
   const SELTOOL={highlight:'hl',underline:'ul',strike:'st',replace:'rp',redtext:'rd'};
   const TXT={text:{size:12,p:{}},textbox:{size:12,box:1,p:{box:'#444444',cm:true}},callout:{size:12,box:1,p:{box:'#c9a800',bg:'#fff59d',bw:1.2,lo:12,co:true,cm:true}},note:{size:11,bg:1,p:{bg:'#fdd835',box:'#c9a800',note:true,cm:true}}};
@@ -1290,12 +1300,32 @@ const XI={
     if(sel.length&&!pd.contains(document.activeElement))pd.focus({preventScroll:true}); /* agar Delete/Esc bekerja tanpa klik lagi */
     updCtx();
   }
+  const penCfg=()=>({...U.PENS[penSel],lw:penW[penSel]||U.PENS[penSel].lw});
+  /* samakan tampilan pengatur pena (di pita dan di bilah) dengan keadaan sekarang */
+  function updPen(){
+    const on=tool==='pen',P=penCfg();
+    pd.classList.toggle('penmode',on);
+    $$('.prange').forEach(r=>r.value=P.lw);
+    $$('.pval').forEach(o=>o.textContent=P.lw+' pt');
+    $$('[data-dd="drawing"]').forEach(b=>b.classList.toggle('on',on));
+  }
+  /* geser pita supaya Drawing dan pengatur ukurannya kelihatan di layar sempit */
+  function showPenGroup(){
+    if(tool!=='pen'||pd.classList.contains('rc')||$('[data-pane="review"]').hidden)return;
+    const rib=$('.rib'),r=rib.getBoundingClientRect(),a=$('[data-dd="drawing"]').getBoundingClientRect(),z=$('.rib .psize').getBoundingClientRect();
+    if(a.left<r.left||z.right>r.right)rib.scrollLeft+=a.left-r.left-Math.max(0,(r.width-(z.right-a.left))/2);
+  }
+  function setPenW(v){
+    v=Math.round(Math.max(PENW_MIN,Math.min(PENW_MAX,+v||0))*2)/2;
+    penW={...penW,[penSel]:v};store.set('penw',penW);updPen();
+  }
   function setTool(t){
     tool=t;desk.className='desk t-'+t+(hidecm?' hidecm':'');
     $$('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
     if(t!=='edit'&&t!=='select'&&!TXT[t])select(null);
     if(t!=='edit')hideHv();
     if(!SELTOOL[t]&&t!=='select')getSelection().removeAllRanges();
+    updPen();
   }
   function startEdit(el){
     if(curEditDone)curEditDone();
@@ -1572,7 +1602,7 @@ const XI={
     if(a.type==='tx'){updTx(el,a);return;}
     el.replaceWith(mkAnn(a));
   }
-  function showTab(n){const rc=pd.classList.contains('rc');$$('.tab[data-tab]').forEach(x=>x.classList.toggle('on',!rc&&x.dataset.tab===n));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==n);}
+  function showTab(n){const rc=pd.classList.contains('rc');$$('.tab[data-tab]').forEach(x=>x.classList.toggle('on',!rc&&x.dataset.tab===n));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==n);updPen();showPenGroup();}
   const HEX=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v.toLowerCase():null;
   const clampN=(v,a,b)=>Math.max(a,Math.min(b,+v));
   function ppTargets(){const ed=editId&&annots.find(a=>a.id===editId);return ed?[ed]:selA().filter(a=>a.type!=='tb');}
@@ -1734,7 +1764,7 @@ const XI={
     const[x0,y0]=[cl(pt(e,pgEl)[0],pw),cl(pt(e,pgEl)[1],ph)];
     let x1=x0,y1=y0,tmp=null;const pts=[[x0,y0]];
     const build=()=>{
-      if(t==='pen')return U.normDr(pts,U.PENS[penSel],i);
+      if(t==='pen')return U.normDr(pts,penCfg(),i);
       const x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.max(1,Math.abs(x1-x0)),h=Math.max(1,Math.abs(y1-y0)),base={page:i,x,y,w,h,fx:x1<x0,fy:y1<y0};
       if(t==='shape')return{type:'sh',shape:shapeSel,color:'#d90000',lw:2,cm:true,...(defs[shapeSel]||{}),...base};
       if(t==='measure')return{type:'sh',shape:'measure',unit:measureUnit,color:'#0b6bcb',lw:1.5,cm:true,...(defs.measure||{}),...base};
@@ -1752,7 +1782,7 @@ const XI={
       desk.removeEventListener('pointermove',mv);desk.removeEventListener('pointerup',fin);desk.removeEventListener('pointercancel',fin);
       if(tmp)tmp.remove();
       const tiny=Math.abs(x1-x0)<3&&Math.abs(y1-y0)<3;
-      if(t==='pen'){if(pts.length<2)pts.push([x0+.01,y0]);addAnn(U.normDr(pts,U.PENS[penSel],i));push();return;}
+      if(t==='pen'){if(pts.length<2)pts.push([x0+.01,y0]);addAnn(U.normDr(pts,penCfg(),i));push();return;}
       if(tiny&&(t==='measure'||t==='link'||t==='redarea'||(t==='shape'&&(shapeSel==='line'||shapeSel==='arrow'))))return;
       const o=build();
       if(t==='redarea'){addAnn({type:'hl',kind:'rd',page:i,rects:[{x:o.x,y:o.y,w:o.w,h:o.h}]});push();return;}
@@ -1880,6 +1910,7 @@ const XI={
     const iconOnly=key==='shapes'||key==='drawing';
     if(iconOnly)m.style.cssText='display:flex;min-width:0;padding:2px';
     m.innerHTML=items.map(it=>it==='-'?'<hr>':`<button data-a="${it[1].split(':')[0]}" data-v="${it[1].split(':')[1]??''}"${iconOnly?` title="${esc(it[0])}" aria-label="${esc(it[0])}" style="width:44px;height:40px;padding:0"`:''}>${DDICO[it[1]]||''}${iconOnly?'':esc(it[0])}</button>`).join('');
+    if(key==='drawing'&&tool==='pen'){const c=m.querySelector(`[data-v="${penSel}"]`);if(c){c.classList.add('on');c.setAttribute('aria-pressed','true');c.title+=' (ketuk lagi untuk berhenti)';}}
     pd.appendChild(m);
     const b=btn.getBoundingClientRect(),p=pd.getBoundingClientRect();
     m.style.left=Math.max(0,Math.min(b.left-p.left,p.width-m.offsetWidth-4))+'px';m.style.top=(b.bottom-p.top)+'px';
@@ -1939,7 +1970,7 @@ const XI={
   async function closeDoc(id){
     const d=D.list.find(x=>x.id===id);if(!d)return;
     const isA=id===D.active,nm=isA?name:d.name;
-    if((isA?dirty:d.dirty)&&!confirm('"'+nm+'" punya perubahan yang belum disimpan. Tutup tanpa menyimpan?'))return;
+    if(!await window.askClose({type:'pdf',name:nm,dirty:!!(isA?dirty:d.dirty)}))return;
     const i=D.list.indexOf(d);D.list.splice(i,1);
     if(!isA){renderList();return;}
     if(!D.list.length){D.active=null;menu.hidden=true;opts.onHome&&opts.onHome();return;}
@@ -2197,7 +2228,10 @@ const XI={
     /* --- Review --- */
     stamp(v){stampSel=v;setTool('stamp');toast('Klik di halaman untuk menempatkan stempel');},
     shape(v){shapeSel=v;setTool('shape');toast('Seret di halaman untuk menggambar');},
-    pen(v){penSel=v;setTool('pen');toast('Gambar dengan mouse atau jari');},
+    pen(v){const was=tool==='pen';if(was&&v===penSel){acts.penstop();return;}penSel=v;setTool('pen');showPenGroup();if(!was)toast('Gambar dengan mouse atau jari. Ketuk lagi pena yang tersorot untuk berhenti.');},
+    penstop(){if(tool!=='pen')return;setTool('select');toast('Mode menggambar dihentikan');},
+    pendec(){const w=penCfg().lw;setPenW(w-(w>10?2:w>3?1:0.5));},
+    peninc(){const w=penCfg().lw;setPenW(w+(w>=10?2:w>=3?1:0.5));},
     measure(v){measureUnit=v;setTool('measure');toast('Seret dari titik awal ke titik akhir');},
     link(v){linkMode=v;setTool('link');toast('Seret di halaman untuk membuat area tautan');},
     async addimg(){if(!needDoc())return;const f=(await pickFiles('image/*'))[0];if(!f)return;try{placeCenter(await blobToPng(f));}catch(e){toast('Gagal memuat gambar');}},
@@ -2507,7 +2541,7 @@ const XI={
     const t=e.target.closest('[data-tab]');
     if(t){
       const small=matchMedia('(max-width:700px),(max-height:500px)').matches;
-      if(small&&t.classList.contains('on')&&!pd.classList.contains('rc')){pd.classList.add('rc');t.classList.remove('on');return;}  /* ketuk tab aktif = ciutkan pita */
+      if(small&&t.classList.contains('on')&&!pd.classList.contains('rc')){pd.classList.add('rc');t.classList.remove('on');updPen();return;}  /* ketuk tab aktif = ciutkan pita */
       pd.classList.remove('rc');
       if(!t.classList.contains('ctx'))lastMain=t.dataset.tab;showTab(t.dataset.tab);return;}
     const tb=e.target.closest('[data-t]');
@@ -2515,6 +2549,8 @@ const XI={
     const b=e.target.closest('[data-a]');
     if(b&&acts[b.dataset.a])acts[b.dataset.a](b.dataset.v||undefined);
   });
+  pd.addEventListener('penstop',()=>acts.penstop()); /* tombol Back Android */
+  pd.addEventListener('input',e=>{if(e.target.classList.contains('prange'))setPenW(e.target.value);});
   $('.zs').oninput=e=>{autoFit=false;setZoom(+e.target.value);};
   $('.pi').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=Math.max(1,Math.min(pages.length,parseInt(e.target.value)||1));goto(v-1);}});
   pd.addEventListener('keydown',e=>{
