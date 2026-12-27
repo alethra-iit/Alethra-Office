@@ -32,15 +32,15 @@ const CSS=`.cdlg{position:fixed;inset:0;z-index:1000;display:flex;align-items:ce
 .cdlg .cd-box{width:min(404px,97vw);max-height:94%;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0;border:1px solid #999;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
 .cdlg .cd-hd{flex:none;display:flex;align-items:center;background:#f3f6fb;padding:4px 4px 4px 12px;font-size:14px}
 .cdlg .cd-hd span{flex:1}.cdlg .cd-hd button{width:40px;height:34px;border:0;background:none;font-size:18px;color:#111;cursor:pointer}
-.cdlg .cd-bd{display:flex;gap:10px;padding:8px 10px 12px;flex:0 1 auto;min-height:0;height:66vh;overflow:auto;overscroll-behavior:contain}
+.cdlg .cd-bd{display:flex;gap:10px;padding:8px 10px 12px;flex:0 1 auto;min-height:0;max-height:66vh;overflow:auto;overscroll-behavior:contain}
 .cdlg .cd-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:10px;border-top:1px solid #ccc}
-.cdlg .cd-lf{flex:1;min-width:0;display:flex;flex-direction:column}
+.cdlg .cd-lf{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
 .cdlg .cd-tabs{display:flex;gap:2px;padding-left:2px;position:sticky;top:-8px;z-index:2;background:#f0f0f0;padding-top:8px;margin-top:-8px}
 .cdlg .cd-lf{align-self:flex-start;min-height:100%}.cdlg .cd-rt{align-self:stretch}
 .cdlg .cd-tabs button{height:32px;padding:0 14px;border:1px solid #ddd;border-bottom:0;background:#eee;color:#111;font-size:13px;cursor:pointer}
 .cdlg .cd-tabs button.on{background:#fff;font-weight:600}
-.cdlg .cd-pn{flex:1;min-height:332px;background:#fff;border:1px solid #ddd;padding:8px}
-.cdlg .cd-pn[hidden]{display:none}
+.cdlg .cd-pn{grid-area:2/1;min-height:332px;background:#fff;border:1px solid #ddd;padding:8px}
+.cdlg .cd-pn[hidden]{display:block!important;visibility:hidden}
 .cdlg .cd-pn>p{padding-bottom:6px}
 .cdlg svg polygon[data-c="#ffffff"]{stroke:#ddd}.cdlg svg{display:block;width:100%;height:auto}.cdlg svg polygon{cursor:pointer}.cdlg svg .cd-sel polygon{pointer-events:none;fill:none}
 .cdlg .cd-sp{display:flex;gap:10px;height:150px;margin-bottom:8px}

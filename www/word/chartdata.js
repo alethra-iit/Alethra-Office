@@ -110,7 +110,7 @@ function select(img,apply,ok,dlg,toast){
     const n={...c,d:text(M),hs:[...hs],hc:[...hc]};if(shape){delete n.sc;delete n.ser;}
     if(!ok(n)){toast('Pilih minimal satu seri dan kategori yang berisi angka');return false;}
     if(img.isConnected)apply(img,n);});
-  q(d,'.dg').classList.add('sdg');
+  q(d,'.dg').classList.add('sdg','tetap');
   const list=(sel,names,hidden,key,cur)=>{q(d,sel).innerHTML=names.map((n,i)=>`<div class="sdi${i===cur?' cur':''}" data-${key}="${i}"><input type="checkbox"${hidden.has(i)?'':' checked'} aria-label="Tampilkan ${escH(n)}"><span>${escH(n)}</span></div>`).join('');};
   const draw=()=>{si=Math.max(0,Math.min(si,ns()-1));
     q(d,'.sdr input').value=`=Sheet1!$A$1:$${L[ns()]||'?'}$${M.length}`;
@@ -120,7 +120,7 @@ function select(img,apply,ok,dlg,toast){
   const order=o=>{M=M.map(r=>[r[0],...o.map(i=>r[i+1])]);hs=new Set(o.map((v,i)=>hs.has(v)?i:-1).filter(i=>i>=0));shape=true;};
   const series=add=>{const j=add?ns()+1:si+1;
     const s=dlg(add?'Tambah Seri':'Edit Seri',`<label class="snl">Nama seri <input type="text" class="sn" value="${escH(add?'Seri '+j:M[0][j])}"></label><p>Nilai, satu baris per kategori</p><textarea class="sv" rows="${Math.min(8,Math.max(3,nc()))}">${escH(M.slice(1).map(r=>add?'':show(r[j],1,1)).join('\n'))}</textarea>`,()=>{
-      const v=q(s,'.sv').value.split('\n');M.forEach((r,i)=>r[j]=i?num(v[i-1]||''):clean(q(s,'.sn').value));if(add){si=j-1;shape=true;}draw();});};
+      const v=q(s,'.sv').value.split('\n');M.forEach((r,i)=>r[j]=i?num(v[i-1]||''):clean(q(s,'.sn').value));if(add){si=j-1;shape=true;}draw();});q(s,'.dg').classList.add('tetap');};
   d.addEventListener('click',e=>{const b=e.target.closest('[data-s]'),it=e.target.closest('.sdi');
     if(it){const box=e.target.tagName==='INPUT';if(it.dataset.i!==undefined){si=+it.dataset.i;if(box)hs[e.target.checked?'delete':'add'](si);}else if(box)hc[e.target.checked?'delete':'add'](+it.dataset.k);draw();return;}
     if(!b)return;const a=b.dataset.s,o=[...Array(ns()).keys()];
@@ -130,7 +130,7 @@ function select(img,apply,ok,dlg,toast){
     else if(a==='up'||a==='down'){const t=si+(a==='up'?-1:1);[o[si],o[t]]=[o[t],o[si]];order(o);si=t;}
     else if(a==='cat'){const s=dlg('Label Sumbu',`<p>Satu label per baris, paling banyak ${MC}</p><textarea class="sv" rows="6">${escH(M.slice(1).map(r=>r[0]).join('\n'))}</textarea>`,()=>{
       const v=q(s,'.sv').value.replace(/\n+$/,'').split('\n').slice(0,MC);if(v.length!==nc())shape=true;
-      M=[M[0],...v.map((n,i)=>{const r=M[i+1]?M[i+1].slice():Array(M[0].length).fill('');r[0]=clean(n);return r;})];draw();});return;}
+      M=[M[0],...v.map((n,i)=>{const r=M[i+1]?M[i+1].slice():Array(M[0].length).fill('');r[0]=clean(n);return r;})];draw();});q(s,'.dg').classList.add('tetap');return;}
     draw();});
   draw();
 }

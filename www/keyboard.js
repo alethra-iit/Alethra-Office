@@ -27,6 +27,13 @@ const onDown=e=>{
 };
 document.addEventListener('pointerdown',onDown,true);
 const focus=HTMLElement.prototype.focus;
+/* tutup keyboard tanpa kehilangan kursor atau teks yang diblok (dipakai saat dropdown dibuka) */
+window.kbHide=()=>{
+  const el=document.activeElement;if(!el||!el.matches(FIELD)||!kbOpen())return;
+  const s=getSelection(),r=el.isContentEditable&&s.rangeCount?s.getRangeAt(0).cloneRange():null;
+  allow=false;mute(el);el.blur();focus.call(el,{preventScroll:true});
+  if(r){s.removeAllRanges();s.addRange(r);}
+};
 HTMLElement.prototype.focus=function(o){
   if(this.matches(FIELD)){if(allow)unmute(this);else if(inEditor()&&!kbOpen())mute(this);}
   return focus.call(this,o);

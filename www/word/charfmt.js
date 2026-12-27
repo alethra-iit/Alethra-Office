@@ -19,10 +19,11 @@ ${Object.keys(PATH).map(k=>`.enc[data-enc=${k}]::before{-webkit-mask:${mask(k)} 
 .cshd{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 ruby>rt{line-height:1;-webkit-user-select:none;user-select:none}
 .chdlg{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:8px}
-.chbox{background:#fff;color:#222;border:1px solid #2b579a;box-shadow:0 6px 24px rgba(0,0,0,.3);width:340px;max-width:100%;max-height:100%;overflow:auto;padding:12px;font:13px "Segoe UI",system-ui,sans-serif;white-space:normal}
+.chbox{background:#fff;color:#222;border:1px solid #2b579a;box-shadow:0 6px 24px rgba(0,0,0,.3);width:340px;max-width:100%;max-height:94%;display:flex;flex-direction:column;overflow:hidden;padding:12px;font:13px "Segoe UI",system-ui,sans-serif;white-space:normal}
 .chbox h4{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .chbox h4 button{border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#444;padding:0 2px}
 .chbox.wide{width:520px}
+.chbox>h4,.chbox>.act{flex:none}.chbox>.chb{flex:0 1 auto;min-height:0;max-height:66vh;overflow:auto;overscroll-behavior:contain}
 .chbox .pg{display:flex;gap:10px}.chbox .pg>div:first-child{flex:1;min-width:0}
 .chbox .side{display:flex;flex-direction:column;gap:6px;padding-top:20px}
 .chbox .side button{height:28px;border:1px solid #bbb;background:#f3f3f3;font:inherit;color:#222;cursor:pointer;padding:0 8px;white-space:nowrap}.chbox .side button:disabled{opacity:.45;cursor:default}
@@ -36,7 +37,7 @@ ruby>rt{line-height:1;-webkit-user-select:none;user-select:none}
 @media(max-width:480px){.chbox .pg{flex-direction:column}.chbox .side{flex-direction:row;flex-wrap:wrap;padding:0}.chbox .fm{grid-template-columns:1fr}}
 .chbox label{display:flex;align-items:center;gap:8px;margin:6px 0}.chbox label>b{font-weight:400;width:92px;flex:none;overflow-wrap:anywhere}
 .chbox input:not([type=radio]),.chbox select{flex:1;min-width:0;height:30px;border:1px solid #bbb;padding:0 6px;font:inherit;background:#fff;color:#222}
-.chbox .opt{display:flex;gap:6px;margin:4px 0 10px}.chbox .opt label{flex:1 1 0;min-width:0;overflow-wrap:anywhere;flex-direction:column;gap:4px;border:1px solid #ccc;padding:6px 2px;margin:0;text-align:center;cursor:pointer;font-size:12px}
+.chbox div.opt{display:flex;gap:6px;margin:4px 0 10px;width:auto;height:auto;align-self:stretch;place-items:normal;color:inherit;cursor:auto}.chbox .opt label{flex:1 1 0;min-width:0;overflow-wrap:anywhere;flex-direction:column;gap:4px;border:1px solid #ccc;padding:6px 2px;margin:0;text-align:center;cursor:pointer;font-size:12px}
 .chbox .opt label:has(:checked){border-color:#2b579a;background:#dce8f7}.chbox .opt input{position:absolute;opacity:0}
 .chbox .opt .pv{font-size:22px;width:100%;height:40px;display:flex;align-items:center;justify-content:center}
 .chbox .act{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}.chbox .act button{min-width:72px;height:30px;border:1px solid #bbb;background:#f3f3f3;cursor:pointer;font:inherit;color:#222}
@@ -53,7 +54,7 @@ const rubyHTML=(base,text,al,pt,font,off)=>{const a=RAL.find(x=>x[0]===al)||RAL[
 /* dialog kecil di dalam editor */
 function dialog(host,title,body,ok,clear){
   const d=document.createElement('div');d.className='chdlg';
-  d.innerHTML=`<div class="chbox" role="dialog" aria-label="${title}"><h4>${title}<button data-no aria-label="Tutup">×</button></h4>${body}<div class="act">${clear?'<button data-clear>Hapus</button>':''}<button data-no>Batal</button><button data-ok>OK</button></div></div>`;
+  d.innerHTML=`<div class="chbox" role="dialog" aria-label="${title}"><h4>${title}<button data-no aria-label="Tutup">×</button></h4><div class="chb">${body}</div><div class="act">${clear?'<button data-clear>Hapus</button>':''}<button data-no>Batal</button><button data-ok>OK</button></div></div>`;
   const close=()=>d.remove();
   d.addEventListener('click',e=>{const t=e.target.closest('button');if(e.target===d||(t&&t.hasAttribute('data-no')))return close();
     if(t&&t.hasAttribute('data-ok')){ok(d);close();}else if(t&&t.hasAttribute('data-clear')){clear();close();}});

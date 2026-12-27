@@ -1090,6 +1090,7 @@ function openDialog(o){
   const ov=document.createElement('div');ov.className='ov';
   const sw=(arr,k)=>`<div class="gr">${arr.map(c=>`<button type="button" data-k="${k}" data-c="${c}" style="background:#${c}" title="#${c}"></button>`).join('')}</div>`;
   ov.innerHTML=`<div class="dg eqdg"><h3>${xe(o.title||'Rumus')}</h3>
+<div class="popb">
 <div class="eqpv"></div>
 <textarea class="eqtx" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Ketik rumus (LaTeX), atau ketuk tombol di bawah, mis. \\frac{a}{b}"></textarea>
 ${o.note?`<div class="eqnote">${xe(o.note)}</div>`:''}
@@ -1108,8 +1109,10 @@ ${o.note?`<div class="eqnote">${xe(o.note)}</div>`:''}
 <div class="eqtabs">${Object.keys(PAL).map((k,i)=>`<button type="button" data-g="${k}"${i?'':' class="on"'}>${PAL[k][0]}</button>`).join('')}<button type="button" data-g="e">Contoh</button></div>
 <div class="eqpal"></div>
 <div class="eqmode"><label><input type="radio" name="eqm" value="i"> Sebaris (dalam teks)</label><label><input type="radio" name="eqm" value="b"> Blok (di tengah)</label></div>
+</div>
 <div class="dbt"><button type="button" class="x">Batal</button><button type="button" class="ok">${xe(o.okText||'Sisipkan')}</button></div></div>`;
   o.host.appendChild(ov);
+  setTimeout(()=>window.WordSamaTab&&window.WordSamaTab(ov));
   const $=s=>ov.querySelector(s),ta=$('.eqtx'),pv=$('.eqpv'),pal=$('.eqpal'),okb=$('.ok'),swp=$('.eqsw');
   const rad=v=>ov.querySelector(`input[name=eqm][value=${v}]`);
   ta.value=o.tex||'';rad(o.display?'b':'i').checked=true;

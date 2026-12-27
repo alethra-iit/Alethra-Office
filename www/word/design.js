@@ -36,7 +36,7 @@ const dark=(h,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*k).to
 const e=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 
 window.WordDesignMenu=function(x){
-  const{D,apply,open,close,dlg,store,paper,root,toast,sets,card,border}=x;
+  const{D,apply,open,close,dlg,dlgTetap,store,paper,root,toast,sets,card,border}=x;
   const colors=()=>[...COL,...store.get('dcol',[])],fonts=()=>[...FNT,...store.get('dfont',[])];
   const item=(k,t,ic)=>`<div class="mi" data-k="${k}">${ic?`<i class="dmi">${ic}</i>`:''}<span>${t}</span></div>`;
   const head=t=>`<div class="dmh">${t}</div>`,grid=(n,w,h)=>`<div class="dmg" style="grid-template-columns:repeat(${n},minmax(0,${w}px))">${h}</div>`;
@@ -47,7 +47,7 @@ window.WordDesignMenu=function(x){
   const useTheme=(c,f,ex)=>apply({clr:c,hc:dark(c[4],.8),h:f.h,b:f.b,...ex});
   const wmSet=(t,diag)=>{delete paper.dataset.wm;paper.classList.remove('wmpic');['--wmf','--wmc','--wmo','--wmi','--wmk','--wmfl'].forEach(v=>paper.style.removeProperty(v));paper.classList.toggle('wm',!!t);if(!t)return;const s=paper.style;s.setProperty('--wmt',JSON.stringify(t));s.setProperty('--wmr',diag?'-45deg':'0deg');s.setProperty('--wms',Math.round(Math.min(140,760/(t.length*.6)))+'px');};
   const colorDlg=()=>{const cur=D.clr||COL[0].c,L=['Teks/Latar - Gelap 1','Teks/Latar - Terang 1','Teks/Latar - Gelap 2','Teks/Latar - Terang 2','Aksen 1','Aksen 2','Aksen 3','Aksen 4','Aksen 5','Aksen 6','Hyperlink','Hyperlink yang Diikuti'];
-    const d=dlg('Buat Warna Tema Baru',`<div class="dmd"><fieldset><legend>Warna tema</legend>${L.map((l,i)=>`<label class="cr">${l}<input type="color" data-i="${i}" value="${cur[i]}"></label>`).join('')}</fieldset><fieldset><legend>Contoh</legend><div class="smp"></div></fieldset></div><label>Nama: <input type="text" class="nm" value="Kustom ${store.get('dcol',[]).length+1}"></label><button type="button" class="rs">Atur Ulang</button>`,
+    const d=dlgTetap('Buat Warna Tema Baru',`<div class="dmd"><fieldset><legend>Warna tema</legend>${L.map((l,i)=>`<label class="cr">${l}<input type="color" data-i="${i}" value="${cur[i]}"></label>`).join('')}</fieldset><fieldset><legend>Contoh</legend><div class="smp"></div></fieldset></div><label>Nama: <input type="text" class="nm" value="Kustom ${store.get('dcol',[]).length+1}"></label><button type="button" class="rs">Atur Ulang</button>`,
       d=>{const n=d.querySelector('.nm').value.trim()||'Kustom',c=get();store.set('dcol',[...store.get('dcol',[]).filter(v=>v.n!==n),{n,c}]);setColor(c);},'Simpan');
     const inp=[...d.querySelectorAll('[data-i]')],get=()=>inp.map(i=>i.value);
     const draw=()=>{const c=get(),side=(bg,fg)=>`<div style="background:${bg};color:${fg}"><b>Teks</b><span class="sh" style="background:${c[4]}"></span><span class="br">${c.slice(4,10).map((v,i)=>`<i style="background:${v};height:${[14,28,40,32,24,12][i]}px"></i>`).join('')}</span><u style="color:${c[10]}">Hyperlink</u><u style="color:${c[11]}">Hyperlink</u></div>`;
@@ -55,7 +55,7 @@ window.WordDesignMenu=function(x){
     inp.forEach(i=>i.oninput=draw);d.querySelector('.rs').onclick=()=>{inp.forEach((i,k)=>i.value=cur[k]);draw();};draw();};
   const fontDlg=()=>{const list=[...new Set(FNT.flatMap(f=>[f.h,f.b]))].sort(),asian=['','SimSun','Microsoft YaHei','MS Mincho','Malgun Gothic'];
     const sel=(c,l,v)=>`<select class="${c}">${l.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select>`;
-    const d=dlg('Buat Font Tema Baru',`<fieldset><legend>Teks Latin</legend><div class="dmd"><div><label>Font judul (Latin): ${sel('fh',list,D.h)}</label><label>Font isi (Latin): ${sel('fb',list,D.b)}</label></div><div class="smf l"><h4>Judul</h4><p>Teks isi teks isi teks isi. Teks isi teks isi.</p></div></div></fieldset><fieldset><legend>Teks Asia Timur</legend><div class="dmd"><div><label>Font judul (Asia): ${sel('ah',asian,D.ah)}</label><label>Font isi (Asia): ${sel('ab',asian,D.ab)}</label></div><div class="smf a"><h4>标题</h4><p>正文文本正文文本。正文文本正文文本。</p></div></div></fieldset><label>Nama: <input type="text" class="nm" value="Kustom ${store.get('dfont',[]).length+1}"></label>`,
+    const d=dlgTetap('Buat Font Tema Baru',`<fieldset><legend>Teks Latin</legend><div class="dmd"><div><label>Font judul (Latin): ${sel('fh',list,D.h)}</label><label>Font isi (Latin): ${sel('fb',list,D.b)}</label></div><div class="smf l"><h4>Judul</h4><p>Teks isi teks isi teks isi. Teks isi teks isi.</p></div></div></fieldset><fieldset><legend>Teks Asia Timur</legend><div class="dmd"><div><label>Font judul (Asia): ${sel('ah',asian,D.ah)}</label><label>Font isi (Asia): ${sel('ab',asian,D.ab)}</label></div><div class="smf a"><h4>标题</h4><p>正文文本正文文本。正文文本正文文本。</p></div></div></fieldset><label>Nama: <input type="text" class="nm" value="Kustom ${store.get('dfont',[]).length+1}"></label>`,
       d=>{const v=c=>d.querySelector('.'+c).value,n=v('nm').trim()||'Kustom',f={n,h:v('fh'),b:v('fb')};store.set('dfont',[...store.get('dfont',[]).filter(o=>o.n!==n),f]);apply({h:f.h,b:f.b,ah:v('ah'),ab:v('ab')});},'Simpan');
     const draw=()=>{const v=c=>d.querySelector('.'+c).value;[['.l','fh','fb'],['.a','ah','ab']].forEach(([s,h,b])=>{d.querySelector(s+' h4').style.fontFamily=v(h);d.querySelector(s+' p').style.fontFamily=v(b);});};
     d.querySelectorAll('select').forEach(s=>s.onchange=draw);draw();};
@@ -80,7 +80,7 @@ window.WordDesignMenu=function(x){
 <h4>Posisi Paragraf</h4><div class="mr">${num('left','Kiri (cm)',o.left||0,.1)}${sel('sp','Khusus',[['','(tidak ada)'],['first','Baris pertama'],['hang','Menggantung']],o.sp||'')}${num('by','Sebesar (cm)',o.by||1.27,.1)}</div><div class="mr">${num('right','Kanan (cm)',o.right||0,.1)}${sel('align','Perataan',[['left','Kiri'],['center','Tengah'],['right','Kanan'],['justify','Rata kiri-kanan']],o.align||'left')}</div>
 <h4>Spasi Paragraf</h4><div class="mr">${num('before','Sebelum (pt)',o.before||0)}${sel('ln','Spasi baris',[[1,'Tunggal'],[1.5,'1,5 baris'],[2,'Ganda'],['m','Kelipatan']],lk)}${num('at','Sebesar',lh,.05,.8)}</div><div class="mr">${num('after','Sesudah (pt)',D.ps)}</div></div>
 <div class="mr"><label class="ck"><input type="radio" name="scope" checked>Hanya di dokumen ini</label><label class="ck"><input type="radio" name="scope" data-f="tpl">Dokumen baru dari templat ini</label></div><div class="mr">${bt('imp','Impor')}${bt('exp','Ekspor')}</div>`,()=>ok(),'OK');
-    d.querySelector('.dg').classList.add('mst');
+    d.querySelector('.dg').classList.add('mst','tetap');
     const q=s=>d.querySelector(s),f=k=>q(`[data-f="${k}"]`);
     let tab=3,pick=new Set([0]),sort='rec',only=false;
     const order=()=>sty.map((_,i)=>i).filter(i=>!only||L(i).show===1).sort((a,b)=>sort==='abc'?sty[a][0].localeCompare(sty[b][0]):L(a).pri-L(b).pri||a-b);
@@ -93,8 +93,10 @@ window.WordDesignMenu=function(x){
       if(tab===0){const i=[...pick][0]??0,c=M.sty[i]||{};q('.pvt').textContent='Pratinjau '+sty[i][0];q('.pv').textContent=c.font||'+Body';q('.pv').style.cssText=css(i);
         q('.ds').textContent=`Font: ${c.font||'+Body ('+D.b+')'}, ${c.size||f('size').value} pt. Spasi baris: ${f('at').value}. Sesudah: ${f('after').value} pt.`;}
     };
+    /* judul & tombol diam, isi maks. 66% tinggi layar */
+    const dlgT=(...a)=>{const d=dlg(...a);d.querySelector('.dg').classList.add('tetap');return d;};
     const edit=(title,i)=>{const c=i===null?{}:M.sty[i]||{},own=store.get('mystyles',[]);
-      dlg(title,(i===null?`<label>Nama gaya <input type="text" class="nm" value="Gaya ${own.length+1}"></label>`:'')+`<label>Font <select class="a">${opt(F,c.font||'+Body')}</select></label><label>Ukuran (pt) <input type="number" class="b" min="1" value="${c.size||''}"></label><label>Warna <input type="color" class="c" value="${c.color||'#000000'}"></label><label>Tebal <input type="checkbox" class="t"${c.bold?' checked':''}></label>`,v=>{const g=k=>v.querySelector(k),n={font:g('.a').value==='+Body'?'':g('.a').value,size:+g('.b').value||0,color:g('.c').value==='#000000'?'':g('.c').value,bold:g('.t').checked};
+      dlgT(title,(i===null?`<label>Nama gaya <input type="text" class="nm" value="Gaya ${own.length+1}"></label>`:'')+`<label>Font <select class="a">${opt(F,c.font||'+Body')}</select></label><label>Ukuran (pt) <input type="number" class="b" min="1" value="${c.size||''}"></label><label>Warna <input type="color" class="c" value="${c.color||'#000000'}"></label><label>Tebal <input type="checkbox" class="t"${c.bold?' checked':''}></label>`,v=>{const g=k=>v.querySelector(k),n={font:g('.a').value==='+Body'?'':g('.a').value,size:+g('.b').value||0,color:g('.c').value==='#000000'?'':g('.c').value,bold:g('.t').checked};
         if(i!==null)M.sty[i]=n;else{M.sty.tmp=n;store.set('mystyles',[...own,{name:g('.nm').value.trim()||'Gaya '+(own.length+1),css:css('tmp')}]);delete M.sty.tmp;toast('Gaya tersimpan di galeri Gaya');}draw();});};
     const act=a=>{const P=[...pick],all=order();
       if(a==='all'||a==='built')pick=new Set(all);
@@ -107,7 +109,7 @@ window.WordDesignMenu=function(x){
       else if(a==='mod')edit('Ubah Gaya',P[0]??0);
       else if(a==='new')edit('Buat Gaya Baru',null);
       else if(a==='del'){const own=store.get('mystyles',[]);if(!own.length)return toast('Gaya bawaan tidak bisa dihapus, dan belum ada gaya buatan sendiri');
-        dlg('Hapus Gaya',`<label>Gaya buatan sendiri<select class="a">${own.map((s,i)=>`<option value="${i}">${e(s.name)}</option>`).join('')}</select></label>`,v=>{store.set('mystyles',own.filter((_,i)=>i!==+v.querySelector('.a').value));toast('Gaya dihapus');},'Hapus');}
+        dlgT('Hapus Gaya',`<label>Gaya buatan sendiri<select class="a">${own.map((s,i)=>`<option value="${i}">${e(s.name)}</option>`).join('')}</select></label>`,v=>{store.set('mystyles',own.filter((_,i)=>i!==+v.querySelector('.a').value));toast('Gaya dihapus');},'Hapus');}
       else if(a==='exp'){const u=document.createElement('a');u.href=URL.createObjectURL(new Blob([JSON.stringify(M)],{type:'application/json'}));u.download='kelola-gaya.json';u.click();}
       else if(a==='imp'){const n=document.createElement('input');n.type='file';n.accept='.json';n.onchange=()=>n.files[0].text().then(t=>{const v=JSON.parse(t);if(!v.def||!v.sty||!v.list)throw 0;d.remove();D.mg=v;manage();}).catch(()=>toast('Berkas tidak valid'));n.click();}
       draw();};
@@ -169,7 +171,7 @@ window.WordDesignMenu=function(x){
 <div data-pg="2"><div class="pg8">${PT.map((_,i)=>`<button type="button" data-pt="${i}" title="Pola ${i+1}"></button>`).join('')}</div><span class="nm2"></span><div class="mr">${inp('fg','Latar depan','color')}${inp('bg','Latar belakang','color')}</div></div>
 <div data-pg="3"><div class="pic"></div><span class="nm2"></span><div class="mr"><button type="button" data-file="pic">Pilih Gambar…</button><label class="ck"><input type="checkbox" data-f="lock" checked>Kunci rasio aspek gambar</label></div></div>
 <div class="mr"><label class="ck off"><input type="checkbox" disabled>Putar efek isian mengikuti bentuk</label><div class="smpw">Contoh:<div class="smpf"></div></div></div>`,()=>{const v=value();if(!v)return false;paper.style.background=v;paper.querySelector('.page').dispatchEvent(new Event('input',{bubbles:true}));},'OK');
-    d.querySelector('.dg').classList.add('mst','fx');
+    d.querySelector('.dg').classList.add('mst','fx','tetap');
     const q=a=>d.querySelector(a),all=a=>d.querySelectorAll(a);let custom='';
     const draw=()=>{all('[data-pg]').forEach(g=>g.hidden=+g.dataset.pg!==S.tab);all('[data-tb]').forEach(b=>b.classList.toggle('on',+b.dataset.tb===S.tab));
       const vis={c1:S.mode!=='pre',c2:S.mode==='two',dark:S.mode==='one',pre:S.mode==='pre'};for(const k in vis)q(`[data-w=${k}]`).style.display=vis[k]?'':'none';
@@ -224,11 +226,11 @@ ${radio('mode','text','Watermark teks')}
       if(k==='t'){const t=THM[i];useTheme((COL[t[1]]||COL[0]).c,FNT[t[2]],{efx:0});}
       else if(k==='m')apply(mine[i].d);
       else if(k==='reset')useTheme(COL[0].c,FNT[0],{efx:0,ss:0,ps:8,lh:1.08});
-      else if(k==='save')dlg('Simpan Tema Saat Ini',`<label>Nama: <input type="text" class="nm" value="Tema Saya"></label>`,d=>{const n=d.querySelector('.nm').value.trim()||'Tema Saya',v={...D};store.set('dthm',[...mine.filter(m=>m.n!==n),{n,d:v}]);const u=document.createElement('a');u.href=URL.createObjectURL(new Blob([JSON.stringify(v)],{type:'application/json'}));u.download=n+'.json';u.click();},'Simpan');
+      else if(k==='save')dlgTetap('Simpan Tema Saat Ini',`<label>Nama: <input type="text" class="nm" value="Tema Saya"></label>`,d=>{const n=d.querySelector('.nm').value.trim()||'Tema Saya',v={...D};store.set('dthm',[...mine.filter(m=>m.n!==n),{n,d:v}]);const u=document.createElement('a');u.href=URL.createObjectURL(new Blob([JSON.stringify(v)],{type:'application/json'}));u.download=n+'.json';u.click();},'Simpan');
       else{const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=()=>f.files[0].text().then(t=>{const v=JSON.parse(t);if(!v.h||!v.hc)throw 0;apply(v);}).catch(()=>toast('Berkas tema tidak valid'));f.click();}});},
     style(a){const mine=store.get('dss',[]),cur=+D.ss||0;menu(a,head('Dokumen Ini')+grid(1,78,card(sets[cur],cur))+head('Bawaan')+grid(Math.max(3,Math.min(8,Math.floor(root.clientWidth/90))),78,sets.map((x,i)=>i?card(x,i):'').join(''))+(mine.length?head('Kustom')+mine.map((m,i)=>item('m:'+i,e(m.n))).join(''):'')+'<hr>'+item('reset','Atur Ulang ke Kumpulan Gaya Default')+item('save','Simpan sebagai Kumpulan Gaya Baru…'),(k,i)=>{
       if(k==='ss')apply({ss:+i});else if(k==='m')apply(mine[i].d);else if(k==='reset')apply({ss:0,ps:8,lh:1.08});
-      else dlg('Simpan Kumpulan Gaya',`<label>Nama: <input type="text" class="nm" value="Gaya Saya"></label>`,d=>{const n=d.querySelector('.nm').value.trim()||'Gaya Saya',{ss,ps,lh}=D;store.set('dss',[...mine.filter(m=>m.n!==n),{n,d:{ss,ps,lh}}]);},'Simpan');});},
+      else dlgTetap('Simpan Kumpulan Gaya',`<label>Nama: <input type="text" class="nm" value="Gaya Saya"></label>`,d=>{const n=d.querySelector('.nm').value.trim()||'Gaya Saya',{ss,ps,lh}=D;store.set('dss',[...mine.filter(m=>m.n!==n),{n,d:{ss,ps,lh}}]);},'Simpan');});},
     col(a){const l=colors();menu(a,head('Office')+l.map((s,i)=>item('c:'+i,e(s.n),`<span class="sw8">${s.c.slice(2,10).map(v=>`<i style="background:${v}"></i>`).join('')}</span>`)).join('')+'<hr>'+item('cus','Sesuaikan Warna…'),(k,i)=>k==='c'?setColor(l[i].c):colorDlg());},
     font(a){const l=fonts();menu(a,head('Office')+l.map((f,i)=>`<div class="mi df" data-k="f:${i}"><i style="font-family:'${f.b}',sans-serif"><b style="font-family:'${f.h}',sans-serif;font-weight:400">A</b>a</i><span><strong>${e(f.n)}</strong><br><big style="font-family:'${f.h}',sans-serif">${f.h}</big><br><small style="font-family:'${f.b}',sans-serif">${f.b}</small></span></div>`).join('')+'<hr>'+item('cus','Sesuaikan Font…'),(k,i)=>k==='f'?setFont(l[i]):fontDlg());},
     ps(a){const ic=(g,arrow)=>`<svg viewBox="0 0 24 24" width="30" height="30" fill="none"><rect x="1" y="1" width="22" height="22" stroke="#666"/><path d="${Array.from({length:Math.floor(16/g)+1},(_,i)=>`M4 ${4+i*g}h16`).join('')}" stroke="#777"/>${arrow?'<path d="M10 7h4v7h3l-5 6-5-6h3z" fill="#2b79c2"/>':''}</svg>`;
