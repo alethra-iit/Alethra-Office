@@ -241,7 +241,7 @@ async function read(buf,JSZip,DP){
       if(same(p.previousElementSibling))o.before=0;if(same(p.nextElementSibling))o.after=0;}
     const css=pCss(o,!!lv,r.font)+';'+rCss(r);
     const lh=lineOf(o,r.font);
-    const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'');
+    const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'')+(tag==='p'&&o.lvl>=6&&o.lvl<9?` data-olvl="${o.lvl+1}"`:'');
     const body=st.out||'<br>';
     const brk=o.brk?'<div class="pb" style="page-break-after:always" contenteditable="false"></div>':'';
     if(lv){

@@ -274,6 +274,7 @@ async function toBlob(c){
     if(el&&el.tagName==='BLOCKQUOTE'){ctx.italics=true;if(!ctx.color)ctx.color='404040';}
     let runs=inline(nodes,ctx,ps);
     const o={children:runs,...extra};
+    if(el&&el.tagName==='P'&&+el.dataset.olvl)o.outlineLevel=el.dataset.olvl-1;
     if(st.rtl)o.bidirectional=true;
     if(st.pendingBreak){o.pageBreakBefore=true;st.pendingBreak=false;}
     if(ps.tabRight)o.tabStops=[{type:X.TabStopType.RIGHT,position:tabW,leader:X.LeaderType.DOT}];

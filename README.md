@@ -206,3 +206,17 @@ kotak masuk ke slot itu. Contoh: `\frac{a}{b}`, `\sqrt[3]{x}`, `\sum_{i=1}^{n} i
 - Catatan teknis: `insertHTML` di Chromium memecah paragraf bila fragmennya berisi `<math>` dan melempar `<span contenteditable=false>`
   ke luar `<p>`. Karena itu editor menyisipkan "cangkang" `<span class="eq">` dibungkus spasi lebar-nol (dibuang saat disimpan),
   lalu mengisi MathML lewat DOM. Undo/redo tetap berfungsi.
+
+## Word: Pindah Jendela & Makro (tab Tampilan)
+
+- **Pindah Jendela**: daftar dokumen Word yang sedang terbuka; ketuk untuk berpindah.
+- **Makro**: Lihat Makro, Rekam Makro, Jeda/Hentikan Perekaman (`www/word/macros.js`). Yang direkam: perintah pita,
+  pilihan font/ukuran/warna, dan ketikan. Pilihan di dalam menu/dialog lain tidak ikut direkam, dan kode VBA tidak
+  didukung. Makro disimpan di perangkat (`localStorage`), tidak ikut ke dalam berkas `.docx`.
+
+## Word: Hapus Latar Belakang (Format Gambar)
+
+Pilih gambar > **Format Gambar > Hapus Latar Belakang**. Selama mode aktif hanya tab *Hapus Latar Belakang*,
+*Tampilan*, dan *Format Gambar* yang tampil (selain Berkas). Area ungu = akan dihapus; atur kotak, tandai area yang
+dipertahankan/dihapus, lalu *Simpan Perubahan* atau *Buang Semua Perubahan* (`www/word/bgremove.js`).
+Pemisahan memakai warna dan tepi (offline, bukan AI): paling baik untuk latar polos seperti pas foto.

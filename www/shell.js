@@ -872,6 +872,8 @@ function askClose({ type, name, dirty }){
   });
 }
 window.askClose = askClose;
+/* dipakai menu Tampilan > Pindah Jendela: dokumen terbuka dari satu jenis editor */
+window.OfficeDocs = { list: (id, host) => DOCS.filter(d => d.id === id).map(d => ({ name: appName(d), on: d.host === host, show: () => showDoc(d) })) };
 async function closeDoc(d, cur){
   if (!await askClose({ type:d.id, name:appName(d) }) || !DOCS.includes(d)) return;
   DOCS.splice(DOCS.indexOf(d), 1); d.host.remove();
