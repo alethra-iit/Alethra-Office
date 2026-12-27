@@ -1062,7 +1062,7 @@ if (N.App && N.App.addListener){
     if (S.page){ closeAbout(); return; }
     const pen = S.inEditor && document.querySelector('#app > div:not([hidden]) .pd.penmode');
     if (pen){ pen.dispatchEvent(new Event('penstop')); return; }
-    if (S.inEditor){ toast('Gunakan menu Berkas > Kembali ke menu utama'); return; }
+    if (S.inEditor){ toast('Tekan X untuk kembali ke menu utama'); return; }
     if (S.search){ closeSearch(); return; }
     if (S.tab !== 'home'){ setTab('home'); return; }
     N.App.exitApp();

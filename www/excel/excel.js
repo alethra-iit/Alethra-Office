@@ -1590,8 +1590,8 @@ const PANDUAN_NAMA={'m:paste':'Opsi tempel','m:border':'Pilihan garis tepi','m:f
 function mount(root,opts={}){
   if(!document.getElementById('xl-css')){const s=document.createElement('style');s.id='xl-css';s.textContent=CSS;document.head.appendChild(s);}
   root.innerHTML=`<div class="xl">
-    <div class="qat"><div class="l"><span class="w">X</span><button data-a="save" title="Simpan (Ctrl+S)">${XI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${XI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${XI.redo}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
-    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
+    <div class="qat"><div class="l"><span class="w">X</span><button data-a="save" title="Simpan (Ctrl+S)">${XI.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${XI.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${XI.redo}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="display:block;margin:auto"><path d="M8.5 8.500a3.5 3.5 0 1 1 5 3.150c-1 .5-1.5 1.1-1.5 2.1v1.100"/><path d="M12 17.400v1.700"/></svg></button><button class="xopt opt-hp" type="button" title="Opsi" aria-label="Opsi"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke-width="1.55"/><g stroke-width="2.25"><path d="M12 5v2.4" transform="rotate(0 12 12)"/><path d="M12 5v2.4" transform="rotate(45 12 12)"/><path d="M12 5v2.4" transform="rotate(90 12 12)"/><path d="M12 5v2.4" transform="rotate(135 12 12)"/><path d="M12 5v2.4" transform="rotate(180 12 12)"/><path d="M12 5v2.4" transform="rotate(225 12 12)"/><path d="M12 5v2.4" transform="rotate(270 12 12)"/><path d="M12 5v2.4" transform="rotate(315 12 12)"/></g></svg></button><button class="xhome xhome-hp" data-a="home" title="Kembali ke menu utama" aria-label="Kembali ke menu utama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTX.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="display:block;margin:auto"><path d="M8.5 8.500a3.5 3.5 0 1 1 5 3.150c-1 .5-1.5 1.1-1.5 2.1v1.100"/><path d="M12 17.400v1.700"/></svg></button><button class="xopt" type="button" title="Opsi" aria-label="Opsi"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke-width="1.55"/><g stroke-width="2.25"><path d="M12 5v2.4" transform="rotate(0 12 12)"/><path d="M12 5v2.4" transform="rotate(45 12 12)"/><path d="M12 5v2.4" transform="rotate(90 12 12)"/><path d="M12 5v2.4" transform="rotate(135 12 12)"/><path d="M12 5v2.4" transform="rotate(180 12 12)"/><path d="M12 5v2.4" transform="rotate(225 12 12)"/><path d="M12 5v2.4" transform="rotate(270 12 12)"/><path d="M12 5v2.4" transform="rotate(315 12 12)"/></g></svg></button><button class="xhome" data-a="home" title="Kembali ke menu utama" aria-label="Kembali ke menu utama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
     ${TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${RIB[t[0]]||SOON}</div>`).join('')}${CTX.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${RIBX[t[0]]}</div>`).join('')}
     <div class="fbar"><div class="nbw"><input class="nb" value="A1" spellcheck="false" title="Kotak Nama"><button class="fb" data-a="m:nbnames" title="Daftar nama" style="width:16px;font-size:8px">▾</button></div>
       <button class="fb no dis" data-a="editcancel" title="Batal">✕</button><button class="fb ok dis" data-a="editok" title="Masukkan">✓</button><button class="fb" data-a="fxdlg" title="Sisipkan fungsi"><i style="font-family:Georgia,serif">fx</i></button>
@@ -1605,7 +1605,7 @@ function mount(root,opts={}){
     <div class="find" hidden><span>Cari:</span><span class="fw"><input type="text" class="f1"><span class="fcnt"></span></span><span>Ganti:</span><span class="fw"><input type="text" class="f2"><span class="fsp"></span></span>
       <div class="fo"><label><input type="checkbox" class="fcase"> Cocokkan huruf besar/kecil</label><label><input type="checkbox" class="fwhole"> Seluruh isi sel</label></div>
       <div class="fb"><button data-a="fnext">Cari Berikutnya</button><button data-a="frep">Ganti</button><button data-a="frall">Ganti Semua</button><button data-a="fclose">Tutup</button></div></div>
-    <div class="menu" hidden><button data-a="home">${XI.mback}<span>Kembali ke menu utama</span></button><hr>
+    <div class="menu" hidden>
       <button data-a="new">${XI.mnew}<span>Buku kerja kosong baru</span></button><button data-a="open">${XI.mopen}<span>Buka…</span></button>
       <button data-a="save">${XI.msave}<span>Simpan</span></button><button data-a="saveas">${XI.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${XI.mprint}<span>Cetak / simpan PDF</span></button></div>
     <input type="file" class="fin" accept=".xlsx,.csv,.tsv,.txt" hidden><input type="file" class="imgin" accept="image/*" hidden><input type="file" class="txtin" accept=".txt,.csv,.tsv,.prn" hidden><input type="file" class="bgin" accept="image/*" hidden>
@@ -3547,7 +3547,9 @@ function mount(root,opts={}){
     const p=shp(o),da=DASHSVG[p.dash];
     const a=`${p.fill?`fill="${p.fill}" fill-opacity="${p.fop/100}"`:'fill="none"'} ${p.line&&p.lw>0?`stroke="${p.line}" stroke-width="${p.lw}"${da?` stroke-dasharray="${da}"`:''}`:'stroke="none"'} vector-effect="non-scaling-stroke"`;
     let b='';
-    switch(o.kind){
+    const lib=window.ShapeCat,ex=['rrect','ellipse','tri','diamond','rarrow','star','line','rect'].includes(o.kind)?null:lib&&lib.kinds[o.kind];
+    if(ex)b=`<path d="${ex}" fill-rule="evenodd" ${lib.open.includes(o.kind)?a.replace(/fill="[^"]*"/,'fill="none"'):a}/>`;
+    else switch(o.kind){
       case 'rrect':b=`<rect x="1" y="1" width="98" height="98" rx="14" ${a}/>`;break;
       case 'ellipse':b=`<ellipse cx="50" cy="50" rx="49" ry="49" ${a}/>`;break;
       case 'tri':b=`<polygon points="50,2 98,98 2,98" ${a}/>`;break;
@@ -3564,7 +3566,7 @@ function mount(root,opts={}){
     const p=shp(o),t=o.type==='text';
     if(!t&&!o.text)return '';
     const jc={left:'flex-start',center:'center',right:'flex-end'}[p.tha]||'center',ai={top:'flex-start',middle:'center',bottom:'flex-end'}[p.tva]||'center';
-    const css=`justify-content:${jc};align-items:${ai};text-align:${p.tha};color:${p.tc};font-size:${p.tsz*4/3*Z}px;${p.tb?'font-weight:700;':''}${p.ti?'font-style:italic;':''}`;
+    const css=`${o.vert?'writing-mode:vertical-rl;':''}justify-content:${jc};align-items:${ai};text-align:${p.tha};color:${p.tc};font-size:${p.tsz*4/3*Z}px;${p.tb?'font-weight:700;':''}${p.ti?'font-style:italic;':''}`;
     if(!t)return `<div class="tx" style="position:absolute;left:0;top:0;${css}">${esc(o.text)}</div>`;
     const bg=p.fill?hexA(p.fill,p.fop/100):'transparent',bd=p.line&&p.lw>0?`${p.lw}px ${DASHCSS[p.dash]} ${p.line}`:'0';
     return `<div class="tx" style="background:${bg};border:${bd};${css}">${esc(o.text||'')}</div>`;
@@ -3675,7 +3677,16 @@ function mount(root,opts={}){
     chCol:chartMenu([['col','Kolom Berkelompok'],['colS','Kolom Bertumpuk']]),chBar:chartMenu([['bar','Batang Berkelompok'],['barS','Batang Bertumpuk']]),
     chLine:chartMenu([['line','Garis'],['lineM','Garis dengan Penanda']]),chPie:chartMenu([['pie','Pai'],['donut','Donat']]),
     chArea:chartMenu([['area','Area'],['areaS','Area Bertumpuk']]),chSct:chartMenu([['scatter','Sebar (XY)']]),
-    shapes:()=>SHP.map(([k,t])=>I(t,()=>addObj({type:'shape',kind:k,w:k==='line'?140:130,h:k==='line'?60:90,text:'',fill:'#4472c4'}),''))
+    shapes:()=>{
+      const lib=window.ShapeCat,OWN={roundRect:'rrect',triangle:'tri',rightArrow:'rarrow',star5:'star'};
+      const btn=(k,t,d,st)=>`<button type="button" data-k="${k}" title="${t}" aria-label="${t}" style="width:32px;height:32px;padding:5px;border:0;background:none"><svg width="20" height="20" viewBox="-4 -4 108 108" fill="none" stroke="${st||'currentColor'}" stroke-width="6"><path d="${d}"/></svg></button>`;
+      const html=`<div style="width:min(330px,90vw);max-height:55vh;overflow:auto;padding:4px">`+lib.cats.map(([n,ks])=>`<div style="background:#f0f0f0;color:#222;font-weight:700;padding:4px">${n}</div>`+
+        (n==='Bentuk Dasar'?btn('tb','Kotak Teks Kosong','M0 0H100V100H0ZM28 80 50 20 72 80M36 60H64','#217346')+btn('vtb','Kotak Teks Vertikal Kosong','M0 0H100V100H0ZM80 28 20 50 80 72M60 36V64','#217346'):'')+
+        ks.filter(k=>k!=='doubleArrow').map(k=>btn(k,k,lib.kinds[k])).join('')).join('')+'</div>';
+      return [{html,on:d=>d.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;closePop();let k=b.dataset.k;
+        if(k==='tb'||k==='vtb')return addObj({type:'text',w:k==='tb'?180:60,h:k==='tb'?60:180,text:'',vert:k==='vtb',line:'#000000'});
+        k=OWN[k]||k;const flat=k==='line'||k==='arrow';addObj({type:'shape',kind:k,w:flat?140:130,h:flat?60:90,text:'',fill:'#4472c4'});})}];
+    }
   });
   Object.assign(acts,{
     tblnow(){applyTable(6);},pic(){$('.imgin').click();},hyperlink:hyperlinkDialog,symbol:symbolDialog,

@@ -148,7 +148,7 @@ async function toBlob(c){
     if(img.dataset.grp)o.altText.title='algrp:'+img.dataset.grp;
     if(wr==='tight'||wr==='through')tights.push([o.altText.name=sk?'ALSHAPE'+shps.length:'ALPIC'+tights.length,wr]);
     if(sk){o.altText.name='ALSHAPE'+shps.length;
-      shps.push({k:sk,cx:tr.width*9525,cy:tr.height*9525,fill:img.dataset.fill,line:img.dataset.line,rot,fx,fy,lw:+img.dataset.lw||2,sh:img.dataset.sh,gl:img.dataset.gl,rf:img.dataset.rf,se:img.dataset.se,bv:img.dataset.bv,r3:img.dataset.r3,txt:img.dataset.txt,ts:img.dataset.ts,tc:img.dataset.tc,to:img.dataset.to,tfx:img.dataset.tfx,tdir:img.dataset.tdir,tal:img.dataset.tal,tow:img.dataset.tow,tod:img.dataset.tod,tsh:img.dataset.tsh,trf:img.dataset.trf,tgl:img.dataset.tgl,tbv:img.dataset.tbv,tr3:img.dataset.tr3,twp:img.dataset.twp,dash:img.dataset.dash});}
+      shps.push({k:sk,cx:tr.width*9525,cy:tr.height*9525,fill:img.dataset.fill,line:img.dataset.line,rot,fx,fy,lw:+img.dataset.lw||2,sh:img.dataset.sh,gl:img.dataset.gl,rf:img.dataset.rf,se:img.dataset.se,bv:img.dataset.bv,r3:img.dataset.r3,cvid:img.dataset.cvid,cv:img.dataset.cv,cx2:img.dataset.cx,cy2:img.dataset.cy,canvas:img.dataset.canvas,tb:img.dataset.tb,txt:img.dataset.txt,ts:img.dataset.ts,tc:img.dataset.tc,to:img.dataset.to,tfx:img.dataset.tfx,tdir:img.dataset.tdir,tal:img.dataset.tal,tow:img.dataset.tow,tod:img.dataset.tod,tsh:img.dataset.tsh,trf:img.dataset.trf,tgl:img.dataset.tgl,tbv:img.dataset.tbv,tr3:img.dataset.tr3,twp:img.dataset.twp,dash:img.dataset.dash});}
     return new X.ImageRun(o);
   }
   /* bentuk asli Word (wps). Garis/panah memakai custGeom agar tetap mendatar di tengah kotak */
@@ -167,9 +167,9 @@ async function toBlob(c){
         (p.rf?`<a:reflection blurRad="6350" stA="45000" endPos="${[35000,55000,80000][(p.rf-1)%3]}" dist="${E([0,4,8][Math.floor((p.rf-1)/3)])}" dir="5400000" sy="-100000" algn="bl" rotWithShape="0"/>`:'')+
         (p.se?`<a:softEdge rad="${E(p.se)}"/>`:'');
       return (list?`<a:effectLst>${list}</a:effectLst>`:'')+(p.r3||p.bv?`<a:scene3d><a:camera prst="${p.r3||'orthographicFront'}"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>`:'')+(p.bv?`<a:sp3d><a:bevelT prst="${p.bv}"/></a:sp3d>`:'');};
-    const textBox=p=>{if(!p.txt||open)return '<wps:bodyPr/>';
+    const textBox=p=>{if((!p.txt&&!p.tb)||open)return '<wps:bodyPr/>';
       const x=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),half=Math.round((+p.ts||14)*1.5);
-      return `<wps:txbx><w:txbxContent>${p.txt.split('\n').map(l=>`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="${(/#[0-9a-f]{6}/i.exec(p.tc||'')||['#ffffff'])[0].slice(1)}"/><w:sz w:val="${half}"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r></w:p>`).join('')}</w:txbxContent></wps:txbx><wps:bodyPr${p.tdir==='90'?' vert="vert"':p.tdir==='270'||p.tdir==='ea270'?' vert="vert270"':p.tdir==='ea'?' vert="eaVert"':''} anchor="${p.tal==='t'?'t':p.tal==='b'?'b':'ctr'}">${/^text\w+$/.test(p.twp||'')?`<a:prstTxWarp prst="${p.twp}"><a:avLst/></a:prstTxWarp>`:''}</wps:bodyPr>`;};
+      return `<wps:txbx><w:txbxContent>${(p.txt||'').split('\n').map(l=>`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="${(/#[0-9a-f]{6}/i.exec(p.tc||'')||['#ffffff'])[0].slice(1)}"/><w:sz w:val="${half}"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r></w:p>`).join('')}</w:txbxContent></wps:txbx><wps:bodyPr${p.tdir==='90'?' vert="vert"':p.tdir==='270'||p.tdir==='ea270'?' vert="vert270"':p.tdir==='ea'?' vert="eaVert"':''} anchor="${p.tal==='t'?'t':p.tal==='b'?'b':'ctr'}">${/^text\w+$/.test(p.twp||'')?`<a:prstTxWarp prst="${p.twp}"><a:avLst/></a:prstTxWarp>`:''}</wps:bodyPr>`;};
     const geom=flat?'<a:custGeom><a:avLst/><a:pathLst><a:path w="100" h="100" fill="none"><a:moveTo><a:pt x="0" y="50"/></a:moveTo><a:lnTo><a:pt x="100" y="50"/></a:lnTo></a:path></a:pathLst></a:custGeom>':`<a:prstGeom prst="${p.k}"><a:avLst/></a:prstGeom>`;
     return `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm${p.rot?` rot="${p.rot*60000}"`:''}${p.fx?' flipH="1"':''}${p.fy?' flipV="1"':''}><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm>${geom}${open||p.fill==='none'?'<a:noFill/>':paint(p.fill,rid)}<a:ln w="${Math.round(p.lw*9525)}">${p.line==='none'?'<a:noFill/>':clr(p.line)}${p.dash?`<a:prstDash val="${p.dash}"/>`:''}${p.k==='doubleArrow'?'<a:headEnd type="triangle"/>':''}${/rrow$/.test(p.k)&&flat?'<a:tailEnd type="triangle"/>':''}</a:ln>${effects(p)}</wps:spPr>${textBox(p)}</wps:wsp></a:graphicData></a:graphic>`;
   }
@@ -544,7 +544,7 @@ async function toBlob(c){
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
     const p=shps[+m[1]];
     /* pengaturan teks disimpan di descr agar terbaca lagi utuh */
-    if(p.txt)d=d.replace(/(<wp:docPr[^>]*?) descr="[^"]*"/,(a,h)=>`${h} descr="altext:${encodeURIComponent(JSON.stringify([p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp]))}"`);
+    if(p.txt||p.tb||p.canvas||p.cv)d=d.replace(/(<wp:docPr[^>]*?) descr="[^"]*"/,(a,h)=>`${h} descr="altext:${encodeURIComponent(JSON.stringify([p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp,p.tb,p.canvas,p.cvid,p.cv,p.cx2,p.cy2]))}"`);
     return d.replace(m[0],`name="Bentuk:${p.k}"`).replace(/<a:graphic[ >][\s\S]*<\/a:graphic>/,()=>shapeXML(p,(/r:embed="([^"]+)"/.exec(d)||[])[1]));
   }));
   if(fxs.length){

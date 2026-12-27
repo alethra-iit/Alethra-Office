@@ -302,3 +302,20 @@ html,body,
 .loc-n{flex:none;min-width:30px;padding:3px 9px;border-radius:12px;background:var(--line);font-size:13px;font-weight:600;text-align:center}
 .loc.on{border-color:var(--sel);background:var(--selbg)}
 .loc.on .loc-ic,.loc.on .loc-n{background:var(--sel);color:#fff}
+
+/* tombol X (kembali ke menu utama) di sebelah tanda tanya */
+#app .xhome{flex:none;align-self:center;display:grid;place-items:center;width:22px;height:22px;margin:0 8px 0 0;padding:0;border:0;background:none;color:#777;cursor:pointer}
+#app .xhome svg{width:18px;height:18px}
+/* layar lebar: X di baris tab; ponsel: X di baris paling atas (sama seperti tanda tanya) */
+#app .qat button.xhome-hp{color:#777;display:none;width:22px;height:22px;margin:0 2px 0 6px}
+@media(max-width:700px){#app .tabs .xhome{display:none}#app .qat button.xhome-hp{display:grid}}
+/* tanda tanya tanpa lingkaran */
+#app .tabs .hlp,#app .qat button.hlp-hp{border:0;border-radius:0;font-size:17px}
+#app .pd .qat button.hlp-hp{color:var(--acc)}
+/* tanda tanya dan gerigi abu-abu, senada dengan X */
+#app .tabs .hlp,#app .qat button.hlp-hp,#app .pd .qat button.hlp-hp,#app .wd .tabs .opt,#app .wd .qat button.opt{color:#777}
+/* gerigi di Excel, PPT, PDF (fiturnya menyusul); ukuran dan posisinya sama dengan di Word */
+#app .xopt{flex:none;align-self:center;display:grid;place-items:center;width:28px;height:24px;margin:0 6px 0 0;padding:0;border:0;background:none;color:#777;cursor:pointer}
+#app .qat button.opt-hp{display:none;width:28px;color:#777}
+@media(max-width:700px){#app .tabs .xopt{display:none}#app .qat button.opt-hp{display:grid}}
+#app .pd .qat button.hlp-hp{margin:0 2px}

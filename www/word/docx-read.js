@@ -176,7 +176,7 @@ async function read(buf,JSZip,DP){
             if(bv&&/^\w+$/.test(bv.getAttribute('prst')||''))fx.bv=bv.getAttribute('prst');
             if(cam&&/^(isometric|perspective|oblique)\w+$/.test(cam.getAttribute('prst')))fx.r3=cam.getAttribute('prst');
             const ds=(nm&&nm.getAttribute('descr')||'');
-            if(ds.startsWith('altext:'))try{JSON.parse(decodeURIComponent(ds.slice(7))).forEach((v,i)=>{if(v!=null)fx[['txt','ts','tc','to','tfx','tdir','tal','tow','tod','tsh','trf','tgl','tbv','tr3','twp'][i]]=String(v);});}catch{}
+            if(ds.startsWith('altext:'))try{JSON.parse(decodeURIComponent(ds.slice(7))).forEach((v,i)=>{if(v!=null)fx[['txt','ts','tc','to','tfx','tdir','tal','tow','tod','tsh','trf','tgl','tbv','tr3','twp','tb','canvas','cvid','cv','cx','cy'][i]]=String(v);});}catch{}
             shapeAt=h.length;S.set(im,{lw,dash:pd?pd.getAttribute('val'):'',...fx});h+=im.outerHTML;
           }
         }

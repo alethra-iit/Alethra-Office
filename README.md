@@ -47,7 +47,7 @@ Izin ini cocok untuk sideload; Google Play membatasi izin tersebut.
   Tanpa izin akses berkas, penyimpanan memakai folder Download biasa.
 - **Buka dari aplikasi lain**: file manager / WhatsApp / dsb. bisa membuka `.docx/.xlsx/.pptx/.pdf` langsung di aplikasi ini.
 - **Cetak** membuka dialog cetak Android (pilih *Simpan sebagai PDF* untuk membuat PDF).
-- Tombol Back: dari tab jenis kembali ke Beranda; di dalam editor gunakan menu Berkas > Kembali ke menu utama.
+- Tombol Back: dari tab jenis kembali ke Beranda; di dalam editor tekan X (pojok kanan atas, di sebelah tanda tanya) untuk kembali ke menu utama.
 - Fitur yang memang butuh internet (gambar dari URL, video YouTube, *Dari Web* di Excel, pencarian Wikipedia/terjemahan
   di PowerPoint) hanya jalan saat HP online; sisanya offline penuh.
 

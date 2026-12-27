@@ -205,7 +205,8 @@ const CSS=`
 .pp .med em{font-size:34px}
 .pp .stg .ob.mdo .med{pointer-events:none}
 .pp .cm{position:absolute;width:26px;height:26px;background:#ffc000;border:1px solid #b88a00;border-radius:3px 3px 3px 0;display:grid;place-items:center;font-size:13px;cursor:pointer;z-index:6;transform:scale(var(--inv));transform-origin:0 0}
-.pp .pm.sg{grid-template-columns:repeat(6,34px);gap:1px;padding:4px;min-width:0}
+.pp .pm.sg{display:grid;grid-template-columns:repeat(8,34px);gap:1px;padding:4px;min-width:0;max-height:60%;overflow:auto}
+.pp .pm.sg .sgh{grid-column:1/-1;background:#f0f0f0;color:#222;font-weight:700;padding:4px}
 .pp .pm.sg button{flex-direction:column;justify-content:center;padding:0;height:30px;width:34px}
 .pp .pm.sg button span{display:none}
 .pp .pm.wa{grid-template-columns:repeat(4,64px);gap:3px;padding:6px;min-width:0}
@@ -369,6 +370,8 @@ const PTS={tri:[[.5,0],[1,1],[0,1]],rtri:[[0,0],[1,1],[0,1]],diamond:[[.5,0],[1,
  uarrow:[[.25,1],[.25,.4],[0,.4],[.5,0],[1,.4],[.75,.4],[.75,1]],darrow:[[.25,0],[.75,0],[.75,.6],[1,.6],[.5,1],[0,.6],[.25,.6]],
  chevron:[[0,0],[.7,0],[1,.5],[.7,1],[0,1],[.3,.5]],plus:[[.35,0],[.65,0],[.65,.35],[1,.35],[1,.65],[.65,.65],[.65,1],[.35,1],[.35,.65],[0,.65],[0,.35],[.35,.35]]};
 PTS.star=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?.19:.5;return[.5+r*Math.cos(a),.5+r*Math.sin(a)];});
+/* preset OOXML yang sudah punya id bawaan PowerPoint */
+const PPT_ID={rect:'rect',roundRect:'round',ellipse:'oval',triangle:'tri',rtTriangle:'rtri',diamond:'diamond',pentagon:'pent',hexagon:'hex',star5:'star',rightArrow:'rarrow',leftArrow:'larrow',upArrow:'uarrow',downArrow:'darrow',chevron:'chevron',plus:'plus'};
 const QS=[['Isi Biru',{fill:'#5b9bd5',stroke:'#41719c',sw:1,color:'#fff'}],['Isi Oranye',{fill:'#ed7d31',stroke:'#ae5a21',sw:1,color:'#fff'}],['Isi Abu-abu',{fill:'#a5a5a5',stroke:'#787878',sw:1,color:'#fff'}],['Isi Emas',{fill:'#ffc000',stroke:'#bc8c00',sw:1,color:'#000'}],
  ['Isi Hijau',{fill:'#70ad47',stroke:'#507e32',sw:1,color:'#fff'}],['Garis Biru',{fill:'',stroke:'#5b9bd5',sw:2.25,color:'#41719c'}],['Garis Gelap',{fill:'',stroke:'#262626',sw:2.25,color:'#262626'}],['Isi Gelap',{fill:'#262626',stroke:'#000',sw:1,color:'#fff'}]];
 const STATE=['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight','justifyFull'];
@@ -947,7 +950,7 @@ const FORMAT_CSS=`
 .pp .stg .ob.sh,.pp .stg .ob.mdo,.pp .stg .hd,.pp .stg .ed,.pp .stg .rh{touch-action:none}
 .pp .rh{position:absolute;left:50%;top:calc(-30px*var(--inv));width:calc(12px*var(--inv));height:calc(12px*var(--inv));transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:calc(1px*var(--inv)) solid #d24726;cursor:grab;z-index:3}
 .pp .rh::before{content:"";position:absolute;left:50%;top:100%;height:calc(18px*var(--inv));border-left:calc(1px*var(--inv)) solid #8a8a8a}
-.pp .sg{position:absolute;background:#e23b8e;z-index:20;pointer-events:none}
+.pp .sg:not(.pm){position:absolute;background:#e23b8e;z-index:20;pointer-events:none}
 .pp .ob>.pcr,.pp-print .ob>.pcr{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .pp .ob>.pcr>img.pic,.pp-print .ob>.pcr>img.pic{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
 .pp .ob>.pbd,.pp-print .ob>.pbd{position:absolute;inset:0;pointer-events:none;box-sizing:border-box}
@@ -985,8 +988,8 @@ function mount(root,opts={}){W=1280;
   let ss={type:'full',loop:0,playNarr:1,noAnim:0,pen:'#ff0000',range:'all',from:1,to:0,custom:'',useTimings:1,mediaCtrl:1,monitor:'auto',presenter:0},customShows=[],cidn=1,scrList=[],scrTried=false;
   const panes=TABS.map((t,i)=>`<div class="ribbon" data-pane="${t[0]}"${i?' hidden':''}>${t[0]==='home'?RIB_HOME:t[0]==='insert'?RIB_INSERT:t[0]==='design'?RIB_DESIGN:t[0]==='trans'?RIB_TRANS:t[0]==='anim'?RIB_ANIM:t[0]==='show'?RIB_SHOW:t[0]==='review'?RIB_REVIEW:t[0]==='view'?RIB_VIEW:`<div class="soon">Menu ${t[1]} akan ditambahkan pada tahap berikutnya.</div>`}</div>`).join('')+CTXT.map(t=>`<div class="ribbon cx" data-pane="${t[0]}" hidden>${RIBX[t[0]]}</div>`).join('');
   root.innerHTML=`<div class="pp">
-    <div class="qat"><div class="l"><span class="w">P</span><button data-a="save" title="Simpan (Ctrl+S)">${PX.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${PX.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${PX.redo}</button><button data-a="showfirst" title="Mulai dari awal">${PX.qplay}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
-    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTXT.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu">?</button></div>
+    <div class="qat"><div class="l"><span class="w">P</span><button data-a="save" title="Simpan (Ctrl+S)">${PX.save}</button><button data-a="undo" title="Urungkan (Ctrl+Z)">${PX.undo}</button><button data-a="redo" title="Ulangi (Ctrl+Y)">${PX.redo}</button><button data-a="showfirst" title="Mulai dari awal">${PX.qplay}</button></div><span class="fn"></span><button class="hlp hlp-hp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="display:block;margin:auto"><path d="M8.5 8.500a3.5 3.5 0 1 1 5 3.150c-1 .5-1.5 1.1-1.5 2.1v1.100"/><path d="M12 17.400v1.700"/></svg></button><button class="xopt opt-hp" type="button" title="Opsi" aria-label="Opsi"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke-width="1.55"/><g stroke-width="2.25"><path d="M12 5v2.4" transform="rotate(0 12 12)"/><path d="M12 5v2.4" transform="rotate(45 12 12)"/><path d="M12 5v2.4" transform="rotate(90 12 12)"/><path d="M12 5v2.4" transform="rotate(135 12 12)"/><path d="M12 5v2.4" transform="rotate(180 12 12)"/><path d="M12 5v2.4" transform="rotate(225 12 12)"/><path d="M12 5v2.4" transform="rotate(270 12 12)"/><path d="M12 5v2.4" transform="rotate(315 12 12)"/></g></svg></button><button class="xhome xhome-hp" data-a="home" title="Kembali ke menu utama" aria-label="Kembali ke menu utama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div class="tabs"><button class="tab file" data-a="menu">BERKAS</button>${TABS.map((t,i)=>`<button class="tab${i?'':' on'}" data-tab="${t[0]}">${t[1]}</button>`).join('')}${CTXT.map(t=>`<button class="tab ctx" data-tab="${t[0]}" hidden>${t[1]}</button>`).join('')}<button class="hlp" data-a="panduan" title="Panduan menu" aria-label="Panduan menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="display:block;margin:auto"><path d="M8.5 8.500a3.5 3.5 0 1 1 5 3.150c-1 .5-1.5 1.1-1.5 2.1v1.100"/><path d="M12 17.400v1.700"/></svg></button><button class="xopt" type="button" title="Opsi" aria-label="Opsi"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke-width="1.55"/><g stroke-width="2.25"><path d="M12 5v2.4" transform="rotate(0 12 12)"/><path d="M12 5v2.4" transform="rotate(45 12 12)"/><path d="M12 5v2.4" transform="rotate(90 12 12)"/><path d="M12 5v2.4" transform="rotate(135 12 12)"/><path d="M12 5v2.4" transform="rotate(180 12 12)"/><path d="M12 5v2.4" transform="rotate(225 12 12)"/><path d="M12 5v2.4" transform="rotate(270 12 12)"/><path d="M12 5v2.4" transform="rotate(315 12 12)"/></g></svg></button><button class="xhome" data-a="home" title="Kembali ke menu utama" aria-label="Kembali ke menu utama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
     ${panes}
     <div class="main"><div class="thumbs" tabindex="0"></div>
       <div class="ws"><div class="desk"><div class="holder"><div class="slide stg" tabindex="-1"></div></div></div><div class="notes" contenteditable="true" data-ph="Klik untuk menambahkan catatan"></div></div>
@@ -1001,7 +1004,7 @@ function mount(root,opts={}){W=1280;
       <button data-a="vnormal" class="on vb" title="Normal">${PX.sb_normal}</button><button data-a="vsorter" class="vb" title="Penyortir Slide">${PX.sb_sorter}</button><button data-a="show" title="Slide Show">${PX.sb_show}</button>
       <span><button data-a="zoomd:-10">−</button><input type="range" min="10" max="200" value="80" class="zr"><button data-a="zoomd:10">+</button> <span class="zv">80%</span> <button data-a="fit" title="Sesuaikan ke jendela">${PX.sb_fit}</button></span></div></div>
     <input type="file" class="fin" accept=".pptx" hidden>
-    <div class="menu" hidden><button data-a="home">${PX.mback}<span>Kembali ke menu utama</span></button><hr><button data-a="new">${PX.mnew}<span>Presentasi kosong baru</span></button><button data-a="open">${PX.mopen}<span>Buka…</span></button><button data-a="save">${PX.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${PX.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${PX.mprint}<span>Cetak / simpan PDF</span></button></div>
+    <div class="menu" hidden><button data-a="new">${PX.mnew}<span>Presentasi kosong baru</span></button><button data-a="open">${PX.mopen}<span>Buka…</span></button><button data-a="save">${PX.msave}<span>Simpan</span></button><button data-a="save" data-saveas="1">${PX.msave}<span>Simpan Sebagai…</span></button><button data-a="print">${PX.mprint}<span>Cetak / simpan PDF</span></button></div>
   </div>`;
 
   const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
@@ -1160,7 +1163,7 @@ function mount(root,opts={}){W=1280;
   const closePop=()=>$$('.pm').forEach(m=>m.remove());
   function pop(items,x,y,cls){
     closePop();const m=document.createElement('div');m.className='pm '+(cls||'');
-    m.innerHTML=items.map(it=>it==='-'?'<hr>':`<button data-a="${it[1]}" title="${esc(it[0])}">${it[2]||''}<span>${it[0]}</span></button>`).join('');
+    m.innerHTML=items.map(it=>it.h?`<div class="sgh">${it.h}</div>`:it==='-'?'<hr>':`<button data-a="${it[1]}" title="${esc(it[0])}">${it[2]||''}<span>${it[0]}</span></button>`).join('');
     pp.appendChild(m);const rr=pp.getBoundingClientRect();m.style.left=Math.max(0,Math.min(x-rr.left,rr.width-m.offsetWidth-4))+'px';m.style.top=Math.max(0,Math.min(y-rr.top,rr.height-m.offsetHeight-4))+'px';
   }
   const MENUS={
@@ -1175,7 +1178,7 @@ function mount(root,opts={}){W=1280;
     smart:()=>[['Daftar Blok Dasar','smart:blocks'],['Proses Dasar','smart:process'],['Daftar Vertikal','smart:list']],
     pilih:()=>[['Pilih Semua','selall'],['Batalkan Pilihan','selnone']]
   };
-  function openMenu(btn,k){let m=MENUS[k]();let cls='';if(m.length===2&&typeof m[1]==='string'&&Array.isArray(m[0])&&Array.isArray(m[0][0])){cls=m[1];m=m[0];}
+  function openMenu(btn,k){let m=MENUS[k]();let cls='';if(m.length===2&&typeof m[1]==='string'&&Array.isArray(m[0])&&(Array.isArray(m[0][0])||m[0][0].h)){cls=m[1];m=m[0];}
     const r=btn.getBoundingClientRect();pop(m,r.left,r.bottom,cls);}
 
   /* ===== objek: tambah, hapus, salin ===== */
@@ -1906,7 +1909,13 @@ function mount(root,opts={}){W=1280;
     shape(id){drawVert=false;drawing=id;stg.classList.add('draw');toast('Seret pada slide untuk menggambar (Esc untuk batal)');}
   });
   Object.assign(MENUS,{
-    shapes:()=>[SHAPES.map(([id,n])=>[n,'shape:'+id,shapeIcon(id)]),'sg'],
+    shapes:()=>{
+      const lib=window.ShapeCat,icon=(d,st)=>`<svg width="16" height="16" viewBox="-4 -4 108 108" fill="none" stroke="${st||'#4a4a4a'}" stroke-width="7"><path d="${d}"/></svg>`,out=[];
+      lib.cats.forEach(([n,ks])=>{out.push({h:n});
+        if(n==='Garis')return out.push(['Garis','shape:line',shapeIcon('line')],['Garis Panah','shape:arrow',shapeIcon('arrow')]);
+        if(n==='Bentuk Dasar')out.push(['Kotak Teks Kosong','shape:tb',icon('M0 0H100V100H0ZM28 80 50 20 72 80M36 60H64','#d24726')],['Kotak Teks Vertikal Kosong','vtb',icon('M0 0H100V100H0ZM80 28 20 50 80 72M60 36V64','#d24726')]);
+        ks.forEach(k=>out.push([k,'shape:'+(PPT_ID[k]||k),icon(lib.kinds[k])]));});
+      return [out,'sg'];},
     smartins:()=>[['Daftar Blok Dasar','sm:blocks'],['Proses Dasar','sm:process'],['Daftar Vertikal','sm:list']],
     chartm:()=>Object.keys(CHARTS).map(k=>['Bagan '+CHARTS[k],'chart:'+k,{col:PX.chcol,bar:PX.chbar,line:PX.chline,pie:PX.chpie}[k]]),
     screenshot:()=>[['Tangkap layar / jendela / tab…','screen',PX.shot]],
@@ -2554,6 +2563,9 @@ function mount(root,opts={}){W=1280;
         let w=Math.abs(x-sx),h=Math.abs(y-sy),px=Math.min(sx,x),py=Math.min(sy,y);const click=w<8&&h<8;
         if(id==='tb'){const dv=drawVert;drawVert=false;if(click){w=dv?60:360;h=dv?360:60;}addObj(mk({k:'tb',vert:dv?'v90':'h',x:Math.round(px),y:Math.round(py),w:Math.round(Math.max(w,60)),h:Math.round(Math.max(h,40))}),true);return;}
         const ln=id==='line'||id==='arrow';
+        const lib=window.ShapeCat,ex=!SHAPES.some(s=>s[0]===id)&&lib.kinds[id];
+        if(ex){const open=lib.open.includes(id);if(click){w=180;h=140;px=sx-w/2;py=sy-h/2;}
+          addObj(mk({k:'sh',shape:'custom',geom:{xml:`<a:prstGeom prst="${id}"><a:avLst/></a:prstGeom>`,paths:[{d:ex,w:100,h:100,fill:open?0:1,stroke:1}]},x:Math.round(px),y:Math.round(py),w:Math.round(Math.max(w,24)),h:Math.round(Math.max(h,24)),fill:open?'':'#5b9bd5',stroke:'#41719c',sw:1,anchor:'m',ts:{color:open?'#000':'#fff',align:'center'}}),false);return;}
         if(click){w=ln?300:220;h=ln?24:ln?24:140;px=sx-w/2;py=sy-h/2;}else if(ln)h=Math.max(24,h);
         addObj(mk(ln?{k:'sh',shape:id,x:Math.round(px),y:Math.round(py),w:Math.round(w),h:24,stroke:'#5b9bd5',sw:2.25}:
           {k:'sh',shape:id,x:Math.round(px),y:Math.round(py),w:Math.round(Math.max(w,24)),h:Math.round(Math.max(h,24)),fill:'#5b9bd5',stroke:'#41719c',sw:1,anchor:'m',ts:{color:'#fff',align:'center'}}),false);});

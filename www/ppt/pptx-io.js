@@ -772,9 +772,10 @@ async function read(buf,JSZip,onProgress){
       if(!gf&&al&&fill){const a=num(at(al,'val'),100000)/100000;gf={t:'g',stops:[[0,fill,a],[1,fill,a]],ang:0,path:'',base:fill};}
       /* geometri yang tidak dikenal editor */
       let geom=null;const cg=kid(spPr,'custGeom'),pg=kid(spPr,'prstGeom');
-      if(cg||(pg&&!SHAPE_IN[prst])){
+      const lib=root.ShapeCat&&root.ShapeCat.kinds[prst],own=lib&&prst!=='line'&&!Object.values(SHAPE_OUT).includes(prst);
+      if(cg||(pg&&(!SHAPE_IN[prst]||own))){
         const ser=new XMLSerializer().serializeToString(cg||pg).replace(/ xmlns:\w+="[^"]*"/g,''),ext=path(spPr,'xfrm','ext');
-        geom={xml:ser,paths:cg?custPaths(cg,num(at(ext,'cx'),1),num(at(ext,'cy'),1)):PRE[prst]?[Object.assign({fill:1,stroke:1},PRE[prst])]:null};
+        geom={xml:ser,paths:cg?custPaths(cg,num(at(ext,'cx'),1),num(at(ext,'cy'),1)):PRE[prst]?[Object.assign({fill:1,stroke:1},PRE[prst])]:own?[{d:lib,w:100,h:100,fill:root.ShapeCat.open.includes(prst)?0:1,stroke:1}]:null};
       }
       const ln0=kid(spPr,'ln');
       if(ln0){if(kid(ln0,'noFill'))stroke='';else{const lc=kid(ln0,'solidFill');stroke=lc?color(lc)||'':'';
