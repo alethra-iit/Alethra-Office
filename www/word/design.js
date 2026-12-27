@@ -242,10 +242,14 @@ ${radio('mode','text','Watermark teks')}
         if(k==='w')return wmSet(w,+d);if(k==='rm')return wmSet('');
         const sel=String(getSelection()).trim().slice(0,30);if(k==='save'&&!sel)return toast('Pilih teks terlebih dahulu');wmDlg(sel);});},
     pc(a){const c=D.clr||COL[0].c,base=[c[1],c[0],c[3],c[2],...c.slice(4,10)],tint=(h,t)=>t<0?dark(h,1+t):'#'+[1,3,5].map(i=>{const v=parseInt(h.substr(i,2),16);return Math.round(v+(255-v)*t).toString(16).padStart(2,'0');}).join('');
-      const row=l=>`<div class="pr">${l.map(v=>`<button class="sw" data-k="c:${v}" style="background:${v}" title="${v}"></button>`).join('')}</div>`,set=v=>paper.style.background=v;
-      menu(a,head('Warna Tema')+[0,.8,.6,.4,-.25,-.5].map(t=>row(base.map(v=>tint(v,t)))).join('')+head('Warna Standar')+row(C8('c00000 ff0000 ffc000 ffff00 92d050 00b050 00b0f0 0070c0 002060 7030a0'))+item('no','Tanpa Warna')+item('more','Warna Lainnya…')+item('fill','Efek Isian…'),(k,v)=>{
+      const set=v=>paper.style.background=v;
+      /* gradasi per kolom seperti Word: putih menggelap, hitam memudar */
+      const step=[[-.05,-.15,-.25,-.35,-.5],[.5,.35,.25,.15,.05],[-.1,-.25,-.5,-.75,-.9]],ACC=[.8,.6,.4,-.25,-.5];
+      const opt=(k,t,box,ic)=>`<div class="mi" data-k="${k}"><i class="bx${box||''}">${ic||''}</i><span>${t}</span></div>`;
+      const bg=paper.style.background;
+      menu(a,'<div class="pgc">'+window.WordPal({theme:base,attr:v=>`data-k="c:${v}"`,none:{attr:'data-k="no"',on:!bg},more:window.WordPalMore('data-k="more"')})+opt('fill','Efek Isian…')+'</div>',(k,v)=>{
         if(k==='c')set(v);else if(k==='no')set('');
-        else if(k==='more'){const i=document.createElement('input');i.type='color';i.oninput=()=>set(i.value);i.click();}
+        else if(k==='more'){const i=document.createElement('input');i.type='color';i.value='#'+(getComputedStyle(document.querySelector('.wd .paper')).backgroundColor.match(/\d+/g)||[255,255,255]).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('');i.oninput=()=>set(i.value);window.WordColorDlg(i);}
         else fillDlg();});}
   };
   return{show:(k,a)=>M[k](a),filter:i=>FXF[i]||''};

@@ -984,7 +984,8 @@ function ensureCSS(){
 .wd .eqsw .gr button{width:28px;height:28px;min-width:0;padding:0;border:1px solid #999;cursor:pointer}
 .wd .eqsw .gr button:hover{outline:2px solid var(--blue);outline-offset:1px}
 .wd .eqsw .oto{display:block;width:100%;height:28px;border:1px solid #bbb;background:#f5f5f5;cursor:pointer;font-size:12px;margin-bottom:6px;padding:0 8px}
-.wd .eqsw label.cu{font-size:12px;display:flex;align-items:center;gap:6px}
+.wd .eqsw label.cu{font-size:12px;display:flex;align-items:center;gap:10px;padding:8px 6px;cursor:pointer;white-space:nowrap}.wd .eqsw label.cu:hover{background:#e6eefb}.wd .eqsw label.cu .ic{width:18px;height:18px;flex:none}
+.wd .eqsw .nc{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:0;border-top:1px solid #ddd;background:none;font-size:12px;cursor:pointer}.wd .eqsw .nc i{width:18px;height:18px;background:#fff;border:1px solid #9dc3f0}
 .wd .eqsw input[type=color]{width:34px;height:26px;padding:0;border:1px solid #999}
 .wd .eqdg .eqtabs{display:flex;gap:2px;margin:8px 0 4px;overflow-x:auto;scrollbar-width:none}
 .wd .eqdg .eqtabs button{flex:none;height:30px;padding:0 10px;border:1px solid #c8c8c8;background:#f3f3f3;cursor:pointer;white-space:nowrap}
@@ -1186,9 +1187,10 @@ ${o.note?`<div class="eqnote">${xe(o.note)}</div>`:''}
     if(!swp.hidden&&swp._k===kind){closeSw();return;}
     swp._k=kind;
     const col=kind==='col';
-    swp.innerHTML=`<button type="button" class="oto" data-k="${kind}" data-c="">${col?'Otomatis (hapus warna)':'Tanpa sorot'}</button>`+
+    swp.innerHTML=(col?`<button type="button" class="oto" data-k="${kind}" data-c="">Otomatis (hapus warna)</button>`:'')+
       `<div class="sl">${col?'Warna rumus':'Warna sorot'}</div>${sw(col?SW_COL:SW_HL,kind)}`+
-      `<label class="cu">Warna lain: <input type="color" data-k="${kind}" value="${col?'#c00000':'#ffff00'}"></label>`;
+      (col?'':`<button type="button" class="nc" data-k="${kind}" data-c=""><i></i>Tanpa Warna</button>`)+
+      `<label class="cu">${window.WordMoreIc}Warna lainnya…<input type="color" data-k="${kind}" value="${col?'#c00000':'#ffff00'}" hidden></label>`;
     swp.hidden=false;
   }
   renderPal('d');
@@ -1206,6 +1208,7 @@ ${o.note?`<div class="eqnote">${xe(o.note)}</div>`:''}
   ov.addEventListener('click',e=>{
     if(e.target.closest('.eqrow button[data-st=next]')){closeSw();nextSlot();return;}
     if(!e.target.closest('.eqst'))return;
+    {const l=e.target.closest('label'),i=l&&l.querySelector('input[type=color][hidden]');if(i&&e.target!==i){e.preventDefault();WordColorDlg(i);return;}}
     const sc=e.target.closest('.eqsw button[data-k]');
     if(sc){applyStyle(sc.dataset.k,sc.dataset.c);closeSw();return;}
     const b=e.target.closest('button[data-st]');if(!b)return;

@@ -1051,6 +1051,8 @@ window.addEventListener('office:saved', e => {
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
     if (S.sel && !S.inEditor && !layer.innerHTML){ endSelect(); return; }
+    const cd = document.querySelector('.cdlg');
+    if (cd){ cd.dispatchEvent(new Event('fpback')); return; }
     if (closeAsk){ closeAsk(); return; }
     const fp = document.querySelector('[data-fpick]');
     if (fp){ fp.dispatchEvent(new Event('fpback')); return; }

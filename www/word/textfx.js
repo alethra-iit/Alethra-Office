@@ -2,8 +2,8 @@
    Mengekspos window.WordFx = {KEYS, style, xml, read}. */
 (function(root){
 'use strict';
-/* to=warna garis, tow=tebal (pt), tod=putus-putus, tsh=bayangan, trf=pantulan 1-9, tgl=cahaya "#warna|pt" */
-const KEYS=['to','tow','tod','tsh','trf','tgl'];
+/* to=warna garis, tow=tebal (pt), tod=putus-putus, tsh=bayangan, trf=pantulan 1-9, tgl=cahaya "#warna|pt", tgr=gradasi isi "lin|sudut CSS|titik" atau "rad|x y|titik"; titik = "#warna@posisi@transparansi@kecerahan,..." */
+const KEYS=['to','tow','tod','tsh','trf','tgl','tgr'];
 /* bayangan: [x,y,blur] dalam em */
 const S=.07,SH={br:[S,S,.08],b:[0,S,.08],bl:[-S,S,.08],r:[S,0,.08],ctr:[0,0,.18],l:[-S,0,.08],tr:[S,-S,.08],t:[0,-S,.08],tl:[-S,-S,.08],
   intl:[S,S],int:[0,S],intr:[-S,S],inl:[S,0],inc:[0,0],inr:[-S,0],inbl:[S,-S],inb:[0,-S],inbr:[-S,-S],
@@ -11,6 +11,23 @@ const S=.07,SH={br:[S,S,.08],b:[0,S,.08],bl:[-S,S,.08],r:[S,0,.08],ctr:[0,0,.18]
 const RF_END=[35,55,90],RF_DIST=[0,4,8];
 const rf=v=>({dist:RF_DIST[Math.floor((v-1)/3)],end:RF_END[(v-1)%3]});
 const hexOk=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+/* gradasi: {type:'lin'|'rad', deg, x, y, stops:[{c,p,t,b}]}; format lama "#a|#b|sudut" tetap terbaca */
+function gradParse(v){
+  let[type,dir,list]=(v||'').split('|');
+  if(type&&type[0]==='#'){list=`${type}@0,${dir}@100`;dir=list&&(v.split('|')[2]||0);type='lin';}
+  if(type!=='lin'&&type!=='rad')return null;
+  const stops=(list||'').split(',').map(s=>{const[c,p,t,b]=s.split('@');return{c,p:+p||0,t:+t||0,b:+b||0};}).filter(s=>hexOk(s.c));
+  if(stops.length<2)return null;
+  const[x,y]=type==='rad'?String(dir).split(' ').map(Number):[50,50];
+  return{type,deg:type==='lin'?+dir||0:0,x,y,stops};
+}
+const gradStr=g=>`${g.type}|${g.type==='lin'?g.deg:g.x+' '+g.y}|${g.stops.map(s=>[s.c,s.p,s.t,s.b].join('@')).join(',')}`;
+/* warna titik setelah kecerahan (-100..100) */
+const shade=s=>'#'+[1,3,5].map(i=>{const v=parseInt(s.c.substr(i,2),16),k=s.b/100;return Math.round(k>0?v+(255-v)*k:v*(1+k)).toString(16).padStart(2,'0');}).join('');
+const rgbaStop=s=>`rgba(${[1,3,5].map(i=>parseInt(shade(s).substr(i,2),16)).join(',')},${+(1-s.t/100).toFixed(2)})`;
+const sorted=g=>[...g.stops].sort((a,b)=>a.p-b.p);
+const stopCss=g=>sorted(g).map(s=>`${rgbaStop(s)} ${s.p}%`).join(',');
+const gradCss=g=>g.type==='rad'?`radial-gradient(circle farthest-corner at ${g.x}% ${g.y}%,${stopCss(g)})`:`linear-gradient(${g.deg}deg,${stopCss(g)})`;
 
 /* deklarasi CSS untuk data efek */
 function style(d){
@@ -26,6 +43,12 @@ function style(d){
     s['background-clip']=s['-webkit-background-clip']='text,text,border-box';
     s['-webkit-text-fill-color']='transparent';
   }else if(h)sh.push(`${h[0]}em ${h[1]}em ${h[2]}em rgba(0,0,0,.45)`);
+  const gr=gradParse(d.tgr);
+  if(gr){
+    const g2=gradCss(gr);
+    if(s['background-image'])s['background-image']=s['background-image'].replace('linear-gradient(currentColor,currentColor)',g2);
+    else{s['background-image']=g2+',none';s['background-clip']=s['-webkit-background-clip']='text,border-box';s['-webkit-text-fill-color']='transparent';}
+  }
   if(sh.length)s['text-shadow']=sh.join(', ');
   if(+d.trf){const r=rf(+d.trf);
     s.display='inline-block';   /* pantulan hanya bisa pada kotak, jadi teks dipecah per kata */
@@ -53,6 +76,12 @@ function xml(d){
   if(+d.trf){const r=rf(+d.trf);
     out+=`<w14:reflection ${at({blurRad:6350,stA:55000,stPos:0,endA:300,endPos:r.end*1000,dist:r.dist*12700,dir:5400000,fadeDir:5400000,sx:100000,sy:-100000,kx:0,ky:0,algn:'bl'})}/>`;}
   if(hexOk(d.to))out+=`<w14:textOutline w14:w="${Math.round((+d.tow||.75)*12700)}" w14:cap="flat" w14:cmpd="sng" w14:algn="ctr"><w14:solidFill>${col(d.to)}</w14:solidFill><w14:prstDash w14:val="${/^\w+$/.test(d.tod||'')?d.tod:'solid'}"/><w14:round/></w14:textOutline>`;
+  const gr=gradParse(d.tgr);
+  if(gr){
+    const gs=sorted(gr).map(s=>`<w14:gs w14:pos="${Math.round(s.p*1000)}">${col(shade(s),s.t?Math.round(s.t*1000):0)}</w14:gs>`).join('');
+    const dir=gr.type==='rad'?`<w14:path w14:path="circle"><w14:fillToRect ${at({l:gr.x*1000,t:gr.y*1000,r:(100-gr.x)*1000,b:(100-gr.y)*1000})}/></w14:path>`:`<w14:lin w14:ang="${(gr.deg+270)%360*60000}" w14:scaled="0"/>`;
+    out+=`<w14:textFill><w14:gradFill><w14:gsLst>${gs}</w14:gsLst>${dir}</w14:gradFill></w14:textFill>`;
+  }
   return out;
 }
 
@@ -63,7 +92,13 @@ function read(e,o){
   const color=()=>{const s=e.getElementsByTagName('w14:srgbClr')[0],t=e.getElementsByTagName('w14:schemeClr')[0];
     return s?'#'+g(s,'val'):t?THEME[g(t,'val')]:null;};
   const n=e.localName;
-  if(n==='glow'){const c=color();if(c&&num('rad'))o.tgl=c+'|'+ +(num('rad')/12700).toFixed(1);}
+  if(n==='textFill'){
+    const stops=[...e.getElementsByTagName('w14:gs')].map(x=>{const s=x.getElementsByTagName('w14:srgbClr')[0],t=x.getElementsByTagName('w14:schemeClr')[0],a=x.getElementsByTagName('w14:alpha')[0];
+      return{c:s?'#'+g(s,'val'):t?THEME[g(t,'val')]:null,p:(+g(x,'pos')||0)/1000,t:a?(+g(a,'val')||0)/1000:0,b:0};}).filter(s=>s.c);
+    const l=e.getElementsByTagName('w14:lin')[0],f=e.getElementsByTagName('w14:fillToRect')[0],rad=e.getElementsByTagName('w14:path')[0];
+    if(stops.length>1)o.tgr=gradStr({type:rad?'rad':'lin',deg:((l?+g(l,'ang')/60000:0)+90)%360,x:f?(+g(f,'l')||0)/1000:50,y:f?(+g(f,'t')||0)/1000:50,stops});else delete o.tgr;
+  }
+  else if(n==='glow'){const c=color();if(c&&num('rad'))o.tgl=c+'|'+ +(num('rad')/12700).toFixed(1);}
   else if(n==='textOutline'){const c=color();
     if(c&&!e.getElementsByTagName('w14:noFill').length){o.to=c;o.tow=String(+((num('w')||9525)/12700).toFixed(2));
       const p=e.getElementsByTagName('w14:prstDash')[0];if(p&&g(p,'val')!=='solid')o.tod=g(p,'val');}}
@@ -80,5 +115,5 @@ function read(e,o){
     o.tsh=Object.keys(SH).filter(k=>!/^ps/.test(k)&&/^in/.test(k)===inner).map(k=>{const u=unit(SH[k]);return[Math.hypot(u[0]-x,u[1]-y),k];}).sort((p,q)=>p[0]-q[0])[0][1];
   }
 }
-root.WordFx={KEYS,style,xml,read};
+root.WordFx={KEYS,style,xml,read,gradParse,gradStr,gradCss};
 })(typeof window!=='undefined'?window:globalThis);

@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TtsPlugin.class);
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(ScreenPlugin.class);
+        registerPlugin(ClipPlugin.class);
         super.onCreate(savedInstanceState);
         // Matikan efek melar bawaan WebView di ujung geseran
         getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
