@@ -84,7 +84,7 @@ async function toBlob(c){
       const col=hex(el.getAttribute('color'));if(col)n.color=col;
       const sz=FONT_SIZES[(+el.getAttribute('size')||0)-1];if(sz)n.size=sz*2;
     }
-    el.classList&&[...el.classList].forEach(k=>{if(CLS[k])Object.assign(n,CLS[k]);});
+    el.classList&&[...el.classList].forEach(k=>{if(CLS[k]&&!(c.styles&&c.styles[k]))Object.assign(n,CLS[k]);});
     const fw=s.fontWeight;if(fw)n.bold=fw==='bold'||fw==='bolder'||+fw>=600;
     const fs=s.fontStyle;if(fs)n.italics=fs==='italic'||fs==='oblique';
     const td=(s.textDecorationLine||s.textDecoration||'');
@@ -268,6 +268,9 @@ async function toBlob(c){
     if(st.pendingBreak){o.pageBreakBefore=true;st.pendingBreak=false;}
     if(ps.tabRight)o.tabStops=[{type:X.TabStopType.RIGHT,position:tabW,leader:X.LeaderType.DOT}];
     pProps(el,o);
+    /* gaya yang diubah: paragraf merujuk ke definisinya di styles.xml */
+    if(el&&c.styles){const k=Object.keys(c.styles).find(k=>el.classList.contains(k));
+      if(k){o.style=c.styles[k];if(k!=='s-nosp'){delete o.alignment;delete o.spacing;delete o.indent;delete o.border;}}}
     // gambar tunggal dengan margin auto -> rata paragraf
     const real=nodes.filter(n=>!(n.nodeType===3&&!n.nodeValue.trim()));
     if(real.length===1&&real[0].tagName==='IMG'&&!o.alignment){const a=imgAlign(real[0]);if(a)o.alignment=a;}
