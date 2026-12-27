@@ -27,7 +27,8 @@ function rProps(p,o,fonts){
     else if(n==='color')o.color=hex(v);
     else if(n==='sz')o.sz=v/2;
     else if(n==='highlight')o.hl=HL[v]?'#'+HL[v]:null;
-    else if(n==='shd')o.shd=hex(at(e,'fill'));
+    else if(n==='shd'){o.pct=/^pct/.test(v||'');o.shd=o.pct&&/^(ffffff|auto)$/i.test(at(e,'fill')||'auto')?null:hex(at(e,'fill'));}
+    else if(n==='bdr')o.bdr=on&&v!=='nil';
     else if(n==='vertAlign')o.va=v;
     else if(n==='spacing')o.ls=v/20;
     else if(n==='rFonts'){const f=at(e,'ascii')||fonts[(at(e,'asciiTheme')||'').slice(0,5)];if(f)o.font=f;}
@@ -108,7 +109,7 @@ async function read(buf,JSZip,DP){
     for(const s of chain(val(p,'rStyle')))rProps(kid(s,'rPr'),o,fonts);
     rProps(p,o,fonts);if(o.vanish)return '';
     let h='';const flush=()=>{if(!h)return;
-      const fx=o.fx&&Object.keys(o.fx).length?o.fx:null;
+      const fx=o.fx&&Object.keys(o.fx).length?o.fx:null;st.mark=st.out.length;
       if(!fx)st.out+=`<span style="${rCss(o)}">${h}</span>`;
       else{
         const data=Object.entries(fx).map(([k,v])=>` data-${k}="${esc(v)}"`).join(''),
@@ -117,16 +118,27 @@ async function read(buf,JSZip,DP){
         /* pantulan: satu kotak per kata */
         st.out+=+fx.trf&&!/</.test(h)?h.split(/([ \u00a0]+)/).filter(Boolean).map(w=>/^[ \u00a0]+$/.test(w)?`<span style="${rCss(o)}">${w}</span>`:span(w)).join(''):span(h);
       }
+      const W=root.WordChar;
+      if(W)for(const[k,f]of[['cshd',o.pct],['cbdr',o.bdr]])if(f){
+        /* bungkus run terakhir; penanda dipakai untuk menyatukan run yang bersebelahan */
+        const from=st.mark;st.out=st.out.slice(0,from)+`<span class="${k}" style="${W.STYLE[k]}">${st.out.slice(from)}</span><!--/${k}-->`;}
       h='';};
     const item=c=>{
       const n=c.localName;
       if(n==='fldChar'){const t=at(c,'fldCharType');
         if(t==='begin'){st.fld=true;st.instr='';st.date=false;}
         else if(t==='separate'){st.fld=false;const d=dateField(st.instr,r);if(d){h+=d;st.date=true;}st.instr='';}
-        else{st.fld=false;st.date=false;}}
-      else if(n==='instrText'){st.instr=(st.instr||'')+c.textContent;}
+        else{const q=st.fld&&root.WordChar&&root.WordChar.parseEq(st.instr);
+          if(q)h+=root.WordChar.encHTML(q.ch,q.shape,st.encSz>(o.sz||0)*1.2?'enlarge':'shrink');
+          st.encSz=0;st.instr='';st.fld=false;st.date=false;}}
+      else if(n==='instrText'){st.instr=(st.instr||'')+c.textContent;if(/[○□△◇]/.test(c.textContent))st.encSz=o.sz;}
       else if(st.fld||st.date)return;
       else if(n==='t')h+=esc(c.textContent).replace(/ {2}/g,' \u00a0');
+      else if(n==='ruby'&&root.WordChar){
+        const rp=kid(c,'rubyPr'),txt=e=>kids(e,'r').map(x=>x.textContent).join(''),al=val(rp,'rubyAlign')||'center';
+        const base=kids(kid(c,'rubyBase'),'r').map(x=>`<span style="${rCss(rProps(kid(x,'rPr'),{...o},fonts))}">${esc(x.textContent)}</span>`).join('');
+        h+=root.WordChar.rubyHTML(base,txt(kid(c,'rt')),(root.WordChar.RAL.find(x=>x[3]===al)||['center'])[0],(+val(rp,'hps')||10)/2,
+          at(kid(kid(kid(kid(c,'rt'),'r'),'rPr'),'rFonts'),'ascii'),Math.max(0,(+val(rp,'hpsRaise')-((o.sz||11)*2-2))/2)||0);}
       else if(n==='dtSpan')h+=st.dtHtml;
       else if(n==='tab')h+='&emsp;';
       else if(n==='noBreakHyphen')h+='\u2011';
@@ -218,6 +230,7 @@ async function read(buf,JSZip,DP){
     const o={...styled,...(lv?pProps(kid(lv,'pPr'),{}):{}),...own};
     const st={out:'',after:'',fld:false,notes:ctx.notes};
     inline(p,r,st);
+    st.out=st.out.replace(/<\/span><!--\/cbdr--><span class="cbdr"[^>]*>/g,'').replace(/<\/span><!--\/cshd--><span class="cshd"[^>]*>/g,'').replace(/<!--\/c(bdr|shd)-->/g,'');
     const name=(val(cs[cs.length-1],'name')||'').toLowerCase();
     const h=/^heading ([1-6])/.exec(name),tag=h?'h'+h[1]:o.lvl<6?'h'+(o.lvl+1):'p';
     const cls=name==='title'?' class="s-title"':'';

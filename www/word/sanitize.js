@@ -1,7 +1,7 @@
 /* Pembersih HTML: hanya elemen/atribut yang dipakai editor yang lolos. Mengekspos window.WordClean(html). */
 (function(root){
 'use strict';
-const TAGS=new Set('p div span b i u s strong em sup sub br hr a img table tbody thead tfoot tr td th colgroup col caption ul ol li h1 h2 h3 h4 h5 h6 blockquote pre code font center mark small big ins del strike figure figcaption section article header footer main aside nav kbd tt samp cite dfn dl dt dd'.split(' '));
+const TAGS=new Set('p div span b i u s strong em sup sub br hr a img table tbody thead tfoot tr td th colgroup col caption ul ol li h1 h2 h3 h4 h5 h6 blockquote pre code font center mark small big ins del strike figure figcaption section article header footer main aside nav kbd tt samp cite dfn dl dt dd ruby rt rp'.split(' '));
 const DROP=/^(script|style|iframe|frame|object|embed|applet|svg|template|noscript|form|input|button|select|textarea|link|meta|base|title|head|audio|video|mglyph|malignmark|annotation|annotation-xml)$/;
 const ATTR=/^(class|style|id|contenteditable|title|alt|width|height|colspan|rowspan|start|type|value|align|valign|face|size|color|dir|lang|data-[\w-]+)$/;
 const MATH='http://www.w3.org/1998/Math/MathML';

@@ -44,6 +44,7 @@ async function toBlob(c){
   const dts=[];                                  // tanggal otomatis (field DATE)
   const eqs=[];                                  // OMML asli tiap rumus (data-omml)
   const cms=[];                                  // komentar asli Word
+  const chs=[];                                  // ruby & karakter terlampir
   const doc0=page.ownerDocument;
   const paper=PAPER[cfg.size]||PAPER.a4;
   const mTw=cfg.m.map(v=>Math.round(v*TW));                    // atas, kanan, bawah, kiri
@@ -99,6 +100,8 @@ async function toBlob(c){
       const d={};root.WordFx.KEYS.forEach(k=>{if(el.dataset[k])d[k]=el.dataset[k];});
       const x=root.WordFx.xml(d);if(x){let i=fxs.indexOf(x);if(i<0)i=fxs.push(x)-1;n.fx=i;}
     }
+    if(el.classList&&el.classList.contains('cbdr'))n.bdr=true;
+    if(el.classList&&el.classList.contains('cshd')){n.pct=true;if(n.shade==='D9D9D9')delete n.shade;}
     return n;
   }
   const runOpts=c0=>({
@@ -106,7 +109,8 @@ async function toBlob(c){
     bold:c0.bold||undefined,italics:c0.italics||undefined,
     underline:c0.underline?{type:X.UnderlineType.SINGLE}:undefined,strike:c0.strike||undefined,allCaps:c0.allCaps||undefined,
     subScript:c0.sub||undefined,superScript:c0.sup||undefined,font:c0.font,size:c0.size,color:c0.color,
-    characterSpacing:c0.spacing,shading:c0.shade?{type:X.ShadingType.CLEAR,fill:c0.shade,color:'auto'}:undefined
+    characterSpacing:c0.spacing,shading:c0.pct?{type:'pct15',fill:c0.shade||'FFFFFF',color:'auto'}:c0.shade?{type:X.ShadingType.CLEAR,fill:c0.shade,color:'auto'}:undefined,
+    border:c0.bdr?{style:X.BorderStyle.SINGLE,size:4,space:0,color:'auto'}:undefined
   });
   const mkRun=(text,c0,extra)=>new X.TextRun({text,...runOpts(c0),...extra});
 
@@ -198,6 +202,12 @@ async function toBlob(c){
           out.push(new X.TextRun({text:'@@ALEQ'+eqs.length+'@@'}));eqs.push(n.getAttribute('data-omml'));continue;}
         if(n.classList.contains('dt')&&n.getAttribute('data-fmt')){   // token; dibungkus <w:fldSimple> setelah dokumen dibuat
           out.push(mkRun('@@ALDT'+dts.length+'@@',ctxFor(n,cx)));dts.push({fmt:n.getAttribute('data-fmt'),lang:n.getAttribute('data-lang')==='en'?'en-US':'id-ID',text:n.textContent});continue;}
+        if(t==='RUBY'||n.classList.contains('enc')){
+          let cc=ctxFor(n,cx),e=n;while((e=[...e.children].find(k=>k.tagName!=='RT'&&k.tagName!=='RP'))&&t==='RUBY')cc=ctxFor(e,cc);
+          const rt=t==='RUBY'&&n.querySelector('rt'),base=t==='RUBY'?[...n.childNodes].filter(k=>k.nodeName!=='RT'&&k.nodeName!=='RP').map(k=>k.textContent).join(''):n.textContent;
+          out.push(mkRun('@@ALCH'+chs.length+'@@',cc));
+          chs.push(t==='RUBY'?{ruby:true,base,text:rt?rt.textContent:'',al:n.dataset.al,off:+n.dataset.off||0,font:rt&&rt.style.fontFamily.replace(/["']/g,''),pt:rt&&parseFloat(rt.style.fontSize)||5,sz:cc.size}:{ch:base,shape:n.dataset.enc||'circle',mode:n.dataset.st,sz:cc.size});
+          continue;}
         if(t==='BR'){out.push(new X.TextRun({break:1}));continue;}
         if(n.classList.contains('kmt')){const id=cms.length,d=n.dataset;
           cms.push({id,author:d.a||'Penulis',date:new Date(+d.t||Date.now()),children:[d.c||'',...(d.r?[d.r]:[])].join('\n').split('\n').map(x=>new X.Paragraph({children:[new X.TextRun(x)]}))});
@@ -504,7 +514,7 @@ async function toBlob(c){
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   if(cms.length)docOpts.comments={children:cms};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!bodyShadows.some(Boolean))return blob;
+  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -524,6 +534,11 @@ async function toBlob(c){
     return `<w:fldSimple w:instr="${xq(` DATE \\@ "${t.fmt.replace('am/pm','AM/PM')}" `)}"><w:r>${pr}<w:t xml:space="preserve">${xq(t.text)}</w:t></w:r></w:fldSimple>`;});
   if(dts.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,dtFields(await g.async('string')));
   dx=dtFields(dx);
+  const chFix=x=>x.replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALCH(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,(m,i)=>{
+    const o=chs[+i];if(!o)return m;const pr=(m.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||['<w:rPr></w:rPr>'])[0];
+    return o.ruby?root.WordChar.rubyXML(pr,o):root.WordChar.encXML(pr,o);});
+  if(chs.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,chFix(await g.async('string')));
+  dx=chFix(dx);
   zip.file('word/document.xml',dx.replace(/<wp:anchor[\s\S]*?<\/wp:anchor>/g,d=>{const t=tights.find(t=>d.includes(`name="${t[0]}"`));if(!t)return d;const n=t[1]==='tight'?'wp:wrapTight':'wp:wrapThrough';
     return d.replace(/<wp:wrapSquare[^>]*\/>/,`<${n} wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon></${n}>`);}).replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
