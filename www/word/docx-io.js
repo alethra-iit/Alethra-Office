@@ -5,7 +5,7 @@
 (function(root){
 'use strict';
 const TW=15;                                   // 1 px = 15 twip
-const PAPER={a4:[11906,16838],letter:[12240,15840],legal:[12240,20160]};
+const PAPER={a4:[11906,16838],letter:[12240,15840],legal:[12240,20160],tabloid:[15840,24480],ledger:[24480,15840],statement:[7920,12240],executive:[10440,15120],a3:[16838,23811],a5:[8391,11906],b4:[14570,20636],b5:[10319,14570]};
 const W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
 /* ---------- util ---------- */
@@ -46,8 +46,8 @@ async function toBlob(c){
   const cms=[];                                  // komentar asli Word
   const chs=[];                                  // ruby & karakter terlampir
   const doc0=page.ownerDocument;
-  const paper=PAPER[cfg.size]||PAPER.a4;
-  const mTw=cfg.m.map(v=>Math.round(v*TW));                    // atas, kanan, bawah, kiri
+  const paper=cfg.size==='custom'?[Math.round(cfg.cw*TW),Math.round(cfg.ch*TW)]:PAPER[cfg.size]||PAPER.a4;
+  const gut=Math.round((cfg.gut||0)*TW),mTw=cfg.m.map((v,i)=>Math.round(v*TW)-(i===(cfg.gutPos==='t'?0:3)?gut:0));                    // atas, kanan, bawah, kiri
   const pageW=cfg.land?paper[1]:paper[0];
   const contentW=Math.max(1440,pageW-mTw[1]-mTw[3]);           // lebar isi (twip), dipakai untuk tab & tabel
   const colCount=cfg.cols>1?cfg.cols:1;
@@ -208,6 +208,7 @@ async function toBlob(c){
           out.push(mkRun('@@ALCH'+chs.length+'@@',cc));
           chs.push(t==='RUBY'?{ruby:true,base,text:rt?rt.textContent:'',al:n.dataset.al,off:+n.dataset.off||0,font:rt&&rt.style.fontFamily.replace(/["']/g,''),pt:rt&&parseFloat(rt.style.fontSize)||5,sz:cc.size}:{ch:base,shape:n.dataset.enc||'circle',mode:n.dataset.st,sz:cc.size});
           continue;}
+        if(n.classList.contains('wtab')){out.push(new X.TextRun({children:[new X.Tab()],...runOpts(ctxFor(n,cx))}));continue;}
         if(t==='BR'){out.push(new X.TextRun({break:1}));continue;}
         if(n.classList.contains('kmt')){const id=cms.length,d=n.dataset;
           cms.push({id,author:d.a||'Penulis',date:new Date(+d.t||Date.now()),children:[d.c||'',...(d.r?[d.r]:[])].join('\n').split('\n').map(x=>new X.Paragraph({children:[new X.TextRun(x)]}))});
@@ -234,12 +235,37 @@ async function toBlob(c){
   }
 
   /* --- paragraf --- */
+  const pps=[];
+  const ppOf=el=>{try{return JSON.parse(el.dataset.pp||'{}');}catch{return{};}};
+  const ppXML=p=>{const r={},on=(k,n)=>{if(p[k]!==undefined)r[n]=p[k]?`<w:${n}/>`:`<w:${n} w:val="0"/>`;};
+    for(const[k,n]of[['klines','keepLines'],['widow','widowControl'],['noln','suppressLineNumbers'],['nohyph','suppressAutoHyphens'],['ctx','contextualSpacing'],['mirror','mirrorIndents'],['kinsoku','kinsoku'],['hang','overflowPunct'],['topp','topLinePunct'],['asde','autoSpaceDE'],['asdn','autoSpaceDN'],['adjr','adjustRightInd'],['snap','snapToGrid']])on(k,n);
+    if(p.wbreak!==undefined)r.wordWrap=`<w:wordWrap w:val="${p.wbreak?0:1}"/>`;
+    if(/^(top|center|baseline|bottom)$/.test(p.talign))r.textAlignment=`<w:textAlignment w:val="${p.talign}"/>`;
+    if(/^(allLines|firstAndLastLine|firstLineOnly|lastLineOnly)$/.test(p.twrap))r.textboxTightWrap=`<w:textboxTightWrap w:val="${p.twrap}"/>`;
+    return r;};
+  const PORDER='pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange'.split(' ');
+  const ppFix=x=>{
+    for(let i=0;i<pps.length;i++){
+      const at=x.indexOf(`@@ALPP${i}@@`);if(at<0)continue;
+      const a=Math.max(x.lastIndexOf('<w:p>',at),x.lastIndexOf('<w:p ',at)),b=x.indexOf('</w:p>',at)+6;
+      let p=x.slice(a,b);
+      p=p.replace(new RegExp(`<w:r>(?:(?!</w:r>)[\\s\\S])*?@@ALPP${i}@@(?:(?!</w:r>)[\\s\\S])*?</w:r>`),'');
+      const m=/<w:pPr>([\s\S]*?)<\/w:pPr>|<w:pPr\/>/.exec(p),have={};
+      for(const t of (m&&m[1]||'').matchAll(/<w:([A-Za-z]+)(?:\s[^>]*?)?(?:\/>|>[\s\S]*?<\/w:\1>)/g))have[t[1]]=t[0];
+      Object.assign(have,pps[i]);
+      const pPr=`<w:pPr>${PORDER.map(n=>have[n]||'').join('')}</w:pPr>`;
+      p=m?p.replace(m[0],()=>pPr):p.replace(/^<w:p(?: [^>]*)?>/,h=>h+pPr);
+      x=x.slice(0,a)+p+x.slice(b);
+    }
+    return x;};
   const AL={left:X.AlignmentType.LEFT,center:X.AlignmentType.CENTER,right:X.AlignmentType.RIGHT,justify:X.AlignmentType.BOTH,start:X.AlignmentType.LEFT,end:X.AlignmentType.RIGHT};
   function pProps(el,o){
     if(!el||!el.style)return o;
     const s=el.style;
     const al=AL[s.textAlign||el.getAttribute&&el.getAttribute('align')];if(al&&!o.alignment)o.alignment=s.textAlignLast==='justify'?X.AlignmentType.DISTRIBUTE:al;
-    ['top','bottom','left','right'].forEach(d=>{const D0=d[0].toUpperCase()+d.slice(1);if(s['border'+D0+'Style']==='solid')o.border={...o.border,[d]:{style:X.BorderStyle.SINGLE,size:6,color:'000000',space:1}};});
+    const boxed={};   /* sisi berbingkai: padding menjadi jarak batas dari teks (w:space), bukan inden */
+    ['top','bottom','left','right'].forEach(d=>{const D0=d[0].toUpperCase()+d.slice(1),k={solid:'SINGLE',dotted:'DOTTED',dashed:'DASHED',double:'DOUBLE'}[s['border'+D0+'Style']],w=len(s['border'+D0+'Width']);
+      if(k&&w!==0){boxed[d]=1;o.border={...o.border,[d]:{style:X.BorderStyle[k],size:w?Math.max(2,Math.min(96,Math.round(w*TW/20*8))):6,color:hex(s['border'+D0+'Color'])||'000000',space:Math.min(31,Math.round((len(s['padding'+D0])||0)*TW/20))}};}});
     const sp={...(o.spacing||{})};
     const mt=len(s.marginTop),mb=len(s.marginBottom);
     if(mt!==null)sp.before=Math.round(mt*TW);if(mb!==null)sp.after=Math.round(mb*TW);
@@ -257,8 +283,11 @@ async function toBlob(c){
     if(el.classList.contains('s-list'))o.indent={left:720};
     if(Object.keys(sp).length)o.spacing=sp;
     if(el.dataset.kn==='1')o.keepNext=true;
+    if(el.dataset.tabs){const own=el.dataset.tabs.split(' ').map(x=>{const[p,a,l]=x.split(',');return{type:a==='bar'?X.TabStopType.BAR:X.TabStopType[String(a).toUpperCase()]||X.TabStopType.LEFT,position:Math.round(p*1440/2.54),...(+l&&{leader:[null,X.LeaderType.DOT,X.LeaderType.HYPHEN,X.LeaderType.UNDERSCORE,X.LeaderType.MIDDLE_DOT][l]})};});
+      o.tabStops=own;}
+    const pp=ppOf(el);if(pp.lhr==='exact'&&sp.line){sp.lineRule=X.LineRuleType.EXACT;o.spacing=sp;}
     const ind={...(o.indent||{})};
-    const L=(len(s.marginLeft)||0)+(len(s.paddingLeft)||0),R=(len(s.marginRight)||0)+(len(s.paddingRight)||0);
+    const L=(len(s.marginLeft)||0)+(boxed.left?0:len(s.paddingLeft)||0),R=(len(s.marginRight)||0)+(boxed.right?0:len(s.paddingRight)||0);
     if(L)ind.left=(ind.left||0)+Math.round(L*TW);if(R)ind.right=(ind.right||0)+Math.round(R*TW);
     const ti=len(s.textIndent);if(ti){if(ti<0){ind.hanging=Math.round(-ti*TW);}else ind.firstLine=Math.round(ti*TW);}
     if(Object.keys(ind).length)o.indent=ind;
@@ -279,6 +308,8 @@ async function toBlob(c){
     if(st.pendingBreak){o.pageBreakBefore=true;st.pendingBreak=false;}
     if(ps.tabRight)o.tabStops=[{type:X.TabStopType.RIGHT,position:tabW,leader:X.LeaderType.DOT}];
     pProps(el,o);
+    /* properti paragraf yang tidak dikenal pustaka docx: ditandai token, dimasukkan ke pPr setelah dokumen dibuat */
+    if(el&&el.dataset&&el.dataset.pp){const x=ppXML(ppOf(el));if(Object.keys(x).length){o.children=[new X.TextRun('@@ALPP'+pps.length+'@@'),...o.children];pps.push(x);}}
     /* gaya yang diubah: paragraf merujuk ke definisinya di styles.xml */
     if(el&&c.styles){const k=Object.keys(c.styles).find(k=>el.classList.contains(k));
       if(k){o.style=c.styles[k];if(k!=='s-nosp'){delete o.alignment;delete o.spacing;delete o.indent;delete o.border;}}}
@@ -483,15 +514,16 @@ async function toBlob(c){
     return{run,paragraph};};
   const pageProps={
     size:{width:paper[0],height:paper[1],orientation:cfg.land?X.PageOrientation.LANDSCAPE:X.PageOrientation.PORTRAIT},
-    margin:{top:mTw[0],right:mTw[1],bottom:mTw[2],left:mTw[3],header:540,footer:540}
+    margin:{top:mTw[0],right:mTw[1],bottom:mTw[2],left:mTw[3],header:cfg.hfd?Math.round(cfg.hfd[0]*TW):709,footer:cfg.hfd?Math.round(cfg.hfd[1]*TW):709,gutter:gut}
   };
   if(c.border&&c.border.style){
     const bs=({solid:'SINGLE',double:'DOUBLE',dashed:'DASHED',groove:'THREE_D_ENGRAVE'})[c.border.style]||'SINGLE';
-    const b={style:X.BorderStyle[bs],size:Math.max(2,Math.round((c.border.w||1)*6)),color:hex(c.border.color)||'2B579A',space:24};
+    const b={style:X.BorderStyle[bs],size:Math.max(2,Math.round((c.border.w||1)*6)),color:hex(c.border.color)||'2B579A'},sp=k=>({...b,space:Math.min(31,Math.round(c.border.pt?c.border.pt[k]:24))});
     pageProps.borders={pageBorders:{display:X.PageBorderDisplay.ALL_PAGES,offsetFrom:X.PageBorderOffsetFrom.PAGE},
-      pageBorderTop:b,pageBorderRight:b,pageBorderBottom:b,pageBorderLeft:b};
+      pageBorderTop:sp('t'),pageBorderRight:sp('r'),pageBorderBottom:sp('b'),pageBorderLeft:sp('l')};
   }
   const props={page:pageProps};
+  if(cfg.va)props.verticalAlign=cfg.va;if(cfg.sect)props.type=cfg.sect;
   if(colCount>1)props.column={count:colCount,space:colSpace,equalWidth:true};
   if(c.lineNumbers)props.lineNumbers={countBy:1,restart:X.LineNumberRestartFormat.CONTINUOUS};
   const section={properties:props,children:body};
@@ -515,7 +547,7 @@ async function toBlob(c){
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   if(cms.length)docOpts.comments={children:cms};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
-  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean))return blob;
+  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo)return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -539,7 +571,15 @@ async function toBlob(c){
     const o=chs[+i];if(!o)return m;const pr=(m.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||['<w:rPr></w:rPr>'])[0];
     return o.ruby?root.WordChar.rubyXML(pr,o):root.WordChar.encXML(pr,o);});
   if(chs.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,chFix(await g.async('string')));
-  dx=chFix(dx);
+  dx=ppFix(chFix(dx));
+  /* Opsi > Tipografi: word/settings.xml */
+  const ty=cfg.typo,sf=ty&&zip.file('word/settings.xml');
+  if(sf){const lang=/^(zh-CN|zh-TW|ja-JP|ko-KR)$/.test(ty.lang)?ty.lang:'zh-CN';
+    let y=(await sf.async('string')).replace(/<w:(noPunctuationKerning|characterSpacingControl|strictFirstAndLastChars|noLineBreaksAfter|noLineBreaksBefore)\b[^>]*\/>/g,'');
+    const add=(ty.kern==='latin'?'<w:noPunctuationKerning/>':'')+`<w:characterSpacingControl w:val="${ty.comp==='punct'?'compressPunctuation':'doNotCompress'}"/>`+
+      (ty.level==='strict'?'<w:strictFirstAndLastChars/>':'')+(ty.level==='custom'?`<w:noLineBreaksAfter w:lang="${lang}" w:val="${xq(ty.end||'')}"/><w:noLineBreaksBefore w:lang="${lang}" w:val="${xq(ty.start||'')}"/>`:'');
+    y=y.includes('<w:compat')?y.replace(/<w:compat\b/,h=>add+h):y.replace('</w:settings>',()=>add+'</w:settings>');
+    zip.file('word/settings.xml',y);}
   zip.file('word/document.xml',dx.replace(/<wp:anchor[\s\S]*?<\/wp:anchor>/g,d=>{const t=tights.find(t=>d.includes(`name="${t[0]}"`));if(!t)return d;const n=t[1]==='tight'?'wp:wrapTight':'wp:wrapThrough';
     return d.replace(/<wp:wrapSquare[^>]*\/>/,`<${n} wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon></${n}>`);}).replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,d=>{
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
@@ -601,11 +641,14 @@ async function readDocx(buf,JSZip,DP){
     if(w&&h){
       const pw=Math.min(w,h),ph=Math.max(w,h);let best=null,bd=1e9;
       for(const k in PAPER){const d=Math.abs(PAPER[k][0]-pw)+Math.abs(PAPER[k][1]-ph);if(d<bd){bd=d;best=k;}}
-      res.size=best;res.land=wa(pgSz,'orient')==='landscape'||w>h;
+      res.size=best;if(bd>200){res.size='custom';res.cw=Math.round(pw/TW);res.ch=Math.round(ph/TW);}
+     res.land=wa(pgSz,'orient')==='landscape'||w>h;
     }
   }
-  if(pgMar){const g=a=>Math.round(Math.abs(+wa(pgMar,a)||0)/TW);res.m=[g('top'),g('right'),g('bottom'),g('left')];}
+  if(pgMar){const g=a=>Math.round(Math.abs(+wa(pgMar,a)||0)/TW);res.m=[g('top'),g('right'),g('bottom'),g('left')];res.gut=g('gutter');res.hfd=[g('header'),g('footer')];}
   if(cols&&+wa(cols,'num')>1)res.cols=Math.min(4,+wa(cols,'num'));
+  const va=kid(sect,'vAlign'),ty=kid(sect,'type');if(va)res.va=wa(va,'val');if(ty)res.sect=wa(ty,'val');
+  const td=kid(sect,'textDirection'),tv=td?wa(td,'val'):'';if(/^(tbRl|rl)/.test(tv))res.tdir='ea';else if(/^(lrTbV|tbV)/.test(tv))res.tdir='ea270';
 
   /* header & footer (tipe "default") */
   const docRels=await rels('word/_rels/document.xml.rels');
@@ -705,6 +748,10 @@ async function readDocx(buf,JSZip,DP){
   /* halaman pertama (titlePg di sectPr) dan genap (evenAndOddHeaders di settings.xml) */
   const flag=el=>!!el&&!/^(0|false|off)$/.test(wa(el,'val')||'');
   const set=await parse('word/settings.xml');
+  const one=n=>set&&set.getElementsByTagNameNS(W_NS,n)[0],csc=one('characterSpacingControl'),before=one('noLineBreaksBefore'),afterB=one('noLineBreaksAfter'),
+    tp={lang:(before&&wa(before,'lang'))||'zh-CN',level:before||afterB?'custom':flag(one('strictFirstAndLastChars'))?'strict':'std',kern:flag(one('noPunctuationKerning'))?'latin':'both',comp:csc&&/^compressPunctuation/.test(wa(csc,'val'))?'punct':'none'};
+  if(before)tp.start=wa(before,'val');if(afterB)tp.end=wa(afterB,'val');
+  res.typo=tp.level!=='std'||tp.comp!=='none'||tp.kern!=='both'?tp:null;
   res.hf.t=flag(kid(sect,'titlePg'));res.hf.e=flag(set&&set.getElementsByTagNameNS(W_NS,'evenAndOddHeaders')[0]);
   for(const [on,v,type] of [[res.hf.t,'1','first'],[res.hf.e,'2','even']])if(on){
     res.hf['h'+v]=await partHTML(pick('headerReference',type));res.hf['f'+v]=await partHTML(pick('footerReference',type));

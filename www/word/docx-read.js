@@ -35,6 +35,17 @@ function rProps(p,o,fonts){
   }
   return o;
 }
+const PFLAG={mirrorIndents:'mirror',adjustRightInd:'adjr',snapToGrid:'snap',widowControl:'widow',keepLines:'klines',suppressLineNumbers:'noln',suppressAutoHyphens:'nohyph',kinsoku:'kinsoku',wordWrap:'wordwrap',overflowPunct:'hang',topLinePunct:'topp',autoSpaceDE:'asde',autoSpaceDN:'asdn'};
+/* properti yang hanya dicatat bila berbeda dari bawaan Word */
+function ppData(o){
+  const p={},def={mirror:false,adjr:true,snap:true,widow:true,klines:false,noln:false,nohyph:false,kinsoku:true,hang:true,topp:false,asde:true,asdn:true};
+  for(const k in def)if(o[k]!==undefined&&o[k]!==def[k])p[k]=o[k];
+  if(o.wordwrap===false)p.wbreak=true;if(o.cs)p.ctx=true;
+  if(/^(top|center|baseline|bottom)$/.test(o.talign))p.talign=o.talign;
+  if(/^(allLines|firstAndLastLine|firstLineOnly|lastLineOnly)$/.test(o.twrap))p.twrap=o.twrap;
+  if(o.lineRule==='exact'){p.lhr='exact';p.lhpt=+o.line/20;}
+  return p;
+}
 function pProps(p,o){
   for(const e of kids(p)){
     const n=e.localName;
@@ -45,6 +56,14 @@ function pProps(p,o){
     else if(n==='keepNext')o.kn=!/^(0|false|off)$/.test(at(e,'val')||'');
     else if(n==='contextualSpacing')o.cs=!/^(0|false|off)$/.test(at(e,'val')||'');
     else if(n==='outlineLvl')o.lvl=+at(e,'val');
+    else if(n==='tabs'){const list=[...(o.tabs||[])];
+      for(const t of kids(e)){const v=at(t,'val'),cm=+(+at(t,'pos')/1440*2.54).toFixed(2),i=list.findIndex(x=>Math.abs(x.p-cm)<.02);if(i>=0)list.splice(i,1);
+        const a={left:'left',start:'left',num:'left',center:'center',right:'right',end:'right',decimal:'decimal',bar:'bar'}[v];
+        if(a&&cm>=0)list.push({p:cm,a,l:{dot:1,hyphen:2,underscore:3,heavy:3,middleDot:4}[at(t,'leader')]||0});}
+      o.tabs=list.sort((x,y)=>x.p-y.p);}
+    else if(PFLAG[n])o[PFLAG[n]]=!/^(0|false|off)$/.test(at(e,'val')||'');
+    else if(n==='textAlignment')o.talign=at(e,'val');
+    else if(n==='textboxTightWrap')o.twrap=at(e,'val');
     else if(n==='numPr'){const i=val(e,'numId'),l=val(e,'ilvl');if(i!==null)o.num=i;if(l!==null)o.ilvl=+l;}
   }
   return o;
@@ -140,7 +159,7 @@ async function read(buf,JSZip,DP){
         h+=root.WordChar.rubyHTML(base,txt(kid(c,'rt')),(root.WordChar.RAL.find(x=>x[3]===al)||['center'])[0],(+val(rp,'hps')||10)/2,
           at(kid(kid(kid(kid(c,'rt'),'r'),'rPr'),'rFonts'),'ascii'),Math.max(0,(+val(rp,'hpsRaise')-((o.sz||11)*2-2))/2)||0);}
       else if(n==='dtSpan')h+=st.dtHtml;
-      else if(n==='tab')h+='&emsp;';
+      else if(n==='tab')h+='<span class="wtab" contenteditable="false">\u200b</span>';
       else if(n==='noBreakHyphen')h+='\u2011';
       else if(n==='br'){const t=at(c,'type');if(t==='page')st.after+='<div class="pb" style="page-break-after:always" contenteditable="false"></div>';
         else if(t==='column')st.after+='<div class="cb" style="break-after:column" contenteditable="false"></div>';else h+='<br>';}
@@ -239,9 +258,17 @@ async function read(buf,JSZip,DP){
     /* "Jangan tambah spasi antar paragraf bergaya sama" */
     if(o.cs){const same=x=>x&&x.localName==='p'&&(val(kid(x,'pPr'),'pStyle')||defP)===id;
       if(same(p.previousElementSibling))o.before=0;if(same(p.nextElementSibling))o.after=0;}
-    const css=pCss(o,!!lv,r.font)+';'+rCss(r);
+    /* batas paragraf yang diatur langsung pada paragraf, beserta jaraknya dari teks (pt) */
+    let bdr='';
+    for(const e of kids(kid(pr,'pBdr'))){const side=e.localName==='start'?'left':e.localName==='end'?'right':e.localName,v=at(e,'val');
+      if(!/^(top|bottom|left|right)$/.test(side)||v==='nil'||v==='none')continue;
+      const line={dotted:'dotted',dashed:'dashed',double:'double'}[v]||'solid',w=Math.max(line==='double'?2.25:.75,(+at(e,'sz')||4)/8);
+      bdr+=`;border-${side}:${w}pt ${line} ${hex(at(e,'color'))||'#000000'};padding-${side}:${+at(e,'space')||0}pt`;}
+    const css=pCss(o,!!lv,r.font)+';'+rCss(r)+bdr;
     const lh=lineOf(o,r.font);
     const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'')+(tag==='p'&&o.lvl>=6&&o.lvl<9?` data-olvl="${o.lvl+1}"`:'');
+    const pp=ppData(o),extra=(Object.keys(pp).length?` data-pp="${JSON.stringify(pp).replace(/"/g,'&quot;')}"`:'')+(pp.ctx?' data-ctx=""':'')+(pp.noln?' data-noln=""':'')+
+      (o.tabs&&o.tabs.length?` data-tabs="${o.tabs.map(t=>`${t.p},${t.a},${t.l}`).join(' ')}"`:'');
     const body=st.out||'<br>';
     const brk=o.brk?'<div class="pb" style="page-break-after:always" contenteditable="false"></div>':'';
     if(lv){
@@ -252,9 +279,9 @@ async function read(buf,JSZip,DP){
       const left=+(pProps(kid(lv,'pPr'),{}).left??0)||360*(ilvl+1);
       const L=root.WordList,spec=L&&JSON.stringify(Array.from({length:9},(_,i)=>{const d=level(num,i);
         return d?L.fromWord(val(d,'numFmt')||'decimal',val(d,'lvlText')||'',!!kid(d,'isLgl')):L.BASE[ol?'ol':'ul'][i];}));
-      return {spec,left,li:`<li${data} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
+      return {spec,left,li:`<li${data}${extra} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
     }
-    return {html:brk+(st.after&&!st.out?'':`<${tag}${cls}${data} style="${css}">${body}</${tag}>`)+st.after};
+    return {html:brk+(st.after&&!st.out?'':`<${tag}${cls}${data}${extra} style="${css}">${body}</${tag}>`)+st.after};
   }
   function table(t,ctx){
     const tp=kid(t,'tblPr'),ts=chain(val(tp,'tblStyle'));
