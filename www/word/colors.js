@@ -29,17 +29,18 @@ function comb(){
 
 const CSS=`.cdlg{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3);font-size:13px;color:#111;user-select:none;-webkit-user-select:none}
 .cdlg *{box-sizing:border-box;margin:0}
-.cdlg .cd-box{width:min(404px,97vw);max-height:96vh;overflow:auto;background:#f0f0f0;border:1px solid #999;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
-.cdlg .cd-hd{display:flex;align-items:center;background:#f3f6fb;padding:4px 4px 4px 12px;font-size:14px}
+.cdlg .cd-box{width:min(404px,97vw);max-height:94%;display:flex;flex-direction:column;overflow:hidden;background:#f0f0f0;border:1px solid #999;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+.cdlg .cd-hd{flex:none;display:flex;align-items:center;background:#f3f6fb;padding:4px 4px 4px 12px;font-size:14px}
 .cdlg .cd-hd span{flex:1}.cdlg .cd-hd button{width:40px;height:34px;border:0;background:none;font-size:18px;color:#111;cursor:pointer}
-.cdlg .cd-tip{padding:6px 12px;background:#fffbe6;border-bottom:1px solid #e5d58a;font-size:12px}
-.cdlg .cd-bd{display:flex;gap:10px;padding:8px 10px 12px}
+.cdlg .cd-bd{display:flex;gap:10px;padding:8px 10px 12px;flex:0 1 auto;min-height:0;height:66vh;overflow:auto;overscroll-behavior:contain}
+.cdlg .cd-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:10px;border-top:1px solid #ccc}
 .cdlg .cd-lf{flex:1;min-width:0;display:flex;flex-direction:column}
-.cdlg .cd-tabs{display:flex;gap:2px;padding-left:2px}
+.cdlg .cd-tabs{display:flex;gap:2px;padding-left:2px;position:sticky;top:-8px;z-index:2;background:#f0f0f0;padding-top:8px;margin-top:-8px}
+.cdlg .cd-lf{align-self:flex-start;min-height:100%}.cdlg .cd-rt{align-self:stretch}
 .cdlg .cd-tabs button{height:32px;padding:0 14px;border:1px solid #ddd;border-bottom:0;background:#eee;color:#111;font-size:13px;cursor:pointer}
 .cdlg .cd-tabs button.on{background:#fff;font-weight:600}
 .cdlg .cd-pn{flex:1;min-height:332px;background:#fff;border:1px solid #ddd;padding:8px}
-.cdlg .cd-pn[hidden],.cdlg .cd-tip[hidden]{display:none}
+.cdlg .cd-pn[hidden]{display:none}
 .cdlg .cd-pn>p{padding-bottom:6px}
 .cdlg svg polygon[data-c="#ffffff"]{stroke:#ddd}.cdlg svg{display:block;width:100%;height:auto}.cdlg svg polygon{cursor:pointer}.cdlg svg .cd-sel polygon{pointer-events:none;fill:none}
 .cdlg .cd-sp{display:flex;gap:10px;height:150px;margin-bottom:8px}
@@ -55,8 +56,8 @@ const CSS=`.cdlg{position:fixed;inset:0;z-index:1000;display:flex;align-items:ce
 .cdlg .cd-f select{flex:1}.cdlg .cd-f input{flex:1;width:0;min-width:34px;padding:0;text-align:center;-moz-appearance:textfield;appearance:textfield}.cdlg .cd-f input::-webkit-inner-spin-button{-webkit-appearance:none}
 .cdlg .cd-f button{width:28px;flex:none;height:30px;border:1px solid #bbb;background:#f7f7f7;color:#111;font-size:16px;cursor:pointer}
 .cdlg .cd-rt{width:92px;flex:none;display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:center}
-.cdlg .cd-rt>button{height:34px;border:1px solid #bbb;border-radius:4px;background:#fdfdfd;color:#111;font-size:13px;cursor:pointer}
-.cdlg .cd-rt .cd-ok{border:2px solid #2b579a}
+.cdlg .cd-ft>button{width:92px;height:34px;border:1px solid #bbb;border-radius:4px;background:#fdfdfd;color:#111;font-size:13px;cursor:pointer}
+.cdlg .cd-ft .cd-ok{border:2px solid #2b579a}
 .cdlg .cd-pv{margin-top:auto}.cdlg .cd-pv div{width:66px;height:66px;margin:4px auto;border:1px solid #555;display:flex;flex-direction:column}
 .cdlg .cd-pv i{flex:1}`;
 
@@ -74,14 +75,12 @@ window.WordColorDlg=function(input){
   box=document.createElement('div');box.className='cdlg';
   box.innerHTML=`<div class="cd-box" role="dialog" aria-modal="true" aria-label="Warna">
 <div class="cd-hd"><span>Warna</span><button type="button" data-x="help" aria-label="Bantuan">?</button><button type="button" data-x="no" aria-label="Tutup">✕</button></div>
-<div class="cd-tip" hidden>Standar: ketuk salah satu warna. Kustom: geser pada spektrum dan penggeser terang-gelap, atau isi angkanya. Lalu ketuk OK.</div>
 <div class="cd-bd"><div class="cd-lf"><div class="cd-tabs"><button type="button" class="on" data-t="0">Standar</button><button type="button" data-t="1">Kustom</button></div>
 <div class="cd-pn" data-p="0"><p>Warna:</p>${C.svg}</div>
 <div class="cd-pn" data-p="1" hidden><p>Warna:</p><div class="cd-sp"><div class="cd-sq"><i></i></div><div class="cd-lmw"><div class="cd-lm"></div><b></b></div></div>
 <label class="cd-f"><span>Model warna:</span><select><option>RGB</option><option>HSL</option></select></label>
 ${[0,1,2].map(i=>`<div class="cd-f"><span></span><input type="number" inputmode="numeric" min="0" max="255" data-n="${i}"><button type="button" data-s="${i}:-1" aria-label="Kurangi">−</button><button type="button" data-s="${i}:1" aria-label="Tambah">+</button></div>`).join('')}</div></div>
-<div class="cd-rt"><button type="button" class="cd-ok" data-x="ok">OK</button><button type="button" data-x="no">Batal</button>
-<div class="cd-pv">Baru<div><i class="cd-new"></i><i style="background:${start}"></i></div>Saat ini</div></div></div></div>`;
+<div class="cd-rt"><div class="cd-pv">Baru<div><i class="cd-new"></i><i style="background:${start}"></i></div>Saat ini</div></div></div><div class="cd-ft"><button type="button" class="cd-ok" data-x="ok">OK</button><button type="button" data-x="no">Batal</button></div></div>`;
   const q=s=>box.querySelector(s),all=s=>box.querySelectorAll(s),num=all('[data-n]');
   const vals=()=>model==='RGB'?col.map(Math.round):hsl.map(v=>Math.round(v*255));
   const paint=skip=>{
@@ -110,6 +109,17 @@ ${[0,1,2].map(i=>`<div class="cd-f"><span></span><input type="number" inputmode=
     if(range&&range.startContainer.isConnected&&!/^(INPUT|TEXTAREA)$/.test(prev?.tagName)){sel.removeAllRanges();sel.addRange(range);}
     if(ok){input.value=hex(col);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
   };
+  /* balon bantuan, sama dengan tombol ? pada dialog lain (gaya .sg-tip di word.js) */
+  const helpPop=btn=>{
+    const h=document.createElement('div');h.className='sg-tip';
+    h.innerHTML='<div role="alertdialog" aria-label="Bantuan"><header><b>Bantuan</b><button type="button" aria-label="Tutup bantuan">✕</button></header><p></p></div>';
+    h.querySelector('p').textContent='Standar: ketuk salah satu warna. Kustom: geser pada spektrum dan penggeser terang-gelap, atau isi angkanya. Lalu ketuk OK.';
+    h.onclick=e=>{e.stopPropagation();if(e.target===h||e.target.closest('button'))h.remove();};
+    box.appendChild(h);
+    const o=h.getBoundingClientRect(),b=btn.getBoundingClientRect(),c=h.firstChild,
+      x=b.left+b.width/2-o.left,y=b.bottom-o.top+4,w=c.offsetWidth,left=Math.max(8,Math.min(x-w+36,o.width-w-8));
+    c.style.left=left+'px';c.style.top=y+'px';c.style.maxHeight=(o.height-y-8)+'px';c.style.setProperty('--ax',(x-left)+'px');
+  };
   box.addEventListener('fpback',()=>close(false));
   box.addEventListener('mousedown',e=>{if(!e.target.closest('input,select'))e.preventDefault();});
   box.addEventListener('click',e=>{
@@ -118,7 +128,7 @@ ${[0,1,2].map(i=>`<div class="cd-f"><span></span><input type="number" inputmode=
     if(d.c){setRgb(rgb(d.c));paint();}
     else if(d.t){all('[data-t]').forEach(b=>b.classList.toggle('on',b===t));all('[data-p]').forEach(p=>p.hidden=p.dataset.p!==d.t);}
     else if(d.s){const[i,s]=d.s.split(':').map(Number);setVal(i,vals()[i]+s);}
-    else if(d.x==='help')q('.cd-tip').hidden=!q('.cd-tip').hidden;
+    else if(d.x==='help')helpPop(t);
     else close(d.x==='ok');
   });
   box.addEventListener('input',e=>{e.stopPropagation();const t=e.target;if(t.dataset.n!==undefined&&t.value!=='')setVal(+t.dataset.n,+t.value,t);});
