@@ -9265,7 +9265,7 @@ function bib(){
 .wd .hym button{display:flex;gap:8px;width:100%;margin:0;border:0;background:none;padding:7px 18px 7px 8px;font:inherit;color:inherit;text-align:left}.wd .hym button:hover{background:#e6eefb}.wd .hym i{width:18px;font-style:normal}
 .wd .hyd label{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:8px 0}.wd .hyd input[type=checkbox]{flex:none;width:18px;height:18px;margin:0}.wd .hyd input[type=text]{flex:none;width:120px!important;margin:0 0 0 auto}
 .wd .hyd .hysp{display:flex;flex-direction:column;margin-left:-8px}.wd .hyd .hysp .st{width:26px;height:17px;min-width:0;padding:0;margin:0;font-size:8px;line-height:1}
-.wd .hyh{display:flex;justify-content:space-between;align-items:center}.wd .hyh span{display:flex;gap:18px;color:#444;font-weight:400;cursor:pointer}.wd .hyd .off{opacity:.45}`;document.head.appendChild(st);}
+.wd .hyh{display:flex;justify-content:space-between;align-items:center}.wd .hyh span{display:flex;gap:18px;color:#444;font-weight:400;cursor:pointer}.wd .hyd .off{opacity:.45}.wd .hyd input.l[inputmode]{box-sizing:border-box;width:140px!important;height:36px;padding-right:32px}.wd .hyd .hysp{margin-left:-37px;margin-right:3px;position:relative}.wd .hyd .hysp .st{height:16px;border:0;border-left:1px solid #bbb;border-radius:0;background:#f3f3f3}.wd .hyd .hysp .st+.st{border-top:1px solid #bbb}`;document.head.appendChild(st);}
     const a=!!(cfg.hyph&&cfg.hyph.auto),item=(k,t,on)=>`<button type="button" data-hy="${k}" aria-pressed="${!!on}"><i>${on?'✓':''}</i><span>${t}</span></button>`;
     openWP(btn,item('none','<u>T</u>idak Ada',!a)+item('auto','<u>O</u>tomatis',a)+item('man','<u>M</u>anual')+'<hr>'+item('opt','Opsi Pemenggalan Kata…'),e=>{
       const b=e.target.closest('[data-hy]');if(!b)return;const k=b.dataset.hy;closeWP();
@@ -10010,4 +10010,15 @@ let antre=0;
 new MutationObserver(()=>{if(!antre)antre=requestAnimationFrame(()=>{antre=0;rapikan();});})
   .observe(document.documentElement,{childList:true,subtree:true});
 rapikan();
+})();
+
+/* Tombol ▲▼ selalu berada di dalam kotak isiannya. */
+(()=>{
+const K='.wd :is(.fsp,.pgspin,.fnd .spin)',st=document.createElement('style');
+st.textContent=`${K}{display:flex!important;align-items:stretch;box-sizing:border-box;border:1px solid #ababab;background:#fff;padding:0;gap:0}
+${K}>input{border:0!important;background:transparent;box-shadow:none;margin:0!important;min-width:0}
+${K}>span{display:flex!important;flex-direction:column;flex:none;margin:0}
+${K}>span>button{flex:1;height:auto!important;min-height:0;width:24px;margin:0;padding:0;border:0!important;border-left:1px solid #bbb!important;border-radius:0;background:#f3f3f3;font-size:8px;line-height:1}
+${K}>span>button+button{border-top:1px solid #bbb!important}`;
+document.head.appendChild(st);
 })();

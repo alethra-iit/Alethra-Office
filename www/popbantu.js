@@ -55,10 +55,16 @@ function tutup(box){
   if(dim)return dim.click();
   (box.closest('.ov,.dlgbg')||box).remove();
 }
+/* popup sudah punya tombol sendiri? dikenali dari labelnya, atau dari tanda ? / ✕ di kepala popup */
+function sendiri(box,label,tanda){
+  return [...box.querySelectorAll('[aria-label],button,b,[role=button]')].some(x=>!x.closest('[data-pb]')&&
+    (x.getAttribute('aria-label')===label||(tanda.test(bersih(x.textContent))&&x.closest('h3,h2,header,.hyh,[data-h]'))));
+}
 function pasang(box){
-  if(box.querySelector('[data-pb]'))return;
-  const adaT=box.querySelector('[aria-label="Tutup"]'),adaB=box.querySelector('[aria-label="Bantuan"]');
-  if(adaT&&adaB)return;
+  const adaT=sendiri(box,'Tutup',/^[✕×]$/),adaB=sendiri(box,'Bantuan',/^\?$/);
+  /* tombol tambahan yang ternyata dobel dengan milik popup dibuang */
+  box.querySelectorAll('span[data-pb]>button').forEach(x=>{if(x.getAttribute('aria-label')==='Tutup'?adaT:adaB)x.remove();});
+  if(box.querySelector('[data-pb]')||(adaT&&adaB))return;
   let h=box.querySelector('h3,h2');
   const judul=bersih(h?.textContent||box.getAttribute('aria-label')||'Pesan');
   if(!h){if(!box.childElementCount)return;h=document.createElement('h3');h.style.margin='0 0 8px';box.prepend(h);}
