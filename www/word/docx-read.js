@@ -152,7 +152,9 @@ async function read(buf,JSZip,DP){
           st.encSz=0;st.instr='';st.fld=false;st.date=false;}}
       else if(n==='instrText'){st.instr=(st.instr||'')+c.textContent;if(/[○□△◇]/.test(c.textContent))st.encSz=o.sz;}
       else if(st.fld||st.date)return;
-      else if(n==='t')h+=esc(c.textContent).replace(/ {2}/g,' \u00a0');
+      else if(n==='t'){h+=esc(c.textContent).replace(/ {2}/g,' \u00a0');
+        /* ukuran teks terkecil di paragraf, untuk menentukan tinggi baris */
+        if(c.textContent&&!o.va&&o.sz&&!(st.min&&st.min.sz<=o.sz))st.min={sz:o.sz,font:o.font};}
       else if(n==='ruby'&&root.WordChar){
         const rp=kid(c,'rubyPr'),txt=e=>kids(e,'r').map(x=>x.textContent).join(''),al=val(rp,'rubyAlign')||'center';
         const base=kids(kid(c,'rubyBase'),'r').map(x=>`<span style="${rCss(rProps(kid(x,'rPr'),{...o},fonts))}">${esc(x.textContent)}</span>`).join('');
@@ -299,6 +301,9 @@ async function read(buf,JSZip,DP){
       if(!/^(top|bottom|left|right)$/.test(side)||v==='nil'||v==='none')continue;
       const line={dotted:'dotted',dashed:'dashed',double:'double'}[v]||'solid',w=Math.max(line==='double'?2.25:.75,(+at(e,'sz')||4)/8);
       bdr+=`;border-${side}:${w}pt ${line} ${hex(at(e,'color'))||'#000000'};padding-${side}:${+at(e,'space')||0}pt`;}
+    /* Di Word tinggi baris mengikuti teks di baris itu, bukan font gaya paragraf. Di CSS font paragraf jadi tinggi minimum tiap baris,
+       jadi pakai font teks terkecil; teks yang lebih besar tetap meninggikan barisnya sendiri. */
+    if(st.min){r.sz=st.min.sz;r.font=st.min.font;}
     const css=pCss(o,!!lv,r.font)+';'+rCss(r)+bdr;
     const lh=lineOf(o,r.font);
     const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'')+(tag==='p'&&o.lvl>=6&&o.lvl<9?` data-olvl="${o.lvl+1}"`:'');
