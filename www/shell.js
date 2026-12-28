@@ -24,7 +24,7 @@ const MIME = {
   pdf:'application/pdf'
 };
 const TYPE_LABEL = { docx:'Dokumen Word (.docx)', xlsx:'Lembar kerja Excel (.xlsx)', pptx:'Presentasi PowerPoint (.pptx)', pdf:'Dokumen PDF (.pdf)' };
-const KEYS = { files:'ofc.files.v1', favs:'ofc.favs.v1', recents:'ofc.recents.v1', sort:'ofc.sort.v1', updauto:'ofc.updauto.v1', updlast:'ofc.updlast.v1', updskip:'ofc.updskip.v1', view:'ofc.view.v1' };
+const KEYS = { files:'ofc.files.v1', favs:'ofc.favs.v1', recents:'ofc.recents.v1', sort:'ofc.sort.v1', updauto:'ofc.updauto.v1', updlast:'ofc.updlast.v1', updskip:'ofc.updskip.v1', view:'ofc.view.v1', toolbar:'ofc.toolbar.v1' };
 const PAGE = 300;
 
 const LS = {
@@ -136,7 +136,53 @@ const VIEW_LABEL = { list:'Daftar', cards:'Daftar kotak', grid2:'Kotak 2 kolom',
 const hdr = $('#hdr'), list = $('#list'), bnav = $('#bnav'), scanbar = $('#scanbar');
 const shell = $('#shell'), app = $('#app'), layer = $('#layer'), picker = $('#picker');
 
+/* pilihan tampilan toolbar Beranda (diatur di menu Tentang); bawaan: b */
+const TOOLBARS = {
+  a:['Dua kelompok', 'Ikon tab dan tombol aksi dipisah garis'],
+  b:['Kapsul', 'Empat tab dalam satu wadah'],
+  c:['Dua baris', 'Tab berlabel; daftar berkas sedikit turun'],
+  d:['Satu menu pilihan', 'Paling ringkas; pindah tab dua kali ketuk']
+};
+const toolbarStyle = () => { const v = LS.get(KEYS.toolbar, 'b'); return TOOLBARS[v] ? v : 'b'; };
+const SUBS = [['all','docs','Semua dokumen','Semua'], ['recent','history','Terbaru','Terbaru'], ['fav','star','Favorit','Favorit']];
+
+/* gambar mini tiap susunan untuk menu Tentang (hanya hiasan, tidak bisa diketuk) */
+function toolbarPreview(k){
+  const i = (ic, on) => `<i class="pi${on ? ' on' : ''}">${IC[ic]}</i>`;
+  const tabs = i('docs', true) + i('history') + i('star') + i('storage');
+  const right = '<i class="psp"></i>' + i('search') + i('sort') + i('appicon');
+  const body = k === 'a' ? tabs + '<i class="psp"></i><i class="pln"></i>' + i('search') + i('sort') + i('appicon')
+    : k === 'b' ? `<span class="pseg">${tabs}</span>` + right
+    : k === 'c' ? '<span class="prow"><b>Alethra Office</b>' + right + '</span><span class="prow">' +
+        SUBS.map(x => [x[1], x[3]]).concat([['storage', 'Lokasi']]).map(([ic, label], n) => `<span class="pchip${n ? '' : ' on'}">${IC[ic]}${label}</span>`).join('') + '</span>'
+    : `<span class="pdd">${IC.docs}Semua dokumen ▾</span>` + right;
+  return `<span class="pvw pvw-${k}" aria-hidden="true">${body}</span>`;
+}
+
+function toolbarMenu(){
+  const cur = toolbarStyle();
+  layer.innerHTML = '<div class="dim" data-x="1"></div><div class="sheet tb-sheet" role="dialog" aria-label="Tampilan toolbar Beranda">' +
+    '<div class="s-t">Tampilan toolbar Beranda</div>' +
+    Object.entries(TOOLBARS).map(([k, [name, desc]]) =>
+      `<button class="ab-opt${cur === k ? ' on' : ''}" data-hsv="${k}" aria-pressed="${cur === k}">` +
+      `<span class="tx"><b>${name}</b><small>${desc}</small></span>${IC.check}${toolbarPreview(k)}</button>`).join('') + '</div>';
+}
+
+function viewMenu(){
+  const items = SUBS.map(([k, ic, label]) => ({ k, ic, label, on:S.sub === k }))
+    .concat({ k:'folder', ic:'storage', label:'Lokasi', on:!!S.folder });
+  layer.innerHTML = '<div class="dim clear" data-x="1"></div><div class="vmenu" role="menu">' +
+    items.map((it, i) => `<button class="si${it.on ? ' on' : ''}" role="menuitem" data-i="${i}">${IC[it.ic]}<span class="sl">${it.label}</span></button>`).join('') + '</div>';
+  layer.querySelector('.vmenu').style.top = hdr.getBoundingClientRect().bottom - 4 + 'px';
+  layer._pick = i => {
+    closeLayer();
+    if (items[i].k === 'folder') return folderSheet();
+    S.sub = items[i].k; S.limit = PAGE; render();
+  };
+}
+
 function renderHeader(){
+  delete hdr.dataset.hs;
   if (S.sel){
     hdr.innerHTML = `<button class="ib" data-a="sel-close" aria-label="Batal pilih">${IC.back}</button>` +
       `<h2 class="ptitle" id="selcount">${S.sel.size} dipilih</h2><div class="sp"></div>` +
@@ -144,12 +190,14 @@ function renderHeader(){
     return;
   }
   if (S.page === 'about'){
-    hdr.innerHTML = `<button class="ib" data-a="about-close" aria-label="Kembali">${IC.back}</button><h2 class="ptitle">Tentang</h2>`;
+    hdr.innerHTML = `<button class="ib" data-a="about-close" aria-label="Kembali">${IC.back}</button><h2 class="ptitle">Tentang</h2>` +
+      `<button class="ib" data-a="toolbar-menu" aria-label="Tampilan toolbar Beranda" aria-haspopup="dialog">${svIc(SV_ICON.grid2)}</button>`;
     return;
   }
   if (S.search){
     hdr.innerHTML = `<button class="ib" data-a="search-close" aria-label="Kembali">${IC.back}</button>` +
       `<div class="sbox"><input id="q" type="search" placeholder="Cari berkas" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">` +
+      `<button class="clr" data-a="q-clear" aria-label="Hapus teks pencarian">${IC.trash}</button>` +
       `<button class="mic${micOn ? ' on' : ''}" data-a="mic" aria-label="Cari dengan suara" aria-pressed="${micOn}">${IC.mic}</button></div>`;
     return;
   }
@@ -162,12 +210,21 @@ function renderHeader(){
       '<div class="sp"></div>' + find;
     return;
   }
-  /* Beranda: tab dokumen dan lokasi sebaris dengan Cari dan Urutkan; ikon aplikasi di pojok kanan */
-  const t = (k, ic, label) => `<button class="st${S.sub === k ? ' on' : ''}" data-sub="${k}" aria-label="${label}">${IC[ic]}</button>`;
-  hdr.innerHTML = t('all', 'docs', 'Semua dokumen') + t('recent', 'history', 'Terbaru') + t('fav', 'star', 'Favorit') +
-    `<button class="st${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi">${IC.storage}</button>` +
-    '<div class="sp"></div>' + find +
-    `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`;
+  /* Beranda: susunan mengikuti pilihan di menu Tentang */
+  const style = hdr.dataset.hs = toolbarStyle();
+  const about = `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`;
+  const tabs = labels => SUBS.map(([k, ic, label, short]) =>
+      `<button class="st${S.sub === k ? ' on' : ''}" data-sub="${k}" aria-label="${label}">${IC[ic]}${labels ? `<span>${short}</span>` : ''}</button>`).join('') +
+    `<button class="st${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi">${IC.storage}${labels ? '<span>Lokasi</span>' : ''}</button>`;
+  const right = '<div class="sp"></div>' + find + about;
+  if (style === 'a') hdr.innerHTML = tabs() + '<div class="sp"></div><i class="vline"></i>' + find + about;
+  else if (style === 'b') hdr.innerHTML = '<div class="seg">' + tabs() + '</div>' + right;
+  else if (style === 'c') hdr.innerHTML = '<div class="hr"><b class="htitle">Alethra Office</b>' + right + '</div>' +
+    '<div class="chips">' + tabs(true) + '</div>';
+  else {
+    const cur = SUBS.find(x => x[0] === S.sub) || SUBS[0];
+    hdr.innerHTML = `<button class="vdd${S.folder ? ' flt' : ''}" data-a="viewmenu" aria-haspopup="menu">${IC[cur[1]]}<span>${cur[2]}</span><i>▾</i></button>` + right;
+  }
 }
 
 function renderNav(){
@@ -278,6 +335,7 @@ function act(a){
     case 'search': S.search = true; renderHeader(); { const i = $('#q'); if (i) i.focus(); } break;
     case 'search-close': closeSearch(); break;
     case 'mic': micOn ? micStop() : micStart(); break;
+    case 'q-clear': { micStop(); const i = $('#q'); i.value = S.q = ''; S.limit = PAGE; renderList(); i.focus(); } break;
     case 'sort': sortSheet(); break;
     case 'about': openAbout(); break;
     case 'about-close': closeAbout(); break;
@@ -291,6 +349,8 @@ function act(a){
       break;
     case 'upd-auto': LS.set(KEYS.updauto, !LS.get(KEYS.updauto, true)); renderAbout(); break;
     case 'folder': folderSheet(); break;
+    case 'viewmenu': viewMenu(); break;
+    case 'toolbar-menu': toolbarMenu(); break;
     case 'more': S.limit += PAGE; renderList(); break;
     case 'grant':
       N.Files.requestAccess().then(() => toast("Aktifkan 'Izinkan akses semua berkas', lalu kembali ke aplikasi")).catch(e => toast(e.message || 'Gagal'));
@@ -350,6 +410,8 @@ layer.addEventListener('click', e => {
   if (e.target.dataset.x) return closeLayer();
   const svh = e.target.closest('.svh');
   if (svh){ svTab = svh.dataset.svh; return sortSheet(); }
+  const hs = e.target.closest('[data-hsv]');
+  if (hs){ LS.set(KEYS.toolbar, hs.dataset.hsv); closeLayer(); toast('Toolbar Beranda: ' + TOOLBARS[hs.dataset.hsv][0]); return; }
   const sv = e.target.closest('.sv');
   if (sv) return pickSortView(sv);
   const si = e.target.closest('.si');

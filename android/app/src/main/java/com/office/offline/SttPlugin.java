@@ -36,6 +36,9 @@ public class SttPlugin extends Plugin {
     private boolean active = false;
     private int silent = 0;
     private int gen = 0;
+    private int retries = 0;
+    private boolean heard = false; // sudah ada teks terkirim di sesi ini
+    private static final int MAX_RETRIES = 3;
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -69,6 +72,8 @@ public class SttPlugin extends Plugin {
             release();
             active = true;
             silent = 0;
+            retries = 0;
+            heard = false;
             listen();
             call.resolve();
         });
@@ -76,9 +81,9 @@ public class SttPlugin extends Plugin {
 
     /* selalu dipanggil di main thread */
     private void listen() {
-        if (rec != null) rec.destroy();
         final int my = ++gen; // abaikan callback dari putaran lama
-        rec = SpeechRecognizer.createSpeechRecognizer(getContext());
+        // dipakai ulang antar putaran: buat-hancurkan beruntun bisa memutus layanan (kode 11)
+        if (rec == null) rec = SpeechRecognizer.createSpeechRecognizer(getContext());
         rec.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) {}
             @Override public void onBeginningOfSpeech() {}
@@ -95,6 +100,7 @@ public class SttPlugin extends Plugin {
             @Override
             public void onResults(Bundle results) {
                 if (my != gen) return;
+                retries = 0;
                 if (send(results)) silent = 0;
                 else silent++;
                 again();
@@ -104,8 +110,23 @@ public class SttPlugin extends Plugin {
             public void onError(int error) {
                 if (my != gen) return;
                 if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    retries = 0;
                     silent++;
                     again();
+                    return;
+                }
+                // gangguan sementara (5 = client, 8 = sibuk, 11 = layanan terputus): sambung ulang
+                boolean temporary = error == SpeechRecognizer.ERROR_CLIENT
+                        || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                        || error == 11; // ERROR_SERVER_DISCONNECTED
+                if (temporary && retries < MAX_RETRIES) {
+                    retries++;
+                    reconnect();
+                    return;
+                }
+                // teks sudah tertulis: matikan mic saja, tanpa popup
+                if (temporary && heard) {
+                    finish(null);
                     return;
                 }
                 String msg = "Pengenalan suara gagal (kode " + error + ")";
@@ -113,6 +134,10 @@ public class SttPlugin extends Plugin {
                     msg = "Perlu internet, atau unduh bahasa Indonesia offline di pengaturan suara HP";
                 } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                     msg = "Izin mikrofon belum diberikan";
+                } else if (temporary) {
+                    msg = "Layanan suara HP terputus. Coba lagi, atau perbarui aplikasi Google";
+                } else if (error == 12 || error == 13) { // bahasa tidak didukung / belum tersedia
+                    msg = "Bahasa Indonesia belum tersedia di layanan suara HP";
                 }
                 finish(msg);
             }
@@ -132,6 +157,7 @@ public class SttPlugin extends Plugin {
         o.put("type", "text");
         o.put("text", list.get(0).trim());
         notifyListeners("stt", o);
+        heard = true;
         return true;
     }
 
@@ -144,6 +170,18 @@ public class SttPlugin extends Plugin {
         main.postDelayed(() -> {
             if (active && my == gen) listen();
         }, 250);
+    }
+
+    /* buang pengenal yang rusak, lalu buat yang baru setelah jeda */
+    private void reconnect() {
+        if (rec != null) {
+            rec.destroy();
+            rec = null;
+        }
+        final int my = ++gen;
+        main.postDelayed(() -> {
+            if (active && my == gen) listen();
+        }, 700);
     }
 
     private void finish(String error) {

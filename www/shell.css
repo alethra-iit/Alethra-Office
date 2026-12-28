@@ -21,7 +21,8 @@ svg{display:block}
   padding:var(--sat) 6px 0;border-bottom:1px solid var(--line)}
 #hdr .sp{flex:1}
 .ib.lg{margin-left:2px}
-.hl,#hdr>.ib[data-a$="close"]{margin-left:8px}
+.hl{margin-left:8px}
+#hdr>.ib[data-a$="close"]{margin-left:-4px;width:40px}
 .ib.lg svg{width:34px;height:34px}
 .hl{display:flex;gap:8px;align-items:center}
 .ib{flex:none;width:44px;height:44px;border:0;background:none;color:var(--ib);display:grid;place-items:center;border-radius:50%}
@@ -337,7 +338,93 @@ html,body,
 .s-x svg{width:28px;height:28px;pointer-events:none}
 
 /* kolom cari + tombol mic */
-.sbox{flex:1;min-width:0;display:flex;align-items:center;height:48px;margin:0 12px 0 4px;padding:0 4px 0 12px;border-radius:24px;background:var(--tile)}
+.sbox{flex:1;min-width:0;display:flex;align-items:center;height:48px;margin:0 6px 0 0;padding:0 4px 0 12px;border-radius:24px;background:var(--tile)}
 .mic{flex:none;width:40px;height:40px;display:grid;place-items:center;border:0;padding:0;border-radius:50%;background:none;color:var(--ib)}
 .mic svg{width:24px;height:24px;pointer-events:none}
 .mic.on{background:var(--acc);color:#fff}
+/* ganti tanda x bawaan dengan tombol sampah, hanya tampil bila ada teks */
+#q::-webkit-search-cancel-button{display:none}
+.clr{flex:none;width:40px;height:40px;display:grid;place-items:center;border:0;padding:0;border-radius:50%;background:none;color:var(--ib)}
+.clr:active{background:var(--line)}
+.clr svg{width:22px;height:22px;pointer-events:none}
+#q:placeholder-shown+.clr{color:var(--mut);pointer-events:none}
+#q:placeholder-shown+.clr svg{opacity:.45}
+/* garis pemisah antara teks dan ikon sampah */
+.clr{position:relative;margin-left:6px}
+.clr::before{content:"";position:absolute;left:-3px;top:8px;bottom:8px;width:1px;background:var(--mut);opacity:.45}
+
+/* toolbar Beranda: empat tab dalam satu kapsul, tombol aksi di kanan */
+.seg{display:flex;min-width:0;margin-left:4px;padding:4px;border-radius:24px;background:var(--tile)}
+.seg .st{flex:0 1 42px;align-self:auto;height:40px;min-height:40px;border-radius:20px}
+.seg .st.on{background:var(--accbg);color:var(--acc)}
+.seg .st.on::after{display:none}
+.seg .st.flt{color:var(--acc)}
+/* kapsul mengisi sisa lebar agar ikon tab tidak berdempetan */
+#hdr:has(>.seg){padding-left:8px;padding-right:4px;gap:0}
+#hdr:has(>.seg)>.sp{display:none}
+#hdr:has(>.seg)>.ib{width:40px}
+#hdr:has(>.seg)>.ib.lg{width:44px;margin:0}
+.seg{flex:1;margin:0 8px 0 0}
+.seg .st{flex:1 1 0}
+@media (max-width:350px){.seg .st svg,#hdr:has(>.seg)>.ib:not(.lg) svg{width:22px;height:22px}#hdr:has(>.seg)>.ib{width:36px}#hdr:has(>.seg)>.ib.lg{width:40px}}
+
+/* pilihan toolbar A: garis pemisah */
+.vline{width:1px;height:28px;margin-right:4px;background:var(--mut);opacity:.45}
+/* C: dua baris, tab berlabel */
+#hdr[data-hs="c"]{flex-direction:column;align-items:stretch;gap:0;padding-bottom:10px}
+.hr{display:flex;align-items:center;min-height:56px}
+.htitle{min-width:0;padding-left:8px;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr .sp{flex:1}
+.chips{display:flex;gap:6px;padding:0 2px}
+.chips .st{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:5px;align-self:auto;height:38px;min-height:38px;padding:0 6px;border-radius:19px;background:var(--tile);font-size:13px}
+.chips .st svg{flex:none;width:18px;height:18px}
+.chips .st.on,.chips .st.flt{background:var(--accbg);color:var(--acc)}
+.chips .st.on::after{display:none}
+@media (max-width:350px){.chips .st svg{display:none}}
+/* D: satu menu pilihan */
+.vdd{display:flex;align-items:center;gap:8px;min-width:0;height:40px;margin-left:8px;padding:0 14px;border:0;border-radius:20px;background:var(--tile);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+.vdd svg{flex:none;width:22px;height:22px}
+.vdd i{font-style:normal}
+.vdd.flt{color:var(--acc)}
+#layer .dim.clear{background:transparent;animation:none}
+.vmenu{position:fixed;left:12px;z-index:51;width:220px;padding:6px 0;border-radius:16px;background:var(--card);box-shadow:0 4px 22px rgba(0,0,0,.28);animation:fade .15s}
+.vmenu .si{min-height:48px;gap:14px;padding:0 16px;font-size:15px}
+.vmenu .si svg{width:22px;height:22px}
+.vmenu .si.on,.vmenu .si.on svg{color:var(--acc)}
+/* pilihan toolbar di menu Tentang */
+.ab-opt{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;margin-top:8px;border:1.5px solid var(--line);border-radius:14px;background:none;color:var(--ink);text-align:left}
+.ab-opt .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ab-opt b{font-size:15px}
+.ab-opt small{font-size:12.5px;color:var(--mut)}
+.ab-opt>svg{flex:none;width:22px;height:22px;visibility:hidden}
+.ab-opt.on{border-color:var(--acc);background:var(--accbg)}
+.ab-opt.on>svg{visibility:visible;color:var(--acc)}
+
+.pvw{display:flex;align-items:center;gap:2px;width:100%;min-height:46px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;pointer-events:none}
+.pvw i{flex:none;font-style:normal}
+.pi{display:grid;place-items:center;width:24px;height:30px;color:var(--ib)}
+.pi svg{width:17px;height:17px}
+.pvw .psp{flex:1}
+.pvw .pln{width:1px;height:18px;margin-right:2px;background:var(--mut);opacity:.45}
+.pvw-a .pi.on{color:var(--ink);border-bottom:3px solid var(--ib)}
+.pseg{display:flex;flex:0 1 auto;padding:2px;border-radius:18px;background:var(--tile)}
+.pseg .pi{width:28px;height:28px;border-radius:14px}
+.pseg .pi.on{background:var(--accbg);color:var(--acc)}
+.pvw.pvw-c{flex-direction:column;align-items:stretch}
+.prow{display:flex;align-items:center;gap:3px}
+.prow b{font-size:12px;white-space:nowrap}
+.pchip{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:3px;height:24px;border-radius:12px;background:var(--tile);font-size:10px}
+.pchip svg{width:12px;height:12px}
+.pchip.on{background:var(--accbg);color:var(--acc)}
+.pdd{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;background:var(--tile);font-size:11px;font-weight:600;white-space:nowrap}
+.pdd svg{width:15px;height:15px}
+@media (max-width:350px){.pi{width:21px}.pseg .pi{width:23px}.pchip svg{display:none}}
+/* kapsul mini melebar, sama seperti toolbar aslinya */
+.pvw-b .pseg{flex:1;margin-right:6px}
+.pvw-b .pseg .pi{flex:1}
+.pvw-b .psp{display:none}
+
+/* popup pilihan toolbar (dibuka dari halaman Tentang) */
+.sheet.tb-sheet{padding:18px 14px calc(var(--sab) + 14px)}
+.tb-sheet .s-t{padding:0 6px 6px}
+#hdr>.ib[data-a="toolbar-menu"]{margin-right:4px}
