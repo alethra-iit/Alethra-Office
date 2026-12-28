@@ -23,13 +23,23 @@ function isiBantuan(box,judul){
   const daftar=(j,a)=>a.length?`<b>${j}</b><ul>${a.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:'';
   return `<p>Popup "${esc(judul)}".</p>${daftar('Pengaturan yang tersedia',isian)}${daftar('Tombol',tombol)}<p>OK menerapkan, Batal atau ✕ menutup tanpa perubahan.</p>`;
 }
-function bantuan(box,judul){
+/* Satu-satunya tampilan bantuan: kartu di tengah, judul biru, ✕ di pojok kanan atas, latar kuning. */
+function kartu(host,judul,isi){
   const o=document.createElement('div');o.dataset.pb='help';
   o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
-  o.innerHTML=`<div role="dialog" style="background:#fff;color:#222;width:min(360px,92vw);max-height:94%;display:flex;flex-direction:column;padding:14px 16px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.3)"><b style="color:#2b579a;font-size:14px">Bantuan: ${esc(judul)}</b><div style="overflow:auto;max-height:66vh;min-height:0;margin:8px 0">${isiBantuan(box,judul)}</div><button type="button" style="align-self:flex-end;padding:6px 16px">Tutup</button></div>`;
+  o.innerHTML=`<div role="alertdialog" aria-label="Bantuan" style="box-sizing:border-box;background:#fffbe6;color:#111;border:1px solid #e5d58a;width:min(360px,92vw);max-height:94%;display:flex;flex-direction:column;padding:6px 6px 14px 16px;font-size:13px;line-height:1.45;text-align:left;box-shadow:0 8px 28px rgba(0,0,0,.4)"><div style="display:flex;align-items:flex-start;gap:8px"><span aria-hidden="true" style="box-sizing:border-box;flex:none;width:17px;height:17px;margin-top:10px;border:1.5px solid #2b579a;color:#2b579a;font-size:11px;font-weight:700;line-height:14px;text-align:center">?</span><b style="flex:1;color:#2b579a;font-size:14px;padding-top:9px">Bantuan${judul?': '+esc(judul):''}</b><button type="button" aria-label="Tutup bantuan" style="all:unset;cursor:pointer;flex:none;width:40px;height:36px;text-align:center;font-size:17px;color:#111">✕</button></div><div style="overflow:auto;max-height:66vh;min-height:0;margin-top:4px;padding-right:10px;text-align:justify">${isi}</div></div>`;
   o.addEventListener('click',e=>{e.stopPropagation();if(e.target===o||e.target.closest('button'))o.remove();});
-  (box.closest('.wd')||document.body).appendChild(o);
+  host.appendChild(o);
 }
+const bantuan=(box,judul)=>kartu(box.closest('.wd')||document.body,judul,isiBantuan(box,judul));
+/* dipakai popup Word yang membawa teks bantuannya sendiri; judul diambil dari kepala popup */
+window.PopupBantuan=(btn,teks)=>{
+  const Q='h3,h2,.hyh,header>b,.fhd>span,.cd-hd>span';
+  let el=btn,h=null;
+  while(el&&!h){h=el.matches('h3,h2,.hyh')?el:el.querySelector(Q);el=el.parentElement;}
+  const c=h?.cloneNode(true);c?.querySelectorAll('button,[data-h],[data-pb]').forEach(x=>x.remove());
+  kartu(btn.closest('.wd')||document.body,bersih(c?.textContent),`<p style="margin:0">${esc(teks)}</p>`);
+};
 function tutup(box){
   const b=[...box.querySelectorAll('button')].filter(x=>!x.closest('[data-pb]'));
   const k=b.find(x=>x.matches('.x,.cx')||/^(Batal|Tutup|Cancel)$/.test(bersih(x.textContent)))||(b.length===1&&bersih(b[0].textContent)==='OK'&&b[0]);

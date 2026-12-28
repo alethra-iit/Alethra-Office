@@ -109,17 +109,6 @@ ${[0,1,2].map(i=>`<div class="cd-f"><span></span><input type="number" inputmode=
     if(range&&range.startContainer.isConnected&&!/^(INPUT|TEXTAREA)$/.test(prev?.tagName)){sel.removeAllRanges();sel.addRange(range);}
     if(ok){input.value=hex(col);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
   };
-  /* balon bantuan, sama dengan tombol ? pada dialog lain (gaya .sg-tip di word.js) */
-  const helpPop=btn=>{
-    const h=document.createElement('div');h.className='sg-tip';
-    h.innerHTML='<div role="alertdialog" aria-label="Bantuan"><header><b>Bantuan</b><button type="button" aria-label="Tutup bantuan">✕</button></header><p></p></div>';
-    h.querySelector('p').textContent='Standar: ketuk salah satu warna. Kustom: geser pada spektrum dan penggeser terang-gelap, atau isi angkanya. Lalu ketuk OK.';
-    h.onclick=e=>{e.stopPropagation();if(e.target===h||e.target.closest('button'))h.remove();};
-    box.appendChild(h);
-    const o=h.getBoundingClientRect(),b=btn.getBoundingClientRect(),c=h.firstChild,
-      x=b.left+b.width/2-o.left,y=b.bottom-o.top+4,w=c.offsetWidth,left=Math.max(8,Math.min(x-w+36,o.width-w-8));
-    c.style.left=left+'px';c.style.top=y+'px';c.style.maxHeight=(o.height-y-8)+'px';c.style.setProperty('--ax',(x-left)+'px');
-  };
   box.addEventListener('fpback',()=>close(false));
   box.addEventListener('mousedown',e=>{if(!e.target.closest('input,select'))e.preventDefault();});
   box.addEventListener('click',e=>{
@@ -128,7 +117,7 @@ ${[0,1,2].map(i=>`<div class="cd-f"><span></span><input type="number" inputmode=
     if(d.c){setRgb(rgb(d.c));paint();}
     else if(d.t){all('[data-t]').forEach(b=>b.classList.toggle('on',b===t));all('[data-p]').forEach(p=>p.hidden=p.dataset.p!==d.t);}
     else if(d.s){const[i,s]=d.s.split(':').map(Number);setVal(i,vals()[i]+s);}
-    else if(d.x==='help')helpPop(t);
+    else if(d.x==='help')window.PopupBantuan(t,'Standar: ketuk salah satu warna. Kustom: geser pada spektrum dan penggeser terang-gelap, atau isi angkanya. Lalu ketuk OK.');
     else close(d.x==='ok');
   });
   box.addEventListener('input',e=>{e.stopPropagation();const t=e.target;if(t.dataset.n!==undefined&&t.value!=='')setVal(+t.dataset.n,+t.value,t);});

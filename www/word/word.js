@@ -595,7 +595,6 @@ const CSS=`
 
 .wd.rc .ribbon{display:none}
 .wd .dg{min-width:min(340px,92vw)}.wd .db input,.wd .db select{max-width:100%}
-.wd .toast{max-width:calc(100% - 32px)}
 @media (pointer:coarse){
  .wd .qat{height:36px}.wd .qat button{width:28px;height:32px;font-size:16px}
  .wd .tabs{height:36px}.wd .tab{height:36px;padding:0 16px;font-size:13px}.wd .tab.on{height:36px}
@@ -684,7 +683,9 @@ const CSS=`
 .wd .menu button{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:12px 24px;cursor:pointer;font-size:14px}
 .wd .menu button:hover{background:rgba(255,255,255,.18)}
 .wd .menu hr{border:0;border-top:1px solid rgba(255,255,255,.3);margin:6px 0}
-.wd .toast{position:absolute;right:16px;bottom:36px;background:#323130;color:#fff;padding:8px 14px;z-index:20;max-width:360px}
+.wtoast{position:fixed;left:12px;right:12px;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:2147483647;pointer-events:none;box-sizing:border-box;display:flex;gap:10px;align-items:center;background:#fffbe6;color:#111;border:1px solid #e5d58a;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:12px 14px;font-size:13px;line-height:1.4}
+.wtoast span{flex:1;text-align:justify}
+.wtoast i{flex:none;box-sizing:border-box;width:17px;height:17px;border:1.5px solid #2b579a;color:#2b579a;font:700 11px/14px sans-serif;text-align:center}
 .wd .pntbar{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #2b579a;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:3px 6px;z-index:21;white-space:nowrap}
 .wd .pntbar button{min-height:28px;padding:0 12px;border:1px solid #2b579a;border-radius:6px;background:#fff;color:#2b579a;font:inherit}
 .wd .pntbar button[data-p=ok]{background:#2b579a;color:#fff}
@@ -902,12 +903,6 @@ ${ssBody}
 .wd .dg.sgd{display:grid;grid-template-columns:1fr auto auto;width:min(400px,94%);min-width:0;max-width:94%;max-height:94%;overflow:auto;padding:0;border-radius:8px}
 .wd .sgd h3{margin:0;padding:12px 14px;font-weight:400;font-size:15px;color:inherit;background:#f3f6fb}
 .wd .sgd .sg-help,.wd .sgd .sg-x{border:0;background:#f3f6fb;width:44px;font-size:18px;cursor:pointer}
-.wd .sg-tip{position:absolute;inset:0;z-index:5}
-.wd .sg-tip>div{position:absolute;box-sizing:border-box;width:min(280px,calc(100% - 16px));background:#fffbe6;color:#111;border:1px solid #e5d58a;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
-.wd .sg-tip>div::before{content:'';position:absolute;top:-6px;left:calc(var(--ax) - 5px);width:10px;height:10px;background:#fffbe6;border:solid #e5d58a;border-width:1px 0 0 1px;transform:rotate(45deg)}
-.wd .sg-tip header{display:flex;align-items:center;padding:4px 4px 0 14px;font-size:14px}
-.wd .sg-tip header b{flex:1}.wd .sg-tip header button{width:40px;height:34px;border:0;background:none;color:#111;font-size:16px;cursor:pointer}
-.wd .sg-tip p{overflow:auto;margin:0;padding:4px 14px 14px;font-size:13px;line-height:1.45}
 .wd .sgd .db,.wd .sgd .dbt{grid-column:1/-1}
 .wd .sgd .db{max-height:none;padding:12px 10px 0;gap:8px;font-size:13px}
 .wd .sgd .db label{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px}
@@ -2095,7 +2090,7 @@ function mount(root,opts={}){
 
   const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
   const page=$('.page'),paper=$('.paper'),ruler=$('.ruler'),sheet=$('.wsheet'),menu=$('.menu'),fin=$('.fin'),fd=$('.find');
-  const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;$('.wd').appendChild(t);setTimeout(()=>t.remove(),3000);};
+  const toast=m=>{document.querySelector('.wtoast')?.remove();const t=document.createElement('div');t.className='wtoast';t.setAttribute('role','status');t.innerHTML='<i aria-hidden="true">i</i><span></span>';t.lastChild.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3000);};
   const setName=n=>{name=n;$('.fn').textContent=n.replace(/\.docx$/i,'')+' - Word';document.title=$('.fn').textContent;};
   window.addEventListener('office:renamed',function f(e){if(!root.isConnected){removeEventListener('office:renamed',f);return;}const d=e.detail||{};if(d.from===name)setName(d.to);});
   const dims=()=>{const[w,h]=SZ[cfg.size]||[cfg.cw,cfg.ch];return cfg.land?[h,w]:[w,h];};
@@ -6312,27 +6307,15 @@ function bib(){
     q('ob-list').ondblclick=e=>{if(e.target.closest('[data-i]'))d.querySelector('.ok').click();};
     draw();
   }
-  /* bantuan tombol ? pada dialog: popup di atas lapisan dialog, warnanya sama dengan bantuan di Warna Lainnya */
-  const helpPop=(d,text,btn=d.querySelector('.sg-help'))=>{
-    const h=document.createElement('div');h.className='sg-tip';
-    h.innerHTML='<div role="alertdialog" aria-label="Bantuan"><header><b>Bantuan</b><button aria-label="Tutup bantuan">✕</button></header><p></p></div>';
-    h.querySelector('p').textContent=text;
-    h.onclick=e=>{e.stopPropagation();if(e.target===h||e.target.closest('button'))h.remove();};
-    d.appendChild(h);
-    /* tepat di bawah tombol ?, panah menunjuk ke tengah tombol */
-    const o=h.getBoundingClientRect(),b=btn.getBoundingClientRect(),c=h.firstChild,
-      x=b.left+b.width/2-o.left,y=b.bottom-o.top+4,w=c.offsetWidth,left=Math.max(8,Math.min(x-w+36,o.width-w-8));
-    c.style.left=left+'px';c.style.top=y+'px';c.style.maxHeight=(o.height-y-8)+'px';c.style.setProperty('--ax',(x-left)+'px');
-  };
-  /* balon yang sama untuk tombol ? di popup lain (termasuk macros.js) */
-  window.WordBantuan=(btn,text)=>{const wd=btn.closest('.wd');helpPop(wd,text,btn);wd.lastElementChild.style.zIndex=3000;};
+  /* bantuan tombol ? (termasuk macros.js): tampilan bersama di popbantu.js */
+  window.WordBantuan=(btn,text)=>window.PopupBantuan(btn,text);
   /* dialog bergaya jendela: judul dengan ? dan ✕, tombol OK sebelum Batal, Esc menutup */
   const winDlg=(d,help)=>{
     const g=d.querySelector('.dg');g.classList.add('sgd');
     g.querySelector('h3').insertAdjacentHTML('afterend','<button class="sg-help" title="Bantuan" aria-label="Bantuan">?</button><button class="sg-x" title="Tutup" aria-label="Tutup">✕</button>');
     g.querySelector('.dbt').insertBefore(g.querySelector('.ok'),g.querySelector('.dbt .x'));
     g.querySelector('.sg-x').onclick=()=>d.remove();
-    g.querySelector('.sg-help').onclick=()=>helpPop(d,help);
+    g.querySelector('.sg-help').onclick=()=>window.PopupBantuan(g.querySelector('.sg-help'),help);
     d.addEventListener('keydown',e=>{if(e.key==='Escape')d.remove();});
   };
   const form=(title,body,ok)=>dlg(title,body,d=>ok(k=>d.querySelector('.'+k).value),'Sisipkan');
@@ -10004,4 +9987,27 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
 
 window.Apps=window.Apps||{};
 Apps.word={mount};
+})();
+
+/* Segitiga ▾ di pita Word: semua seukuran dengan milik tombol Tabel (11px). */
+(()=>{
+const st=document.createElement('style');
+st.textContent='.wd .ribbon .rar{font-size:11px!important;font-family:"Segoe UI",system-ui,sans-serif!important;font-style:normal;font-weight:400;line-height:1}';
+document.head.appendChild(st);
+function rapikan(){
+  for(const pita of document.querySelectorAll('.wd .ribbon')){
+    const w=document.createTreeWalker(pita,NodeFilter.SHOW_TEXT),a=[];let n;
+    while((n=w.nextNode()))if(n.data.includes('▾')&&!n.parentElement.classList.contains('rar'))a.push(n);
+    for(const t of a){
+      const p=t.parentElement;
+      if(/^(I|SMALL|EM|B)$/.test(p.tagName)&&p.textContent.trim()==='▾'){p.classList.add('rar');continue;}
+      const s=document.createElement('span');s.className='rar';s.textContent='▾';
+      const sisa=t.splitText(t.data.indexOf('▾'));sisa.data=sisa.data.slice(1);t.parentNode.insertBefore(s,sisa);
+    }
+  }
+}
+let antre=0;
+new MutationObserver(()=>{if(!antre)antre=requestAnimationFrame(()=>{antre=0;rapikan();});})
+  .observe(document.documentElement,{childList:true,subtree:true});
+rapikan();
 })();

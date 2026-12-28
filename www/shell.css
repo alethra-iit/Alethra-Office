@@ -102,7 +102,8 @@ table.dt{border-collapse:collapse;width:100%}
 /* header halaman (Tentang) */
 .ptitle{flex:1;margin:0;font-size:20px;font-weight:700;padding-left:6px}
 .ib.lg{position:relative}
-.updtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:1px;padding:2px 4px 2px 5px;border-radius:8px;
+/* bawah label sejajar dengan bawah kotak ikon WXPF (ikon 34px, kotaknya berakhir 14px di bawah tengah tombol) */
+.updtag{position:absolute;left:50%;bottom:calc(50% - 14.2px);transform:translateX(-50%);display:flex;align-items:center;gap:1px;padding:2px 4px 2px 5px;border-radius:8px;
   background:var(--card);color:var(--ink);font-size:9.5px;font-weight:800;line-height:11px;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.35)}
 .updtag i{font-style:normal;font-size:17px;line-height:11px;height:11px;margin-top:1px;animation:updkedip 2s step-end infinite}
 /* tanda * berkedip: biru, hijau, oranye, merah bergantian (tiap warna 0,5 detik) */
