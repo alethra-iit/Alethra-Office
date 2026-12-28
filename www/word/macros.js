@@ -165,8 +165,10 @@ window.WordMacro = function (ctx) {
     const d = document.createElement('div'); d.className = 'ov mcov';
     d.innerHTML = `<div class="mcd ${cls || ''}" role="dialog" aria-label="${title}"><header><b>${title}</b><button type="button" class="mch" aria-label="Bantuan">?</button><button type="button" class="mcx" aria-label="Tutup">✕</button></header><div class="mcb">${html}</div></div>`;
     wd.appendChild(d);
+    /* baris tombol bawah diam, hanya isi di atasnya yang digulir */
+    const kaki = d.querySelector('.mcb>.mcf:last-child'); if (kaki) d.querySelector('.mcd').appendChild(kaki);
     d.querySelector('.mcx').onclick = () => d.remove();
-    d.querySelector('.mch').onclick = () => toast('Makro merekam perintah pita dan ketikan, lalu menjalankannya ulang. Kode VBA tidak didukung.');
+    d.querySelector('.mch').onclick = e => window.WordBantuan(e.currentTarget, 'Makro merekam perintah pita dan ketikan, lalu menjalankannya ulang. Kode VBA tidak didukung.');
     d.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); d.remove(); } });
     return d;
   }
@@ -174,12 +176,14 @@ window.WordMacro = function (ctx) {
   function combobox(box, options, value, onChange) {
     let v = value;
     const text = () => (options.find(o => o[0] === v) || options[0])[1];
-    box.innerHTML = '<button type="button" class="mcsel" aria-haspopup="listbox"><span></span><i>⌄</i></button><div class="mclist" role="listbox" hidden></div>';
-    const b = box.firstChild, l = box.lastChild;
-    const paint = () => { b.firstChild.textContent = text(); l.innerHTML = options.map(o => `<div role="option" data-v="${o[0]}" class="${o[0] === v ? 'on' : ''}">${esc(o[1])}</div>`).join(''); };
-    b.onclick = () => { l.hidden = !l.hidden; if (!l.hidden) l.scrollIntoView({ block: 'nearest' }); };
-    l.onclick = e => { const o = e.target.closest('[data-v]'); if (!o) return; v = o.dataset.v; l.hidden = true; paint(); onChange && onChange(v); };
-    box.closest('.mcd').addEventListener('click', e => { if (!box.contains(e.target)) l.hidden = true; });
+    box.innerHTML = '<button type="button" class="mcsel" aria-haspopup="listbox"><span></span><i>⌄</i></button>';
+    const b = box.firstChild;
+    const paint = () => { b.firstChild.textContent = text(); };
+    b.onclick = () => {
+      openWP(b, options.map(o => `<div class="mi${o[0] === v ? ' cur' : ''}" data-v="${o[0]}"><span>${esc(o[1])}</span></div>`).join(''), e => {
+        const o = e.target.closest('[data-v]'); if (!o) return; e.stopPropagation(); closeWP(); v = o.dataset.v; paint(); onChange && onChange(v); });
+      const w = wd.querySelector('.wpop'); if (w) { w.classList.add('ddl'); w.style.minWidth = b.offsetWidth + 'px'; }
+    };
     paint();
     return () => v;
   }
@@ -387,7 +391,8 @@ window.WordMacroCSS = `
 .wd .mcd header b{flex:1;font-weight:400;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wd .mcd header button{width:42px;height:38px;border:0;background:none;color:inherit;font-size:15px;cursor:pointer}
 .wd .mcd header .mcx:hover{background:#c42b1c;color:#fff}
-.wd .mcb{display:flex;flex-direction:column;gap:5px;padding:10px 10px 12px;overflow:auto;min-height:0}
+.wd .mcb{display:flex;flex-direction:column;flex:0 1 auto;gap:5px;padding:10px 10px 12px;max-height:66vh;overflow:auto;overscroll-behavior:contain;min-height:0}
+.wd .mcd>.mcf{flex:none;margin:0;padding:8px 10px;border-top:1px solid #ddd}
 .wd .mcb>*{flex:none}.wd .mcb p{margin:4px 0 6px}
 .wd .mcd input[type=text],.wd .mcd textarea{box-sizing:border-box;width:100%;min-width:0;border:1px solid #999;border-radius:2px;background:#fff;color:#111;font:inherit;padding:4px 5px}
 .wd .mcd input[type=text]{height:28px}.wd .mcd textarea{resize:none}
@@ -402,12 +407,10 @@ window.WordMacroCSS = `
 .wd .mcbs{display:flex;flex-direction:column;gap:9px}
 .wd .mcit{height:min(190px,28vh);min-height:90px;overflow:auto;background:#fff;border:1px solid #999;border-top:0}
 .wd .mcit div{padding:3px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wd .mcit div.on,.wd .mclist div.on,.wd .mclist div:hover{background:#0078d4;color:#fff}
+.wd .mcit div.on{background:#0078d4;color:#fff}
 .wd .mcin{display:flex;align-items:flex-start;gap:6px;margin-top:8px}.wd .mcin label{line-height:28px;flex:none}.wd .mcin .mccb{flex:1;min-width:0}
 .wd .mcsel{display:flex;align-items:center;width:100%;height:28px;border:1px solid #999;border-radius:2px;background:#fff;color:#111;padding:0 5px;text-align:left}
 .wd .mcsel span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wd .mcsel i{font-style:normal;line-height:1;margin-top:-6px}
-.wd .mccb{position:relative}.wd .mclist{position:absolute;left:0;right:0;z-index:3;box-shadow:0 4px 10px rgba(0,0,0,.2);background:#fff;border:1px solid var(--blue);max-height:120px;overflow:auto}
-.wd .mclist div{padding:2px 5px;line-height:20px;cursor:pointer}
 .wd .mcg{display:flex;align-items:center;gap:8px;margin-top:4px}.wd .mcg::after{content:'';flex:1;border-top:1px solid #ccc}
 .wd .mcas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .wd .mcas>div{display:flex;align-items:center;justify-content:center;gap:10px}

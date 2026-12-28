@@ -48,8 +48,8 @@ svg{display:block}
 
 /* daftar */
 #list{flex:1;overflow-y:auto;overscroll-behavior:contain}
-.row{display:flex;align-items:center;gap:20px;padding:13px 4px 13px 22px;cursor:pointer}
-.row:active{background:var(--line)}
+:where(#list) .row{display:flex;align-items:center;gap:20px;padding:13px 4px 13px 22px;cursor:pointer}
+:where(#list) .row:active{background:var(--line)}
 .fi{flex:none;width:30px;height:38px;border-radius:5px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;letter-spacing:-.5px}
 .fi.pdf{font-size:11px;letter-spacing:0}
 .fb{flex:1;min-width:0}
