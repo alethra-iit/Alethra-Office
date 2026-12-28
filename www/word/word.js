@@ -362,6 +362,7 @@ const CSS=`
 .wd .page .idx{column-gap:36px}.wd .page .idx :where(p){margin:0}.wd .page .idx :where(p.s-idx1){margin-left:0.39cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx2){margin-left:0.78cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx3){margin-left:1.17cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx4){margin-left:1.56cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx5){margin-left:1.95cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx6){margin-left:2.34cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx7){margin-left:2.73cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx8){margin-left:3.12cm;text-indent:-.39cm}.wd .page .idx :where(p.s-idx9){margin-left:3.51cm;text-indent:-.39cm}.wd .page .idx p.tl,.wd .ixd .box p.tl{display:flex;align-items:baseline;gap:4px}.wd .ixd .box.pc{height:170px;overflow:auto}.wd .ixd .box.pc p{white-space:normal;margin-top:0;margin-bottom:4px}.wd .ixd .ln{justify-content:flex-start;gap:8px}.wd .ixd input.cols{width:64px;height:32px}.wd .ixd .bt{display:flex;flex-wrap:wrap;gap:6px}
 .wd .mct{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:start}.wd .mct .ki,.wd .mct .ka{display:flex;flex-direction:column;gap:8px;min-width:0}.wd .mct .ki>label:not(.ln){display:flex;flex-direction:column;align-items:stretch;gap:4px}.wd .mct .ki>label.ln{justify-content:flex-start;gap:8px}.wd .mct .ln select{flex:1;min-width:0;height:32px}.wd .mct textarea,.wd .mct input,.wd .mct .ds{width:100%!important;text-align:left;border:1px solid #888;background:#fff;box-sizing:border-box;font:inherit;resize:none}.wd .mct input{height:32px}.wd .mct .ka{padding-top:20px}.wd .mct .ka button{height:auto;min-height:40px;line-height:1.2;padding:4px}.wd .mct .ka button:disabled{opacity:.45}.wd .tak select,.wd .tak input{width:100%!important;box-sizing:border-box}.wd .tak input{height:32px}
 .wd .page .toa :where(p.s-toa){margin:0 0 6pt .5cm;text-indent:-.5cm}.wd .page p.s-toah{margin:6pt 0 4pt;font-weight:700;font-size:12pt}.wd .toad .box p.s-toah{margin:0 0 8px;font-weight:700;font-size:16px}.wd .toad .box p.s-toa{margin-left:18px}.wd .page .toa p.tl,.wd .toad .box p.tl{display:flex;align-items:last baseline;gap:4px}.wd p.tl>*{text-indent:0}.wd .page .idx p.tl>span:first-child,.wd .ixd .box p.tl>span:first-child{padding-left:.39cm;text-indent:-.39cm}.wd .page .toa p.tl>span:first-child,.wd .toad .box p.tl>span:first-child{padding-left:.5cm;text-indent:-.5cm}.wd .toad select.cat{width:100%;font-size:14px}.wd .toad label.kl{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.wd .ntl{text-align:left;display:flex;flex-direction:column;align-items:stretch;gap:4px}.wd .ntl textarea{width:100%;box-sizing:border-box;font:inherit;resize:none}.wd .wpop.ddl{font-size:15px}.wd .wpop.ddl .mi{white-space:nowrap}
 .wd .tfd .box p{margin:0 0 8px;white-space:nowrap}.wd .tfd .box a{color:#0563c1;text-decoration:underline}.wd .tfd .box.pr{height:auto;min-height:44px;display:flex;justify-content:space-between;align-items:center}.wd .tfd .box.ds{height:auto;font-size:12px}.wd .tfd>label:not(.ln):not(.ck){display:flex;flex-direction:column;align-items:stretch;gap:4px}.wd .tfd .ln select.gy{width:190px}.wd .tfd .ln span.ck{display:flex;align-items:center;gap:6px}.wd .tfd .ln span.ck input{width:16px;height:16px;margin:0}.wd .tfd select:disabled,.wd .tfd input:disabled,.wd .tfd .bt button:disabled{opacity:.5}
 .wd .xrd select:not([size]),.wd .xrd input.xst{height:32px}.wd .xrd select.ls{height:170px;width:100%;font-size:14px}.wd .xrd .ln.rs{justify-content:flex-start}.wd .xrd .ln input.xst{width:56px}.wd .xrd input:disabled+*,.wd .xrd select:disabled{opacity:.5}
 .wd .ov.xed{pointer-events:none;background:none;align-items:end}.wd .ov.xed .dg{pointer-events:auto;margin-bottom:8px}.wd .xen .xg{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 8px}.wd .xen .xg input{width:100%}.wd .xen>label.ln{padding-left:22px}.wd .xen input[type=text],.wd .xen select{height:32px;min-width:0;box-sizing:border-box}.wd .xen .xr1{display:flex;gap:8px;align-items:center}.wd .xen .xf{flex:1;font-style:italic}.wd .xen input[type=radio]{width:16px;height:16px;margin:0}.wd .xen :disabled{opacity:.5}
@@ -4138,9 +4139,18 @@ function updAll(){
   refreshCites();toast('Tabel diperbarui');
 }
 function note(k){
-  const t=prompt(k==='fn'?'Teks catatan kaki':'Teks catatan akhir');if(!t)return;
+  const back=holdCiteSel(),judul=k==='fn'?'Catatan Kaki':'Catatan Akhir';
+  const d=dlgTetap('Sisipkan '+judul,`<label class="ntl">Teks ${judul.toLowerCase()}:<textarea class="nt" rows="4"></textarea></label>`,x=>{
+    const t=x.querySelector('.nt').value.trim();if(!t){toast('Isi teks catatan');return false;}
+    x.remove();back();noteSisip(k,t);page.dispatchEvent(new Event('input',{bubbles:true}));return false;
+  },'Sisipkan');
+  d.querySelector('.nt').focus();
+}
+function noteSisip(k,t){
   const n=page.querySelectorAll('sup.'+k).length+1,lab=k==='fn'?n:roman(n);
-  exec('insertHTML',`<sup class="${k}">${lab}</sup>`);
+  /* disisipkan lewat Range: insertHTML mengubah <sup class> menjadi <span> biasa */
+  const g=getSelection(),r=g.rangeCount&&page.contains(g.anchorNode)?g.getRangeAt(0):null,sp=document.createElement('sup');sp.className=k;sp.textContent=lab;
+  if(r){r.collapse(false);r.insertNode(sp);r.setStartAfter(sp);r.collapse(true);g.removeAllRanges();g.addRange(r);}else page.appendChild(sp);
   let box=page.querySelector('.'+k+'s');
   if(!box){box=document.createElement('div');box.className=k+'s';box.innerHTML='<hr>'+(k==='en'?'<p class="fnote"><b>Catatan Akhir</b></p>':'');
     const en=page.querySelector('.ens');if(k==='fn'&&en)en.before(box);else page.appendChild(box);}
@@ -4172,7 +4182,7 @@ function tocmenu(){
 function tocDlg(){
   const cur=page.querySelector('.toc:not([data-manual])'),o=JSON.parse(JSON.stringify(cur?tocOpt(cur):TOC0));
   const ck=(k,t,v)=>`<label class="ck"><input type="checkbox" class="${k}"${v?' checked':''}>${t}</label>`,opt=(l,v)=>l.map(([a,t])=>`<option value="${a}"${a===v?' selected':''}>${t}</option>`).join('');
-  const d=dlg('Daftar Isi',`<div class="tcd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===1?' class="on"':' disabled'}>${t}</button>`).join('')}</div>
+  const d=dlg('Daftar Isi',`<div class="tcd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===1?' class="on"':''}>${t}</button>`).join('')}</div>
 <div class="two"><div>Pratinjau Cetak<div class="box pc"></div>${ck('nums','Tampilkan nomor halaman',o.nums)}${ck('right','Ratakan kanan nomor halaman',o.right)}
 <label class="ln">Pengisi tab:<select class="leader">${opt([['none','(tidak ada)'],['dotted','.......'],['dashed','-------'],['solid','_______']],o.leader)}</select></label></div>
 <div>Pratinjau Web<div class="box wb"></div>${ck('link','Gunakan hyperlink, bukan nomor halaman',o.link)}</div></div>
@@ -4185,7 +4195,7 @@ function tocDlg(){
     q('.wb').innerHTML=l.map(i=>`<p style="margin:0 0 8px ${(i-1)*18}px;color:#0563c1;text-decoration:underline">Judul ${i}</p>`).join('');};
   q('.tcd').addEventListener('change',e=>{if(e.target.classList.contains('lv')){const n=Math.min(9,Math.max(1,+e.target.value||3));e.target.value=n;o.map={};for(let i=1;i<=Math.min(n,6);i++)o.map[i]=i;}draw();});
   q('.op').onclick=()=>tocOptDlg(o,()=>{q('.lv').value=Math.max(1,...Object.values(o.map).map(Number));draw();});
-  q('.md').onclick=()=>tocStyleDlg(o,draw);draw();
+  q('.md').onclick=()=>tocStyleDlg(o,draw);draw();tabRef(d,1);
 }
 function tocOptDlg(o,done){
   const rows=m=>[1,2,3,4,5,6].map(i=>`<div class="ln gy"><span>${m[i]?'✓':''}</span>Judul ${i}<input type="number" min="1" max="9" data-h="${i}" value="${m[i]||''}"></div>`).join('');
@@ -4292,7 +4302,7 @@ function tof(){
   const at=lastRange&&lastRange.startContainer,el=at&&(at.nodeType===1?at:at.parentElement),lama=el&&page.contains(el)&&el.closest('.tof');
   const o=lama?tofOpt(lama):{...TOF0};
   const ck=(k,t,v)=>`<label class="ck"><input type="checkbox" class="${k}"${v?' checked':''}>${t}</label>`,opt=(l,v)=>l.map(([a,t])=>`<option value="${esc(a).replace(/"/g,'&quot;')}"${a===v?' selected':''}>${esc(t)}</option>`).join('');
-  const d=dlg('Tabel Gambar',`<div class="tcd tfd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===2?' class="on"':' disabled'}>${t}</button>`).join('')}</div>
+  const d=dlg('Tabel Gambar',`<div class="tcd tfd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===2?' class="on"':''}>${t}</button>`).join('')}</div>
 <div class="two"><div>Pratinjau Cetak<div class="box pc"></div>${ck('nums','Tampilkan nomor halaman',o.nums)}${ck('right','Ratakan kanan nomor halaman',o.right)}
 <label class="ln">Pengisi tab:<select class="leader">${opt([['none','(tidak ada)'],['dotted','.......'],['dashed','-------'],['solid','_______']],o.leader)}</select></label></div>
 <div>Pratinjau Web<div class="box wb"></div>${ck('link','Gunakan hyperlink, bukan nomor halaman',o.link)}</div></div>
@@ -4317,7 +4327,7 @@ ${ck('incl','Sertakan label dan nomor',o.incl)}
   d.querySelectorAll('.box').forEach(b=>b.addEventListener('click',e=>e.preventDefault()));
   q('.op').onclick=()=>tofOptDlg(o,draw);
   q('.md').onclick=()=>tofStyleDlg(draw);
-  draw();
+  draw();tabRef(d,2);
 }
 /* tampilan gaya "Daftar Gambar" yang sedang berlaku */
 function tofLook(){
@@ -4494,13 +4504,31 @@ function markxe(){
   document.addEventListener('selectionchange',ikut);
   atur();
 }
+/* tab popup Referensi: tab diam, bisa berpindah, tinggi isi = tab tertinggi (dibatasi CSS 66%) */
+let tabUkur=false;
+function tabRef(d,i){
+  const buka=[idx,tocDlg,tof,toa];
+  d.querySelectorAll('.tctabs button').forEach((t,j)=>t.onclick=()=>{if(j!==i){d.remove();buka[j]();}});
+  if(tabUkur)return;
+  const ukur=()=>{
+    if(!d.isConnected)return removeEventListener('resize',ukur);
+    tabUkur=true;let h=0;
+    try{buka.forEach((f,j)=>{
+      let x=d;if(j!==i){f();x=[...d.parentElement.querySelectorAll(':scope>.ov')].pop();}
+      const y=x.querySelector('.db'),gulir=y.scrollTop;y.style.cssText='flex:none;max-height:none;height:auto';h=Math.max(h,y.offsetHeight);
+      y.style.cssText='';y.scrollTop=gulir;if(x!==d)x.remove();
+    });}finally{tabUkur=false;}
+    d.querySelector('.db').style.height=h+'px';
+  };
+  queueMicrotask(ukur);addEventListener('resize',ukur);
+}
 /* popup Indeks seperti Word: Referensi > Sisipkan Indeks */
 function idx(){
   renum();
   const at=lastRange&&lastRange.startContainer,el=at&&(at.nodeType===1?at:at.parentElement),lama=el&&page.contains(el)&&el.closest('.idx');
   const o=lama?idxOpt(lama):{...IDX0};
   const opt=(l,v)=>l.map(([a,t])=>`<option value="${a}"${a===v?' selected':''}>${t}</option>`).join('');
-  const d=dlg('Indeks',`<div class="tcd tfd ixd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===0?' class="on"':' disabled'}>${t}</button>`).join('')}</div>
+  const d=dlg('Indeks',`<div class="tcd tfd ixd"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===0?' class="on"':''}>${t}</button>`).join('')}</div>
 <div class="two"><div>Pratinjau Cetak<div class="box pc"></div><label class="ck"><input type="checkbox" class="right"${o.right?' checked':''}>Ratakan kanan nomor halaman</label>
 <label class="ln">Pengisi tab:<select class="leader">${opt([['none','(tidak ada)'],['dotted','.......'],['dashed','-------'],['solid','_______']],o.leader)}</select></label>
 <label class="ln">Format:<select class="fmt">${opt(IDXFMT,o.fmt)}</select></label></div>
@@ -4523,6 +4551,7 @@ function idx(){
     try{const n=await idxOtomatis(f);toast(n?n+' entri ditandai':'Tidak ada entri baru');if(n){page.dispatchEvent(new Event('input',{bubbles:true}));d.remove();}}
     catch(err){toast('Berkas konkordansi tidak dapat dibaca');}
     e.target.value='';};
+  tabRef(d,0);
   q('.md').onclick=()=>idxStyleDlg(()=>{draw();page.querySelectorAll('.idx').forEach(t=>idxPasang(t,idxOpt(t)));});
   draw();
 }
@@ -4650,7 +4679,7 @@ function toa(){
   const at=lastRange&&lastRange.startContainer,el=at&&(at.nodeType===1?at:at.parentElement),lama=el&&page.contains(el)&&el.closest('.toa');
   const o=lama?toaOpt(lama):{...TOA0};
   const opt=(l,v)=>l.map(([a,t])=>`<option value="${attr(a)}"${a===v?' selected':''}>${esc(t)}</option>`).join('');
-  const d=dlg('Daftar Kutipan',`<div class="tcd tfd ixd toad"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===3?' class="on"':' disabled'}>${t}</button>`).join('')}</div>
+  const d=dlg('Daftar Kutipan',`<div class="tcd tfd ixd toad"><div class="tctabs">${['Indeks','Daftar Isi','Tabel Gambar','Daftar Kutipan'].map((t,i)=>`<button type="button"${i===3?' class="on"':''}>${t}</button>`).join('')}</div>
 <div class="two"><div>Pratinjau Cetak<div class="box pc"></div><label class="ck"><input type="checkbox" class="ps"${o.passim?' checked':''}>Gunakan passim</label><label class="ck"><input type="checkbox" class="kp"${o.keep?' checked':''}>Pertahankan format asli</label>
 <label class="ln">Pengisi tab:<select class="leader">${opt([['none','(tidak ada)'],['dotted','.......'],['dashed','-------'],['solid','_______']],o.leader)}</select></label>
 <label class="ln">Format:<select class="fmt">${opt(TOAFMT,o.fmt)}</select></label></div>
@@ -4665,6 +4694,7 @@ function toa(){
   const draw=()=>{read();q('.pc').innerHTML=toaRender(o,toaContoh(o.cat||tacList()[0]));};
   q('.toad').addEventListener('change',draw);
   q('.mk').onclick=()=>{d.remove();markta();};
+  tabRef(d,3);
   q('.md').onclick=()=>toaStyleDlg(()=>{draw();page.querySelectorAll('.toa').forEach(t=>toaPasang(t,toaOpt(t)));});
   draw();
 }
@@ -7953,6 +7983,21 @@ function bib(){
     /* baris "Warna lainnya": label tidak membuka input selagi ada teks terblok, jadi diklik langsung */
     el.addEventListener('click',e=>{const l=e.target.closest('label'),i=l&&l.querySelector('input[type=color][hidden]');if(i&&e.target!==i){e.preventDefault();WordColorDlg(i);}});
   }
+  /* pilihan di popup Referensi: dropdown tanpa judul, keyboard ditutup, blok teks tetap */
+  const DDS='.ov .dg:is(:has(.tcd),.mst,.csrc,.smgr) select:not([size])';
+  const ddSel=e=>e.target.closest&&e.target.closest(DDS);
+  $('.wd').addEventListener('mousedown',e=>{if(ddSel(e))e.preventDefault();},true);
+  $('.wd').addEventListener('click',e=>{
+    const sl=ddSel(e);if(!sl||sl.disabled)return;e.preventDefault();e.stopPropagation();
+    const ae=document.activeElement;if(ae&&ae.closest('.ov'))ae.blur();
+    let h='';[...sl.children].forEach(c=>{const baris=o=>`<div class="mi${o.selected&&!sl.hasAttribute('data-r')?' cur':''}${o.disabled?' eqoff':''}" data-i="${o.index}"><span>${esc(o.text)}</span></div>`;
+      h+=c.tagName==='OPTGROUP'?`<div class="pl">${esc(c.label)}</div>`+[...c.children].map(baris).join(''):baris(c);});
+    openWP(sl,h,ev=>{const m=ev.target.closest('.mi');if(!m)return;ev.stopPropagation();closeWP();
+      sl.selectedIndex=+m.dataset.i;sl.dispatchEvent(new Event('input',{bubbles:true}));sl.dispatchEvent(new Event('change',{bubbles:true}));});
+    if(wp){wp.classList.add('ddl');const host=$('.wd').getBoundingClientRect();wp.style.minWidth=Math.min(host.width-8,sl.getBoundingClientRect().width)+'px';
+      const r=wp.getBoundingClientRect();if(r.right>host.right-4)wp.style.left=Math.max(4,host.width-r.width-4)+'px';
+      wp.querySelector('.mi.cur')?.scrollIntoView({block:'nearest'});}
+  },true);
   function pickMenu(items,cb){
     const a=curAnchor;if(!a)return;
     openWP(a,items.map((o,i)=>`${o.sep?'<hr>':''}<div class="mi" data-i="${i}">${o.ic||''}<span>${esc(o.l)}</span></div>`).join(''),e=>{const m=e.target.closest('.mi');if(!m)return;closeWP();cb(items[+m.dataset.i]);});
