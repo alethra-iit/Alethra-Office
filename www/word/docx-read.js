@@ -119,7 +119,7 @@ async function read(buf,JSZip,DP){
   for(const a of kids(nx,'abstractNum'))abs[at(a,'abstractNumId')]=a;
   for(const n of kids(nx,'num'))nums[at(n,'numId')]=abs[val(n,'abstractNumId')];
   const level=(num,i)=>kids(nums[num],'lvl').find(l=>+at(l,'ilvl')===i);
-  const count={};
+  const count={},seen=new Set();
 
   const sect=kid(kid(doc,'body'),'sectPr'),mar=kid(sect,'pgMar'),tw=(e,a,d)=>{const v=+at(e,a);return (isFinite(v)&&at(e,a)?v:d)/15;};
   const marL=tw(mar,'left',1440),colW=tw(kid(sect,'pgSz'),'w',11906)-marL-tw(mar,'right',1440);
@@ -219,7 +219,7 @@ async function read(buf,JSZip,DP){
             let ex={},ta=null;
             try{if(mk&&mk[2])ex=JSON.parse(decodeURIComponent(mk[2]));if(ds.startsWith('altext:'))ta=JSON.parse(decodeURIComponent(ds.slice(7)));}catch{}
             if(Array.isArray(ex.a))ta=ex.a;
-            if(Array.isArray(ta))ta.forEach((v,i)=>{if(v!=null)fx[['txt','ts','tc','to','tfx','tdir','tal','tow','tod','tsh','trf','tgl','tbv','tr3','twp','tb','canvas','cvid','cv','cx','cy'][i]]=String(v);});
+            if(Array.isArray(ta))ta.forEach((v,i)=>{if(v!=null)fx[['txt','ts','tc','to','tfx','tdir','tal','tow','tod','tsh','trf','tgl','tbv','tr3','twp','tb','canvas','cvid','cv','cx','cy','txr','tha','txp'][i]]=String(v);});
             /* penyesuaian efek dan tata letak; hanya nilai berbentuk angka, warna, atau nama */
             for(const n of 'sh rf se sdc sdt sds sdb sda sdd rft rfs rfb rfd glt bw bh bbv bbw bbh dpc dps ctc cts mat lit lita rx ry rz rp ktf dfg norot fit ml mr mt mb nowrap tct tot tocap tojn tsh trf tgl tbv tr3 tsdc tsdt tsds tsdb tsda tsdd trft trfs trfb trfd tglt tse tbw tbh tbbv tbbw tbbh tdpc tdps tctc tcts tmat tlit tlita trx try trz trp tktf tdfg'.split(' '))
               if(typeof ex[n]==='string'&&/^(#[0-9a-fA-F]{6}|-?\d+(\.\d+)?|[A-Za-z]+)$/.test(ex[n]))fx[n]=ex[n];
@@ -393,11 +393,13 @@ async function read(buf,JSZip,DP){
         const top=open[x.ilvl];
         /* daftar induk baru yang tidak mulai dari 1: nomor awal ditaruh di butir pertama */
         const fresh=!open.length||(!x.ilvl&&(top.tag!==x.tag||top.num!==x.num));
-        if(fresh&&x.tag==='ol'&&x.n>1)x.li=x.li.replace('<li','<li data-start="'+x.n+'"');
+        const cont=fresh&&x.tag==='ol'&&x.n>1&&seen.has(x.num);   /* numId yang sama muncul lagi: lanjutan */
+        if(x.tag==='ol')seen.add(x.num);
+        if(fresh&&!cont&&x.tag==='ol'&&x.n>1)x.li=x.li.replace('<li','<li data-start="'+x.n+'"');
         if(top&&(top.tag!==x.tag||top.num!==x.num))close(x.ilvl);
         if(open.length===x.ilvl+1)out+='</li>';
         while(open.length<=x.ilvl){
-          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} ${!open.length&&x.spec?` data-ls="${esc(x.spec)}"`:''} style="${x.spec?'':'list-style-type:'+x.type+';'}padding-left:${pt(Math.max(180,x.left-(open.length?open[open.length-1].left:0)))}">`;
+          out+=`<${x.tag}${x.tag==='ol'?` start="${x.n}"`:''} ${!open.length&&x.spec?` data-ls="${esc(x.spec)}"`:''}${!open.length&&cont?' data-cont="1"':''} style="${x.spec?'':'list-style-type:'+x.type+';'}padding-left:${pt(Math.max(180,x.left-(open.length?open[open.length-1].left:0)))}">`;
           open.push({tag:x.tag,num:x.num,left:x.left});if(open.length<=x.ilvl)out+='<li>';
         }
         out+=x.li;

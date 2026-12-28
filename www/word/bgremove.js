@@ -377,7 +377,7 @@ window.WordBgRemove = function (ctx) {
   /* seperti Word: ketuk di luar gambar = simpan perubahan (menggulir tidak ikut) */
   desk.addEventListener('click', e => { if (S && !e.target.closest('.bgrov')) keep(); }, true);
 
-  return { enter, keep, discard, before, tool, get active() { return !!S; } };
+  return { enter, keep, discard, before, tool, get active() { return !!S; }, get undoable() { return !!S && S.marks.length > 0; } };
 };
 
 window.WordBgrCSS = `

@@ -180,7 +180,16 @@ async function toBlob(c){
         (inner||attrs?`<a:sp3d${attrs}>${inner}</a:sp3d>`:'');};
     const textBox=p=>{if((!p.txt&&!p.tb)||open)return '<wps:bodyPr/>';
       const x=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),half=Math.round((+p.ts||14)*1.5);
-      return `<wps:txbx><w:txbxContent>${(p.txt||'').split('\n').map(l=>`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="${(/#[0-9a-f]{6}/i.exec(p.tc||'')||['#ffffff'])[0].slice(1)}"/><w:sz w:val="${half}"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r></w:p>`).join('')}</w:txbxContent></wps:txbx><wps:bodyPr wrap="${+p.nowrap?'none':'square'}"${['ml','mt','mr','mb'].map((k,i)=>p[k]?` ${['lIns','tIns','rIns','bIns'][i]}="${Math.round(p[k]*360000)}"`:'').join('')}${+p.norot?' upright="1"':''}${p.tdir==='90'?' vert="vert"':p.tdir==='270'||p.tdir==='ea270'?' vert="vert270"':p.tdir==='ea'?' vert="eaVert"':''} anchor="${p.tal==='t'?'t':p.tal==='b'?'b':'ctr'}">${/^text\w+$/.test(p.twp||'')?`<a:prstTxWarp prst="${p.twp}"><a:avLst/></a:prstTxWarp>`:''}${+p.fit?'<a:spAutoFit/>':''}${+p.ktf?'<a:flatTx/>':''}</wps:bodyPr>`;};
+      /* paragraf & run berformat di dalam kotak teks */
+      const paras=p=>{let r;try{r=JSON.parse(p.txr);if(r.map(a=>a[0]).join('')!==p.txt)r=0;}catch{r=0;}
+        const hex=c=>(/#[0-9a-f]{6}/i.exec(c||'')||['#ffffff'])[0].slice(1),out=[[]];
+        let P=[];try{P=JSON.parse(p.txp)||[];}catch{}
+        (r||[[p.txt||'',{}]]).forEach(([t,f])=>t.split('\n').forEach((l,i)=>{if(i)out.push([]);if(l)out[out.length-1].push(`<w:r><w:rPr>${f.ff?`<w:rFonts w:ascii="${x(f.ff).replace(/"/g,'')}" w:hAnsi="${x(f.ff).replace(/"/g,'')}"/>`:''}${f.b?'<w:b/>':''}${f.i?'<w:i/>':''}${f.s?'<w:strike/>':''}<w:color w:val="${hex(f.c||p.tc)}"/><w:sz w:val="${f.fs?Math.round(f.fs*1.5):half}"/>${f.u?'<w:u w:val="single"/>':''}${f.h?`<w:shd w:val="clear" w:fill="${hex(f.h)}"/>`:''}${f.v?`<w:vertAlign w:val="${f.v==='sub'?'subscript':'superscript'}"/>`:''}</w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r>`);}));
+        let id=0,used;return out.map((l,i)=>{const a=P[i]||{};let np='';
+          if(!a.l)id=0;else{if(!id){used={};tbLists.push(used);id=9000+tbLists.length;}used[+a.lv||0]=a;np=`<w:numPr><w:ilvl w:val="${+a.lv||0}"/><w:numId w:val="${id}"/></w:numPr>`;}
+          const tw=v=>Math.round((+v||0)*15),sp=a.lh||a.sb||a.sa?`<w:spacing w:before="${tw(a.sb)}" w:after="${tw(a.sa)}" w:line="${Math.round(240*(a.lh||1))}" w:lineRule="auto"/>`:'';
+          return`<w:p><w:pPr>${np}${sp}<w:jc w:val="${{l:'left',r:'right'}[a.al||p.tha]||'center'}"/></w:pPr>${l.join('')}</w:p>`;}).join('');};
+      return `<wps:txbx><w:txbxContent>${paras(p)}</w:txbxContent></wps:txbx><wps:bodyPr wrap="${+p.nowrap?'none':'square'}"${['ml','mt','mr','mb'].map((k,i)=>p[k]?` ${['lIns','tIns','rIns','bIns'][i]}="${Math.round(p[k]*360000)}"`:'').join('')}${+p.norot?' upright="1"':''}${p.tdir==='90'?' vert="vert"':p.tdir==='270'||p.tdir==='ea270'?' vert="vert270"':p.tdir==='ea'?' vert="eaVert"':''} anchor="${p.tal==='t'?'t':p.tal==='b'?'b':'ctr'}">${/^text\w+$/.test(p.twp||'')?`<a:prstTxWarp prst="${p.twp}"><a:avLst/></a:prstTxWarp>`:''}${+p.fit?'<a:spAutoFit/>':''}${+p.ktf?'<a:flatTx/>':''}</wps:bodyPr>`;};
     const lineXML=p=>{const[ah,at]=S.arrowOf(p.k,p),
         head=(n,v,z)=>{const s=+z||5,L=['sm','med','lg'];return v&&v!=='none'?`<a:${n} type="${v}"${z?` w="${L[Math.floor((s-1)/3)]}" len="${L[(s-1)%3]}"`:''}/>`:'';};
       return `<a:ln w="${Math.round(p.lw*9525)}"${p.cap?` cap="${p.cap}"`:''}${p.cmpd?` cmpd="${p.cmpd}"`:''}>${p.line==='none'?'<a:noFill/>':p.line[0]==='g'?paint(p.line,'',p.lop):clr(p.line,p.lop)}${p.dash?`<a:prstDash val="${p.dash}"/>`:''}${p.join?`<a:${p.join}/>`:''}${open?head('headEnd',ah,p.ahs)+head('tailEnd',at,p.ats):''}</a:ln>`;};
@@ -406,7 +415,9 @@ async function toBlob(c){
 
   /* daftar berformat (data-ls): tiap daftar punya definisi penomoran sendiri; data-start memulai definisi baru */
   function listLS(el,c0,spec){
-    const out=[],count=[];let ref=null;
+    const out=[],carry=st.carry||(st.carry=root.WordList.carry()),refs=st.refs||(st.refs=new Map());
+    const count=carry.from(el),sig=JSON.stringify(spec.map(l=>[l[0],l[1]]));
+    let ref=el.dataset.cont&&refs.get(sig)||null;   /* daftar lanjutan memakai numId yang sama */
     const define=()=>{
       const start=Array.from({length:9},(_,i)=>count[i]??1);ref='ls'+listCfg.length;
       listCfg.push({reference:ref,levels:spec.map(([format,text,lg],i)=>({level:i,format,text,start:start[i],isLegalNumberingStyle:!!lg,alignment:X.AlignmentType.LEFT,
@@ -432,6 +443,7 @@ async function toBlob(c){
       flush();
       if(first)out.push(makePara([],lc,li,{numbering:{reference:ref,level:d}}));
     });
+    carry.to(el,count);if(ref)refs.set(sig,ref);
     return out;
   }
 
@@ -568,6 +580,7 @@ async function toBlob(c){
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   if(cms.length)docOpts.comments={children:cms};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
+  const tbLists=[];
   if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo&&!c.page.textContent.includes('\u00ad'))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
@@ -607,7 +620,7 @@ async function toBlob(c){
     const m=/name="ALSHAPE(\d+)"/.exec(d);if(!m)return d;
     const p=shps[+m[1]];
     /* pengaturan teks disimpan di descr agar terbaca lagi utuh */
-    const ta=p.txt||p.tb||p.canvas||p.cv?[p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp,p.tb,p.canvas,p.cvid,p.cv,p.cx2,p.cy2]:null,ex={};
+    const ta=p.txt||p.tb||p.canvas||p.cv?[p.txt,p.ts,p.tc,p.to,p.tfx,p.tdir,p.tal,p.tow,p.tod,p.tsh,p.trf,p.tgl,p.tbv,p.tr3,p.twp,p.tb,p.canvas,p.cvid,p.cv,p.cx2,p.cy2,p.txr,p.tha,p.txp]:null,ex={};
     'sh rf se sdc sdt sds sdb sda sdd rft rfs rfb rfd glt bw bh bbv bbw bbh dpc dps ctc cts mat lit lita rx ry rz rp ktf dfg norot fit ml mr mt mb nowrap atitle adesc tct tot tocap tojn tsh trf tgl tbv tr3 tsdc tsdt tsds tsdb tsda tsdd trft trfs trfb trfd tglt tse tbw tbh tbbv tbbw tbbh tdpc tdps tctc tcts tmat tlit tlita trx try trz trp tktf tdfg'.split(' ').forEach(k=>{if(p[k])ex[k]=p[k];});
     if(ta&&p.adesc)ex.a=ta;
     else if(ta)d=d.replace(/(<wp:docPr[^>]*?) descr="[^"]*"/,(a,h)=>`${h} descr="altext:${encodeURIComponent(JSON.stringify(ta))}"`);
@@ -629,6 +642,18 @@ async function toBlob(c){
         return `<w:${tag}${at}>`;});
       zip.file(name,x);
     }
+  }
+  /* daftar di kotak teks: daftar otomatis Word di numbering.xml */
+  const nf=tbLists.length&&zip.file('word/numbering.xml');
+  if(nf){
+    let abs='',nums='';
+    tbLists.forEach((used,i)=>{const id=9001+i,base=Object.values(used)[0];
+      abs+=`<w:abstractNum w:abstractNumId="${id}"><w:multiLevelType w:val="hybridMultilevel"/>${Array.from({length:9},(_,lv)=>{const[f,t]=window.WordTxList(used[lv]||base,lv);
+        return`<w:lvl w:ilvl="${lv}"><w:start w:val="1"/><w:numFmt w:val="${f}"/><w:lvlText w:val="${t}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${360*(lv+1)}" w:hanging="360"/></w:pPr></w:lvl>`;}).join('')}</w:abstractNum>`;
+      nums+=`<w:num w:numId="${id}"><w:abstractNumId w:val="${id}"/></w:num>`;});
+    let x=await nf.async('string');const at=x.search(/<w:num[ >]/);
+    x=at<0?x.replace('</w:numbering>',abs+nums+'</w:numbering>'):(x.slice(0,at)+abs+x.slice(at)).replace('</w:numbering>',nums+'</w:numbering>');
+    zip.file('word/numbering.xml',x);
   }
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
 }

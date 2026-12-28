@@ -34,21 +34,53 @@ function items(list,fn,depth=0){
     else if(c.tagName==='LI'){fn(c,Math.min(depth,8));for(const s of c.children)if(isList(s))items(s,fn,depth+1);}
   }
 }
+/* sambungan nomor seperti Word: daftar ber-data-cont meneruskan daftar sebelumnya.
+   "1" = hanya yang formatnya sama (otomatis), "any" = daftar bernomor apa pun (dipilih pengguna) */
+const tops=page=>[...page.querySelectorAll('ol')].filter(l=>!l.parentElement.closest('ul,ol'));
+const specOf=l=>(l.dataset.ls&&parse(l.dataset.ls))||BASE.ol;
+const key=l=>JSON.stringify(specOf(l).map(x=>[x[0],x[1]]));
+function carry(){
+  const same=new Map();let last=[];
+  return{from:l=>[...((l.dataset.cont&&(same.get(key(l))||(l.dataset.cont==='any'&&last)))||[])],
+    to:(l,count)=>{if(l.tagName!=='OL')return;last=[...count];same.set(key(l),last);}};
+}
+/* sebelum mengubah: catat daftar yang ada; sesudahnya: sambungkan daftar yang baru muncul */
+function snapshot(page){
+  const lists=tops(page);
+  return{lists:new Set(lists),heads:new Set(lists.map(l=>l.querySelector('li'))),lis:new Set(page.querySelectorAll('li'))};
+}
+function link(page,old){
+  const all=tops(page);let n=0;
+  all.forEach((l,i)=>{
+    const head=l.querySelector('li');
+    if(!head||old.heads.has(head)||(old.lists.has(l)&&!old.lis.has(head)))return;
+    const prev=all.slice(0,i).reverse().find(p=>key(p)===key(l));if(!prev)return;
+    for(const x of[prev,l]){if(!x.dataset.ls)x.dataset.ls=JSON.stringify(specOf(x));x.style.listStyleType='';}
+    l.dataset.cont='1';n++;
+  });
+  if(n)renumber(page);
+}
 const set=(el,k,v)=>{if(v===null){if(el.hasAttribute(k))el.removeAttribute(k);}else if(el.getAttribute(k)!==v)el.setAttribute(k,v);};
 function renumber(page){
+  const c=carry();
   page.querySelectorAll('ul,ol').forEach(l=>{
     if(l.parentElement.closest('ul,ol'))return;
-    const spec=l.dataset.ls&&parse(l.dataset.ls),count=[];
+    const spec=l.dataset.ls&&parse(l.dataset.ls),count=c.from(l);
     items(l,(li,d)=>{
+      const x=spec&&spec[d][3]||{};count[d]=li.dataset.start?+li.dataset.start:(count[d]??(x.start??1)-1)+1;count.length=d+1;
       if(!spec){set(li,'data-mk',null);set(li,'data-in',null);return;}
-      count[d]=li.dataset.start?+li.dataset.start:(count[d]??0)+1;count.length=d+1;
-      set(li,'data-mk',marker(spec,d,count));set(li,'data-in',wordy(spec)?'1':null);
+      set(li,'data-mk',marker(spec,d,count)+({space:' ',none:''}[x.sfx]??''));
+      const st=li.style,p=(k,v)=>v?st.setProperty(k,v):st.removeProperty(k);
+      for(const k of['font-family','font-size','font-weight','font-style','color'])p('--mk-'+k,(x.css||'').split(';').find(r=>r.startsWith(k+':'))?.slice(k.length+1));
+      p('--mkc',/^[A-Za-z0-9+/=]+$/.test(x.img||'')?`url(data:image/png;base64,${x.img})`:x.sfx&&x.sfx!=='tab'?'attr(data-mk)':'');
+      if(x.ind!=null)li.parentElement.style.paddingLeft=Math.max(0,x.ind-(d?spec[d-1][3]?.ind??0:0))+'cm';set(li,'data-in',wordy(spec)?'1':null);
     });
+    c.to(l,count);
   });
 }
 /* dari elemen <w:lvl> (dipakai pembaca docx) */
 const SYM={'\uf0b7':'●','\uf0a7':'■','\uf0d8':'➢','\uf0fc':'✓','\uf076':'❖','o':'○','•':'●','▪':'■'};
 const fromWord=(fmt,text,lg)=>fmt==='bullet'?['bullet',SYM[text]||(/[\ue000-\uf8ff]/.test(text)?'●':text||'●')]
   :[/^(decimal|decimalZero|lowerLetter|upperLetter|lowerRoman|upperRoman|none)$/.test(fmt)?fmt:'decimal',text,...(lg?[1]:[])];
-root.WordList={BULLETS,NUMS,BASE,MULTI,num,marker,parse,items,renumber,fromWord,isList};
+root.WordList={BULLETS,NUMS,BASE,MULTI,num,marker,parse,items,renumber,fromWord,isList,carry,snapshot,link};
 })(typeof window!=='undefined'?window:globalThis);

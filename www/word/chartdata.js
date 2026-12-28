@@ -44,6 +44,7 @@ function open(host,img,apply,ok,toExcel){
   const load=d=>{const R=parse(d);M.forEach((r,i)=>r.forEach((_,j)=>r[j]=(R[i]||[])[j]||''));};
   load(JSON.parse(img.dataset.chart).d);
   const el=document.createElement('div');el.className='cdw';el.setAttribute('role','dialog');el.setAttribute('aria-label','Data bagan');
+  if(!document.getElementById('cd-hist-css')){const st=document.createElement('style');st.id='cd-hist-css';st.textContent='.cdw [data-w]:disabled{opacity:.35;filter:grayscale(1);cursor:default}';document.head.appendChild(st);}
   el.innerHTML=`<div class="cdh"><span class="cdi"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 4h5v17H3z" fill="#41719c"/><path d="M9.5 8h5v13h-5z" fill="#e8b04a"/><path d="M16 11h5v10h-5z" fill="#8d8d8d"/></svg></span><button data-w="save" title="Simpan" aria-label="Simpan"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h13l3 3v13H4z M8 4v5h8V4 M7 20v-7h10v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button data-w="undo" title="Urungkan">${CDI.undo}</button><button data-w="redo" title="Ulangi">${CDI.redo}</button><button data-w="excel" title="Edit data di Excel" aria-label="Edit data di Excel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 3h15v16H7z M7 8h15 M7 13h15 M12 3v16 M17 3v16" fill="#fff" stroke="#666"/><rect x="2" y="10" width="12" height="12" fill="#217346"/><path d="M5 13l6 6M11 13l-6 6" stroke="#fff" stroke-width="2"/></svg></button><span class="cdt">Bagan di Word</span><button data-w="x" title="Tutup">✕</button></div>
   <div class="cds"><table><tr><th></th>${[...L].map(l=>`<th>${l}</th>`).join('')}</tr>${M.map((r,i)=>`<tr><th>${i+1}</th>${r.map((_,j)=>`<td><input data-r="${i}" data-c="${j}" aria-label="${L[j]}${i+1}" autocomplete="off"${i&&j?' inputmode="decimal"':''}></td>`).join('')}</tr>`).join('')}</table></div><div class="cdm" hidden>Isi minimal satu angka lebih dari 0 agar bagan diperbarui.</div>`;
   host.appendChild(el);
@@ -52,13 +53,14 @@ function open(host,img,apply,ok,toExcel){
     $$(el,'input').forEach(x=>{const i=+x.dataset.r,j=+x.dataset.c;if(x!==document.activeElement)x.value=show(M[i][j],i,j);
       x.parentNode.className=i<h&&j<w?(!i&&j?'cs':i&&!j?'cc':i&&j?'cv':''):'';});};
   let timer=0;const hist=[text(M)];let at=0;
+  const marks=()=>{q(el,'[data-w=undo]').disabled=!timer&&at===0;q(el,'[data-w=redo]').disabled=!!timer||at>=hist.length-1;};
   const push=()=>{if(!timer)return;clearTimeout(timer);timer=0;
     if(!img.isConnected)return;
     const c=JSON.parse(img.dataset.chart),d=text(M);if(d===c.d)return;c.d=d;
     const good=ok(c);q(el,'.cdm').hidden=good;if(!good)return;
-    hist.splice(++at,hist.length,d);apply(img,c);};
-  const later=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!img.isConnected)return close();push();},350);paint();};
-  const step=n=>{push();if(!hist[at+n]||!img.isConnected)return;at+=n;load(hist[at]);const c=JSON.parse(img.dataset.chart);c.d=hist[at];apply(img,c);document.activeElement.blur();paint();};
+    hist.splice(++at,hist.length,d);apply(img,c);marks();};
+  const later=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!img.isConnected)return close();push();marks();},350);paint();marks();};
+  const step=n=>{push();if(!hist[at+n]||!img.isConnected)return;at+=n;load(hist[at]);const c=JSON.parse(img.dataset.chart);c.d=hist[at];apply(img,c);document.activeElement.blur();paint();marks();};
   el.addEventListener('input',e=>{const x=e.target;M[+x.dataset.r][+x.dataset.c]=x.value;later();});
   el.addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')e.target.select();});
   el.addEventListener('focusout',()=>setTimeout(paint,0));
@@ -89,7 +91,7 @@ function open(host,img,apply,ok,toExcel){
       const up=()=>{z.removeEventListener('pointermove',move);z.removeEventListener('pointerup',up);z.removeEventListener('pointercancel',up);keep();};
       z.addEventListener('pointermove',move);z.addEventListener('pointerup',up);z.addEventListener('pointercancel',up);});});
   head.addEventListener('pointerup',keep);
-  paint();
+  paint();marks();
   if(last&&last.w)box(0,0,Math.min(last.w,host.clientWidth),Math.min(last.h,host.clientHeight));
   const at0=last?[Math.min(last.x,host.clientWidth-60),Math.min(last.y,host.clientHeight-36)]:[Math.max(4,(host.clientWidth-el.offsetWidth)/2),Math.max(4,host.clientHeight-el.offsetHeight-28)];
   box(at0[0],at0[1]);

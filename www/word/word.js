@@ -142,8 +142,36 @@ const xml=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 /* teks dalam bentuk: digambar dalam ukuran piksel supaya huruf tidak ikut gepeng */
 const PXC=96/2.54,MARGIN={ml:.25,mr:.25,mt:.13,mb:.13},margins=d=>Object.fromEntries(Object.entries(MARGIN).map(([k,v])=>[k,num0(d[k],v)*PXC]));
 const wrapLines=(m,d,bw)=>{if(+d.nowrap)return d.txt.split('\n');const lines=[];d.txt.split('\n').forEach(p=>{let l='';p.split(' ').forEach(w=>{const t=l?l+' '+w:w;if(l&&m.measureText(t).width>bw){lines.push(l);l=w;}else l=t;});lines.push(l);});return lines;};
+/* teks bentuk berformat: txr = [[teks,{b,i,u,s,c,fs,ff}]], berlaku selama gabungannya sama dengan txt */
+const txRuns=d=>{try{const r=JSON.parse(d.txr);if(r.map(x=>x[0]).join('')===d.txt)return r;}catch{}return[[d.txt,{}]];};
+const txFont=(st,fs)=>(st.i?'italic ':'')+(st.b?'bold ':'')+(st.fs||fs)+'px '+(st.ff?'"'+st.ff+'",':'')+'Calibri,Carlito,sans-serif';
+/* skema daftar di teks bentuk: n = penomoran, b = poin, m = bertingkat */
+const txLvl=(a,lv)=>{const k=a.k||(a.l==='b'?'b•':'n1.'),c=k.slice(1);
+  if(k==='m1')return[['decimal','lowerLetter','lowerRoman'][lv%3],'%'+(lv+1)+')'];
+  if(k==='m2')return['decimal',Array.from({length:lv+1},(_,i)=>'%'+(i+1)).join('.')+'.'];
+  if(k==='mb')return['bullet','➢▪•'[lv%3]];
+  if(k[0]==='b')return['bullet',c];
+  return[{1:'decimal',I:'upperRoman',A:'upperLetter',a:'lowerLetter',i:'lowerRoman'}[c[0]],'%'+(lv+1)+c[1]];};
+window.WordTxList=txLvl;
+const txNum=(n,f)=>{if(/Letter/.test(f)){const c=String.fromCharCode(97+(n-1)%26);return f[0]==='u'?c.toUpperCase():c;}
+  if(/Roman/.test(f)){let r='';for(const[v,t]of[[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']])while(n>=v){r+=t;n-=v;}return f[0]==='u'?r.toUpperCase():r;}return String(n);};
+const txMarks=P=>{let c=[],fm=[];return P.map(a=>{if(!a.l){c=[];return'';}const lv=+a.lv||0,[f,t]=txLvl(a,lv);c.length=lv+1;c[lv]=(c[lv]||0)+1;fm[lv]=f;
+  return f==='bullet'?t:t.replace(/%(\d)/g,(_,i)=>txNum(c[i-1]||1,fm[i-1]||f));});};
+const txPara=d=>{try{return JSON.parse(d.txp)||[];}catch{return[];}};
+const richLines=(m,d,bw)=>{const fs=+d.ts||14,P=txPara(d),mk=txMarks(P),out=[];let pi=0,cur,w;
+  const start=()=>{const p=P[pi]||{};cur={t:[],w:(+p.lv||0)*24,p,ind:(+p.lv||0)*24,sb:+p.sb||0,sa:0};out.push(cur);w=cur.w;},
+    mark=()=>{if(mk[pi])put(mk[pi]+' ',{});},
+    put=(k,st)=>{m.font=txFont(st,st.v?(st.fs||fs)*.65:fs);const kw=m.measureText(k).width;
+      if(!+d.nowrap&&k.trim()&&w&&w+kw>bw){const{p,ind}=cur;cur={t:[],w:ind,p,ind,sb:0,sa:0};out.push(cur);w=ind;}cur.t.push([k,st,kw]);w+=kw;cur.w=w;};
+  start();mark();
+  txRuns(d).forEach(([t,st])=>t.split(/(\n| +)/).forEach(k=>{if(!k)return;if(k==='\n'){cur.sa=+cur.p.sa||0;pi++;start();mark();return;}put(k,st);}));
+  cur.sa=+cur.p.sa||0;
+  return out.map(l=>({...l,h:Math.max(l.t.length?0:fs,...l.t.map(x=>x[1].fs||fs))*1.2*(+l.p.lh||1)}));};
+const txAttr=(s,fs)=>`${s.b?' font-weight="bold"':''}${s.i?' font-style="italic"':''}${s.u||s.s?` text-decoration="${[s.u&&'underline',s.s&&'line-through'].filter(Boolean).join(' ')}"`:''}${s.c?` fill="${s.c}"`:''}${s.fs||s.v?` font-size="${(s.fs||fs)*(s.v?.65:1)}"`:''}${s.ff?` font-family="${xml(s.ff)}"`:''}`;
+const isRich=d=>!!(d.txr||d.txp||d.tha);
 /* tinggi bentuk yang pas dengan teksnya */
 const textHeight=(d,W)=>{const fs=+d.ts||14,M=margins(d),m=document.createElement('canvas').getContext('2d');m.font=fs+'px Calibri,Carlito,sans-serif';
+  if(isRich(d))return Math.ceil(richLines(m,d,W-M.ml-M.mr).reduce((n,x)=>n+x.h+x.sb+x.sa,0)+M.mt+M.mb);
   return Math.ceil(wrapLines(m,d,W-M.ml-M.mr).length*fs*1.2+M.mt+M.mb);};
 const textSvg=(shape,d)=>{
   const W=+d.w||160,H=+d.h||100,fs=+d.ts||14,vert=d.tdir==='ea',rot=d.tdir==='ea270'?270:+d.tdir||0,M=margins(d),side=rot===90||rot===270||vert,bw=(side?H:W)-M.ml-M.mr,bh=side?W:H,cx=W/2+(M.ml-M.mr)/2,cy=H/2,m=document.createElement('canvas').getContext('2d');
@@ -151,15 +179,25 @@ const textSvg=(shape,d)=>{
   let defs='',body='',top=cy-fs/2,bot=cy+fs/2;
   const wp=WARP[d.twp];
   if(wp||PATHS[d.twp]){
-    const txt=d.txt.replace(/\n/g,' '),ch=[...txt],tw=Math.max(1,m.measureText(txt).width);let x=0;
-    ch.forEach(c=>{const cw=m.measureText(c).width,t=(x+cw/2)/tw;x+=cw;let tf;
+    const rs=txRuns(d).flatMap(([t,st])=>[...t.replace(/\n/g,' ')].map(c=>[c,st])),ch=rs.map(x=>x[0]),ws=rs.map(([c,st])=>{m.font=txFont(st,fs);return m.measureText(c).width;}),tw=Math.max(1,ws.reduce((a,b)=>a+b,0));let x=0;
+    ch.forEach((c,ci)=>{const cw=ws[ci],t=(x+cw/2)/tw;x+=cw;let tf;
       if(wp){const k=bw/tw,y0=cy-bh/2+6,h=bh-12,a=y0+wp[1](t)*h,b=y0+wp[2](t)*h,fade=d.twp==='textFadeUp'?.55+.45*Math.abs(2*t-1):1;
         tf=`translate(${cx-bw/2+t*bw} ${(a+b)/2}) scale(${k} ${(b-a)/(fs*.72)*fade})`;}
       else{const rx=bw/2-fs/2,ry=bh/2-fs/2,round=d.twp==='textCircle'||d.twp==='textButton',down=d.twp==='textArchDown',
           a=round?-PI+2*PI*t:down?PI-PI*t:-PI+PI*t,deg=Math.atan2(rx*Math.sin(a),ry*Math.cos(a))*180/PI+(down?-90:90);
         tf=`translate(${cx+rx*Math.cos(a)} ${cy+ry*Math.sin(a)}) rotate(${deg})`;}
-      body+=`<text transform="${tf}" y="${fs*.36}" text-anchor="middle">${xml(c)}</text>`;});
+      body+=`<text transform="${tf}" y="${fs*.36}" text-anchor="middle"${txAttr(rs[ci][1],fs)}>${xml(c)}</text>`;});
     top=cy-bh/2+6;bot=cy+bh/2-6;
+  }else if(isRich(d)){
+    const L=richLines(m,d,bw),th=L.reduce((n,x)=>n+x.h+x.sb+x.sa,0),y0=d.tal==='t'?cy-bh/2+M.mt:d.tal==='b'?cy+bh/2-th-M.mb:cy-th/2+(M.mt-M.mb)/2,
+      vx=d.tal==='t'?W-6:d.tal==='b'?6+th:cx+th/2;let y=y0,used=0;top=y0;bot=y0+th;
+    body=L.map(({t,h,w,p,ind,sb,sa})=>{const al=p.al||d.tha||'c',by=y+sb+h*.75,lx=vx-used-sb-h/2;y+=h+sb+sa;used+=h+sb+sa;
+      const x0=al==='l'?cx-bw/2+ind:al==='r'?cx+bw/2-w+ind:cx-w/2+ind;let px=x0,shift=0,bg='';
+      const spans=t.map(([k,st,kw])=>{const f=st.fs||fs,to=st.v==='sup'?-f*.35:st.v==='sub'?f*.18:0,dy=to-shift;shift=to;
+        if(st.h&&!vert)bg+=`<rect x="${px}" y="${by-f*.8}" width="${kw}" height="${f}" fill="${st.h}" stroke="none"/>`;px+=kw;
+        return`<tspan${dy?` dy="${dy}"`:''}${txAttr(st,fs)}>${xml(k)}</tspan>`;}).join('');
+      const pos=vert?`x="${lx}" y="${al==='l'?cy-bw/2:al==='r'?cy+bw/2:cy}" writing-mode="vertical-rl" text-anchor="${{l:'start',r:'end'}[al]||'middle'}"`:`x="${x0}" y="${by}"`;
+      return`${bg}<text ${pos} xml:space="preserve">${spans}</text>`;}).join('');
   }else{
     const lines=wrapLines(m,d,bw);
     const lh=fs*1.2,th=lines.length*lh,y0=d.tal==='t'?cy-bh/2+M.mt:d.tal==='b'?cy+bh/2-th-M.mb:cy-th/2+(M.mt-M.mb)/2;top=y0;bot=y0+th;
@@ -606,7 +644,7 @@ const CSS=`
 .wd .page td,.wd .page th{border:1px solid #000;padding:2pt 5.4pt;min-width:60px;vertical-align:top}
 .wd .page img{max-width:100%}
 .wd .page ul,.wd .page ol{margin-top:0;margin-bottom:0}
-.wd .page li[data-mk]::marker{content:attr(data-mk) "  "}.wd .page li[data-in]{list-style-position:inside}
+.wd .page li[data-mk]::marker{content:var(--mkc,attr(data-mk) "  ");font-family:var(--mk-font-family);font-size:var(--mk-font-size);font-weight:var(--mk-font-weight);font-style:var(--mk-font-style);color:var(--mk-color)}.wd .page li[data-in]{list-style-position:inside}
 .wd .lsb{display:inline-flex}.wd .ribbon .lsb .b.lsa{min-width:11px;width:11px;padding:0;font-size:8px}
 .wd .page .eq{display:inline-block;vertical-align:middle;user-select:all;-webkit-user-select:all}
 .wd .page .eq.eqd{display:block;text-align:center;margin:6pt 0}
@@ -753,7 +791,7 @@ ${ssBody}
 .wd .tab.ctx{color:#9c4a00;background:#fff1e0;border-color:#f0c79a;font-weight:600}
 .wd .tab.ctx.on{background:#fff;color:#9c4a00;border-bottom:2px solid #fff}
 .wd .ribbon.cx{background:#fffaf3}
-.wd .ribbon .na{opacity:.38;filter:grayscale(1);cursor:default;pointer-events:none}.wd .stym button:disabled{opacity:.4;cursor:default}.wd .ribbon.cx button:disabled{opacity:.38;filter:grayscale(1);cursor:default;background:none;border-color:transparent}
+.wd .stx div[data-mk]::before{content:attr(data-mk) ' '}.wd .ribbon .na{opacity:.38;filter:grayscale(1);cursor:default;pointer-events:none}.wd .stym button:disabled{opacity:.4;cursor:default}.wd .ribbon.cx button:disabled{opacity:.38;filter:grayscale(1);cursor:default;background:none;border-color:transparent}
 .wd .tso em{display:none!important}
 .wd .tso .b::before{content:"";width:13px;height:13px;flex:none;box-sizing:border-box;border:1px solid #777;background:#fff;margin-right:5px}
 .wd .tso .b.on::before{border-color:#2b579a;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6l3 3 5-6' fill='none' stroke='%232b579a' stroke-width='2'/%3E%3C/svg%3E") center/11px no-repeat}
@@ -1682,7 +1720,7 @@ review:
  G('Pelacakan'+LCH('tcopt','Opsi Lacak Perubahan'),B(RVI.track,'Lacak Perubahan (Ctrl+Shift+E): catat perubahan pada dokumen ini','tcmenu','big','Lacak<br>Perubahan ▾')+`<div class="rows rf">${B(RVI.doc,'Tampilan markup','tcview','rw','<span class="tcv">Markup Sederhana</span> ▾')}${B(RVI.markup,'Tampilkan Markup','tcshow','rw','Tampilkan Markup ▾')}${B(RVI.pane,'Panel Peninjauan','tcpane','rw','Panel Peninjauan ▾')}</div>`)+
  G('Perubahan',B(RVI.accept,'Terima perubahan','tcacc','big','Terima<br>▾')+B(RVI.reject,'Tolak perubahan','tcrej','big','Tolak<br>▾')+`<div class="rows rf">${B(RVI.prev,'Perubahan sebelumnya','tcprev','rw','Sebelumnya')}${B(RVI.next,'Perubahan berikutnya','tcnext','rw','Berikutnya')}</div>`)+
  G('Bandingkan',B(RVI.compare,'Bandingkan dua dokumen','tccmp','big','Bandingkan<br>▾'))+
- G('Proteksi',VNA(RVI.block,'Blokir Penulis','Blokir<br>Penulis ▾',1)+B(RVI.lock,'Batasi pengeditan (mode baca)','read','big','Batasi<br>Pengeditan')),
+ G('Proteksi',VNA(RVI.block,'Blokir Penulis','Blokir<br>Penulis ▾',1)+B(RVI.lock,'Batasi pengeditan','restrict','big','Batasi<br>Pengeditan')),
 outl:
  G('Alat Kerangka',`<div class="rows otl"><div class="row">${B(OI.top,'Naikkan ke Judul 1','otop')}${B(OI.pro,'Naikkan tingkat','opro')}${S('oll',[...OLV,[10,'Teks Isi']],104,'Tingkat kerangka')}${B(OI.dem,'Turunkan tingkat','odem')}${B(OI.body,'Turunkan ke Teks Isi','obody')}</div><div class="row">${B(OI.up,'Pindah ke atas','oup')}${B(OI.down,'Pindah ke bawah','odown')}${B(OI.exp,'Perluas','oexp')}${B(OI.col,'Ciutkan','ocol')}</div></div>`+
   `<div class="rows osh"><div class="row"><span>Tampilkan Tingkat:</span>${S('oshow',[...OLV,[0,'Semua Tingkat']],104,'Tampilkan tingkat')}</div>${VCK('Tampilkan Format Teks','ofmt')}${VCK('Tampilkan Baris Pertama Saja','ofirst')}</div>`)+
@@ -2071,23 +2109,81 @@ function mount(root,opts={}){
   function onObj(r){return !!selObj&&selObj.tagName!=='TABLE'&&!r.collapsed&&r.intersectsNode(selObj)&&!r.toString().trim();}
   /* panel Format Bentuk; diisi di bagian gaya, dipakai juga oleh menu efek bentuk */
   let shpPane;
+  /* edit teks langsung di dalam bentuk, seperti Word */
+  let stx=null;
+  const TX_CMD=['indent','outdent','hiliteColor','subscript','superscript','insertUnorderedList','insertOrderedList','bold','italic','underline','strikeThrough','foreColor','fontName','removeFormat','justifyLeft','justifyCenter','justifyRight'];
+  const txAble=o=>!!(o&&o.dataset.shape&&o.dataset.txt&&!o.dataset.canvas&&!window.WordShape.open.includes(o.dataset.shape));
+  const txPaint=(o,hide)=>{const d=o.dataset;o.src=shapeSrc(d.shape,d.fill,d.line,d.lw||2,d.dash,hide?{...d,txt:''}:d);fxApply(o);};
+  const rgb=v=>'#'+v.match(/\d+/g).slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('');
+  function txRead(){
+    const{el,o}=stx,base=getComputedStyle(el),runs=[],paras=[];let text='',open=false;
+    const add=(t,st)=>{const last=runs[runs.length-1],k=JSON.stringify(st);text+=t;if(last&&JSON.stringify(last[1])===k)last[0]+=t;else runs.push([t,st]);};
+    const para=a=>{if(paras.length)add('\n',{});paras.push(a);open=true;};
+    const walk=n=>{for(const c of n.childNodes){
+      if(c.nodeType===3){if(!c.data)continue;if(!open)para({});const st={};let e=c.parentElement,deco='';
+        for(let a=e;a&&a!==el;a=a.parentElement){const s=getComputedStyle(a);deco+=s.textDecorationLine;
+          if(!st.h&&!a.hasAttribute('data-p')&&s.backgroundColor!=='rgba(0, 0, 0, 0)')st.h=rgb(s.backgroundColor);
+          if(a.tagName==='SUB'||s.verticalAlign==='sub')st.v=st.v||'sub';if(a.tagName==='SUP'||s.verticalAlign==='super')st.v=st.v||'sup';}
+        while(st.v&&e!==el&&(/^(SUB|SUP)$/.test(e.tagName)||/sub|super/.test(e.style.verticalAlign)))e=e.parentElement;
+        const cs=getComputedStyle(e);
+        if(+cs.fontWeight>=600)st.b=1;if(cs.fontStyle==='italic')st.i=1;if(deco.includes('underline'))st.u=1;if(deco.includes('line-through'))st.s=1;
+        if(cs.color!==base.color)st.c=rgb(cs.color);
+        if(cs.fontSize!==base.fontSize)st.fs=Math.round(parseFloat(cs.fontSize)*10)/10;
+        if(cs.fontFamily!==base.fontFamily)st.ff=cs.fontFamily.split(',')[0].replace(/["']/g,'').trim();
+        add(c.data,st);}
+      else if(c.nodeName==='BR'){if(!open)para({});else if(c.nextSibling)para({...paras[paras.length-1]});}
+      else if(c.nodeName==='DIV'&&c.hasAttribute('data-p')&&!c.querySelector('div')){const d=c.dataset,a={};for(const q of ['l','k','lv','sb','sa'])if(d[q])a[q]=d[q];if(d.lh)a.lh=d.lh;if(d.al)a.al=d.al;para(a);walk(c);open=false;}
+      else walk(c);}};
+    walk(el);
+    o.dataset.txt=text;
+    const mk=txMarks(paras);el.querySelectorAll('div[data-p]').forEach((x,i)=>{if(mk[i])x.dataset.mk=mk[i];else delete x.dataset.mk;});
+    if(runs.some(r=>Object.keys(r[1]).length))o.dataset.txr=JSON.stringify(runs);else delete o.dataset.txr;
+    if(paras.some(a=>Object.keys(a).length))o.dataset.txp=JSON.stringify(paras);else delete o.dataset.txp;
+    page.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  /* paragraf yang kena blok atau kursor */
+  const txSel=()=>{const s=getSelection(),all=[...stx.el.querySelectorAll('div[data-p]')];return all.filter(x=>s.containsNode(x,true));};
+  const txEach=fn=>{focus();txSel().forEach(fn);txRead();};
+  function txClose(){
+    if(!stx)return;const{el,o}=stx;txRead();stx=null;el.remove();
+    if(page.contains(o)){shapeSet(o,{});watchSize(o);shapeDone();}
+  }
+  function txOpen(o,all){
+    if(stx&&stx.o===o)return;txClose();
+    const d=o.dataset,host=root.querySelector('.hfl').parentElement,h=host.getBoundingClientRect(),r=o.getBoundingClientRect(),k=h.width/host.offsetWidth||1,el=document.createElement('div');
+    el.className='stx';el.contentEditable='true';
+    el.style.cssText=`position:absolute;z-index:30;box-sizing:border-box;left:${(r.left-h.left)/k}px;top:${(r.top-h.top)/k}px;width:${r.width/k}px;min-height:${r.height/k}px;display:flex;flex-direction:column;justify-content:${d.tal==='t'?'flex-start':d.tal==='b'?'flex-end':'center'};padding:5px 10px;outline:1px dashed #2b579a;white-space:pre-wrap;overflow-wrap:break-word;line-height:1.2;font-family:Calibri,Carlito,sans-serif;font-weight:400;font-size:${+d.ts||14}px;color:${(d.tc||'')[0]==='#'?d.tc:'#ffffff'};text-align:${{l:'left',r:'right'}[d.tha]||'center'}`;
+    const box=document.createElement('div'),P=txPara(d);let line;
+    const next=()=>{const a=P[box.children.length]||{};line=document.createElement('div');line.setAttribute('data-p','');
+      for(const q of ['l','k','lv','sb','sa'])if(a[q])line.dataset[q]=a[q];
+      if(a.lv)line.style.marginLeft=a.lv*24+'px';if(a.sb)line.style.marginTop=a.sb+'px';if(a.sa)line.style.marginBottom=a.sa+'px';if(a.lh){line.dataset.lh=a.lh;line.style.lineHeight=1.2*a.lh;}if(a.al){line.dataset.al=a.al;line.style.textAlign={l:'left',c:'center',r:'right'}[a.al];}box.appendChild(line);};
+    next();
+    txRuns({txt:d.txt||'',txr:d.txr}).forEach(([t,s])=>t.split('\n').forEach((part,i)=>{if(i){if(!line.firstChild)line.appendChild(document.createElement('br'));next();}if(!part)return;
+      const e=document.createElement('span');e.textContent=part;
+      Object.assign(e.style,{fontWeight:s.b?'bold':'',fontStyle:s.i?'italic':'',textDecorationLine:[s.u&&'underline',s.s&&'line-through'].filter(Boolean).join(' '),color:s.c||'',backgroundColor:s.h||'',fontSize:s.fs?s.fs+'px':'',fontFamily:s.ff||''});
+      let n=e;if(s.v){n=document.createElement(s.v);n.appendChild(e);}line.appendChild(n);}));
+    if(!line.firstChild)line.appendChild(document.createElement('br'));
+    el.appendChild(box);host.appendChild(el);stx={el,o};txRead();txPaint(o,true);
+    el.addEventListener('input',txRead);
+    el.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();exec(e.shiftKey?'outdent':'indent');}});
+    for(const ev of ['keydown','keyup','cut','copy','click','dblclick','pointerdown','pointerup','mousedown','touchstart'])el.addEventListener(ev,e=>{e.stopPropagation();if(ev==='keydown'&&e.key==='Escape')txClose();});
+    el.addEventListener('paste',e=>{e.preventDefault();e.stopPropagation();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));});
+    el.focus({preventScroll:true});const g=getSelection();g.selectAllChildren(box);if(!all)g.collapseToEnd();
+  }
+  root.addEventListener('pointerdown',e=>{if(stx&&!stx.el.contains(e.target)&&e.target.closest('.wsheet'))txClose();},true);
   function focus(){
-    const s=getSelection();if(s.rangeCount&&root.querySelector('.hfl').contains(s.anchorNode))return;
+    const s=getSelection();if(stx){if(!stx.el.contains(s.anchorNode))stx.el.focus({preventScroll:true});return;}
+    if(s.rangeCount&&root.querySelector('.hfl').contains(s.anchorNode))return;
     const inside=s.rangeCount&&page.contains(s.anchorNode);
     page.focus({preventScroll:true});
     if(!inside&&lastRange){s.removeAllRanges();s.addRange(lastRange);}
     /* perintah sisip tidak boleh menimpa objek terpilih */
     if(s.rangeCount&&onObj(s.getRangeAt(0)))s.collapseToEnd();
   }
-  /* efek teks mengubah DOM langsung, jadi punya riwayat urungkan sendiri di samping riwayat bawaan */
-  const fxU=[],fxR=[];
   /* posisi kursor dicatat sebagai [simpul teks ke-n, offset] agar tetap ada setelah innerHTML dipulihkan */
   const texts=()=>{const w=document.createTreeWalker(page,NodeFilter.SHOW_TEXT),a=[];let n;while((n=w.nextNode()))a.push(n);return a;};
   const caretGet=()=>{const s=getSelection();if(!s.rangeCount||!page.contains(s.anchorNode))return null;const t=texts(),i=t.indexOf(s.anchorNode),j=t.indexOf(s.focusNode);return i<0||j<0?null:[i,s.anchorOffset,j,s.focusOffset];};
   const caretSet=c=>{if(!c)return;const t=texts();if(t[c[0]]&&t[c[2]]&&c[1]<=t[c[0]].length&&c[3]<=t[c[2]].length){getSelection().setBaseAndExtent(t[c[0]],c[1],t[c[2]],c[3]);lastRange=getSelection().getRangeAt(0).cloneRange();}};
-  const fxStep=c=>{const from=c==='undo'?fxU:fxR,to=c==='undo'?fxR:fxU,s=from[from.length-1];
-    if(!s||page.innerHTML!==(c==='undo'?s.after:s.before))return false;
-    from.pop();to.push(s);page.innerHTML=c==='undo'?s.before:s.after;caretSet(c==='undo'?s.cb:s.ca);page.dispatchEvent(new Event('input',{bubbles:true}));return true;};
   /* Blok sel (.csel) tidak punya seleksi teks, jadi perintah format dijalankan per sel */
   const marked=()=>[...page.querySelectorAll('.csel')];
   const selCell=c=>{const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r);};
@@ -2342,6 +2438,23 @@ function mount(root,opts={}){
     refresh();stats();
   }
   const exec=(c,v=null)=>{
+    if(c==='undo'||c==='redo')return histRun(c);
+    const lsOld=/^insert(Un)?[Oo]rderedList$/.test(c)&&!stx&&window.WordList&&window.WordList.snapshot(page);
+    execRun(c,v);
+    if(/^insert(Un)?[Oo]rderedList$/.test(c)&&!stx)hoistLists();
+    if(lsOld){window.WordList.link(page,lsOld);refresh();}
+  };
+  const execRun=(c,v=null)=>{
+    if(!stx&&TX_CMD.includes(c)&&txAble(selObj))txOpen(selObj,true);
+    if(stx){
+      focus();const al={justifyLeft:'l',justifyCenter:'c',justifyRight:'r'}[c];
+      const l={insertUnorderedList:'b',insertOrderedList:'n'}[c];
+      if(al)txSel().forEach(x=>{x.dataset.al=al;x.style.textAlign={l:'left',c:'center',r:'right'}[al];});
+      else if(l){const ps=txSel(),off=ps.every(x=>x.dataset.l===l);ps.forEach(x=>{delete x.dataset.k;if(off)delete x.dataset.l;else x.dataset.l=l;});}
+      else if(c==='indent'||c==='outdent')txSel().forEach(x=>{const v=Math.max(0,Math.min(8,(+x.dataset.lv||0)+(c==='indent'?1:-1)));if(v)x.dataset.lv=v;else delete x.dataset.lv;x.style.marginLeft=v?v*24+'px':'';});
+      else document.execCommand(c,false,v);
+      txRead();return;
+    }
     if(marked().length&&!NOT_CELL.includes(c)){
       let allOn=false;
       /* seperti Word: kalau belum semua sel tebal/miring, terapkan ke semua; kalau sudah semua, lepas */
@@ -2349,12 +2462,16 @@ function mount(root,opts={}){
       eachCell(()=>{if(c==='removeFormat')return clearAll();if(TOGGLE.includes(c)&&!allOn&&document.queryCommandState(c))return;document.execCommand(c,false,v);});
       page.dispatchEvent(new Event('input',{bubbles:true}));refresh();stats();return;
     }
-    if(c==='removeFormat')return clearAll();focus();if(!((c==='undo'||c==='redo')&&fxStep(c))){document.execCommand(c,false,v);}refresh();stats();};
-  const curSize=()=>{const s=getSelection(),m=page.querySelector('.csel');let n=m?document.createTreeWalker(m,NodeFilter.SHOW_TEXT).nextNode()||m:s.anchorNode;if(!n||!page.contains(n))return 11;n=n.nodeType===3?n.parentElement:n;return Math.round(parseFloat(getComputedStyle(n).fontSize)*.75);};
+    if(c==='removeFormat')return clearAll();focus();document.execCommand(c,false,v);refresh();stats();};
+  const curSize=()=>{if(stx){const n=getSelection().anchorNode,e=n&&stx.el.contains(n)?(n.nodeType===3?n.parentElement:n):stx.el;return Math.round(parseFloat(getComputedStyle(e).fontSize)*.75);}const s=getSelection(),m=page.querySelector('.csel');let n=m?document.createTreeWalker(m,NodeFilter.SHOW_TEXT).nextNode()||m:s.anchorNode;if(!n||!(hfEl()||page).contains(n))return 11;n=n.nodeType===3?n.parentElement:n;return Math.round(parseFloat(getComputedStyle(n).fontSize)*.75);};
   function setSize(pt){
+    if(!stx&&txAble(selObj))txOpen(selObj,true);
+    if(stx){focus();document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,7);document.execCommand('styleWithCSS',false,true);
+      stx.el.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.querySelectorAll('[style]').forEach(x=>x.style.fontSize='');f.style.fontSize=pt+'pt';});txRead();return;}
     const seven=()=>{document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,7);document.execCommand('styleWithCSS',false,true);};
     if(marked().length)eachCell(seven);else{focus();seven();}
-    page.querySelectorAll('font[size="7"]').forEach(el=>{const s=document.createElement('span');s.style.fontSize=pt+'pt';s.innerHTML=el.innerHTML;el.replaceWith(s);});
+    (hfEl()||page).querySelectorAll('font[size="7"]').forEach(el=>{const s=document.createElement('span');s.style.fontSize=pt+'pt';s.innerHTML=el.innerHTML;el.replaceWith(s);});
+    hfEl()?.dispatchEvent(new Event('input',{bubbles:true}));
     refresh();
   }
   /* ===== Efek teks untuk teks biasa (di luar bentuk) ===== */
@@ -2403,7 +2520,7 @@ function mount(root,opts={}){
   }
   /* patch: kunci data efek dan/atau color; nilai kosong = hapus */
   function fxApplyText(patch){
-    const cb=(focus(),caretGet()),before=page.innerHTML,nodes=fxNodes();
+    focus();const nodes=fxNodes();
     if(!nodes.length)return toast('Blok teks dulu (atau letakkan kursor di dalam kata)');
     const made=[];
     for(const t of nodes){
@@ -2431,7 +2548,6 @@ function mount(root,opts={}){
       }
     }
     const s=getSelection(),r=document.createRange();r.setStartBefore(made[0]);r.setEndAfter(made[made.length-1]);s.removeAllRanges();s.addRange(r);lastRange=r.cloneRange();
-    fxU.push({before,after:page.innerHTML,cb,ca:caretGet()});if(fxU.length>30)fxU.shift();fxR.length=0;
     page.dispatchEvent(new Event('input',{bubbles:true}));refresh();
     return made;
   }
@@ -2439,11 +2555,10 @@ function mount(root,opts={}){
     const s=getSelection();if(!s.rangeCount)return;const r=s.getRangeAt(0);
     page.querySelectorAll('[data-to],[data-tsh],[data-trf],[data-tgl],[data-tgr]').forEach(el=>{if(r.intersectsNode(el)&&window.WordFx)fxPaint(el,{});});
   }
-  /* ===== Fonetik, batas & arsiran karakter, karakter terlampir (mengubah DOM, masuk riwayat urungkan fxU) ===== */
+  /* ===== Fonetik, batas & arsiran karakter, karakter terlampir (mengubah DOM langsung) ===== */
   const snap=()=>({cb:(focus(),caretGet()),before:page.innerHTML});
   function commit(h){
     if(page.innerHTML===h.before)return;
-    fxU.push({before:h.before,after:page.innerHTML,cb:h.cb,ca:caretGet()});if(fxU.length>30)fxU.shift();fxR.length=0;
     page.dispatchEvent(new Event('input',{bubbles:true}));refresh();
   }
   const selectNodes=a=>{if(!a.length)return;const r=document.createRange();r.setStartBefore(a[0]);r.setEndAfter(a[a.length-1]);const s=getSelection();s.removeAllRanges();s.addRange(r);lastRange=r.cloneRange();};
@@ -2669,26 +2784,38 @@ function mount(root,opts={}){
   const keepSel=fn=>{const s=getSelection(),a=[s.anchorNode,s.anchorOffset,s.focusNode,s.focusOffset];fn();if(a[0]&&a[0].isConnected&&a[2].isConnected)try{s.setBaseAndExtent(...a);}catch{}};
   const retag=(l,tag)=>{if(l.tagName===tag)return l;const n=document.createElement(tag);for(const a of l.attributes)n.setAttribute(a.name,a.value);n.style.listStyleType='';
     keepSel(()=>{while(l.firstChild)n.appendChild(l.firstChild);l.replaceWith(n);});return n;};
+  /* execCommand bisa menaruh daftar di dalam <p>; HTML seperti itu pecah saat dibaca ulang, jadi daftar dikeluarkan */
+  function hoistLists(){
+    page.querySelectorAll('p>ul,p>ol').forEach(l=>{const p=l.parentElement;keepSel(()=>{
+      const rest=p.cloneNode(false);while(l.nextSibling)rest.appendChild(l.nextSibling);
+      p.after(l);if(rest.textContent||rest.querySelector('img,br'))l.after(rest);if(!p.textContent&&!p.querySelector('img,br'))p.remove();});});
+  }
   /* satu langkah urungkan untuk seluruh perubahan daftar */
   function lsStep(fn){
-    focus();const before=page.innerHTML,cb=caretGet();if(fn()===false)return;
-    window.WordList.renumber(page);fxU.push({before,after:page.innerHTML,cb,ca:caretGet()});if(fxU.length>30)fxU.shift();fxR.length=0;
+    focus();if(fn()===false)return;
+    window.WordList.renumber(page);
     page.dispatchEvent(new Event('input',{bubbles:true}));refresh();
   }
+  let lsBefore=null;
+  page.addEventListener('beforeinput',e=>{lsBefore=e.inputType==='insertParagraph'&&window.WordList?window.WordList.snapshot(page):null;});
+  page.addEventListener('input',()=>{if(lsBefore){const o=lsBefore;lsBefore=null;window.WordList.link(page,o);}});
   function lsRemove(){lsStep(()=>{if(!liAt())return false;for(let i=0;i<9&&liAt();i++)document.execCommand(liAt().parentElement.tagName==='OL'?'insertOrderedList':'insertUnorderedList');});}
   /* whole=true: ganti seluruh 9 level (daftar bertingkat); selain itu hanya level di posisi kursor */
   function lsApply(levels,whole){
     lsStep(()=>{
       const ordered=levels[0][0]!=='bullet';
+      const old=window.WordList.snapshot(page);
       if(!liAt())document.execCommand(ordered?'insertOrderedList':'insertUnorderedList');
+      hoistLists();
       let li=liAt();if(!li){toast('Letakkan kursor di paragraf dulu');return false;}
       const d=depthOf(li);let l=rootOf(li),spec=specOf(l);
       if(whole){spec=levels.map(x=>x.slice());}
-      else{const[f,t]=levels[0];spec[d]=[f,f==='bullet'?t:t.replace('%1','%'+(d+1))];}
+      else{const[f,t,g,x]=levels[0];spec[d]=[f,f==='bullet'?t:t.replace('%1','%'+(d+1)),g,x];}
       const own=li.parentElement,tag=spec[whole?0:d][0]==='bullet'?'UL':'OL';
       if(whole){l=retag(l,tag);l.querySelectorAll('ul,ol').forEach(x=>retag(x,spec[Math.min(8,depthOf(x.querySelector('li')||li))][0]==='bullet'?'UL':'OL'));}
       else{const r=own===l;const n=retag(own,tag);n.style.listStyleType='';if(r)l=n;}
       l=rootOf(liAt()||li);l.dataset.ls=JSON.stringify(spec);l.style.listStyleType='';l.querySelectorAll('ul,ol').forEach(x=>x.style.listStyleType='');
+      window.WordList.link(page,old);
     });
   }
   function lsLevel(n){const li=liAt();if(!li)return;const d=n-depthOf(li);for(let i=0;i<Math.abs(d);i++)exec(d>0?'indent':'outdent');}
@@ -2696,38 +2823,58 @@ function mount(root,opts={}){
   const fmtSel=(v,cls,list)=>`<select class="${cls}">${list.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('')}</select>`;
   const lsSaved=k=>{const a=store.get(k,[]);return Array.isArray(a)?a:[];};
   function lsDefine(kind){
-    if(kind==='ul'){
-      const d=dlgTetap('Poin Baru','<label>Karakter poin <input type="text" maxlength="2" class="lc" value="★" style="width:60px"></label><div style="display:flex;flex-wrap:wrap;gap:4px">'+['★','◆','▶','→','♣','♥','☐','☑','–','✱','☛','⬤'].map(c=>`<button type="button" data-ch="${c}" style="width:32px;height:32px">${c}</button>`).join('')+'</div>',()=>{
-        const c=d.querySelector('.lc').value.trim();if(!c){toast('Isi karakternya');return false;}
-        store.set('lsbul',[...new Set([c,...lsSaved('lsbul')])].slice(0,7));lsApply([['bullet',c]]);});
-      d.addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(b)d.querySelector('.lc').value=b.dataset.ch;});
-    }else if(kind==='ol'){
-      const d=dlgTetap('Format Nomor Baru',`<label>Gaya nomor ${fmtSel('decimal','lf',LSF.slice(0,6))}</label><label>Teks sebelum <input type="text" class="lp" maxlength="20" style="width:100px"></label><label>Teks sesudah <input type="text" class="ls" maxlength="10" value="." style="width:60px"></label>`,()=>{
-        const v=[d.querySelector('.lf').value,d.querySelector('.lp').value.replace(/%/g,'')+'%1'+d.querySelector('.ls').value.replace(/%/g,'')];
-        store.set('lsnum',[v,...lsSaved('lsnum').filter(x=>x.join()!==v.join())].slice(0,5));lsApply([v]);});
-    }else{
-      const li=liAt(),cur=li?specOf(rootOf(li)):window.WordList.MULTI[0],style=kind==='style';
-      const d=dlg(style?'Gaya Daftar Baru':'Daftar Bertingkat Baru',(style?'<label>Nama gaya <input type="text" class="ln" maxlength="30" value="Gaya Daftar 1" style="flex:1;width:auto;min-width:0"></label>':'')+
-        '<div style="font-size:12px;color:#666">%1 = nomor level 1, %2 = nomor level 2, dan seterusnya.</div><div>'+
-        cur.map((l,i)=>`<div style="display:flex;gap:4px;align-items:center;margin:3px 0"><span style="width:50px">Level ${i+1}</span>${fmtSel(l[0],'lf',LSF)}<input type="text" class="lt" maxlength="40" value="${attr(l[1])}" style="flex:1;min-width:60px"></div>`).join('')+'</div>',()=>{
-        const t=[...d.querySelectorAll('.lt')],spec=[...d.querySelectorAll('.lf')].map((f,i)=>[f.value,f.value==='bullet'?(/%/.test(t[i].value)||!t[i].value?'●':t[i].value):t[i].value,...(cur[i][2]?[1]:[])]);
-        if(style){const n=d.querySelector('.ln').value.trim()||'Gaya Daftar';store.set('lsstyle',[{n,s:spec},...lsSaved('lsstyle').filter(x=>x.n!==n)].slice(0,9));}
-        lsApply(spec,true);});
-      d.querySelector('.dg').classList.add('tetap');
-    }
+    const li=liAt(),cur=li?specOf(rootOf(li)):null,F=fnDaftar;
+    const ex=c=>({css:F.mkCss(c),lf:Object.fromEntries(Object.entries(c).filter(([k])=>/^l(font|size|b|i|color|caps|small)$/.test(k))),img:c.limg});
+    const NF={decimal:'decimal','upper-roman':'upperRoman','lower-roman':'lowerRoman','upper-alpha':'upperLetter','lower-alpha':'lowerLetter'};
+    if(kind==='ul')F.newBul(0,{},{list:'bullet',lbul:cur&&cur[depthOf(li)][0]==='bullet'?cur[depthOf(li)][1]:'●'},c=>{const b=c.lbul||'●';store.set('lsbul',[...new Set([b,...lsSaved('lsbul')])].slice(0,7));lsApply([['bullet',b,0,ex(c)]]);});
+    else if(kind==='ol')F.newNum(0,{},{list:'decimal',lsuf:'.'},c=>{const v=[NF[c.list]||'decimal',(c.lpre||'')+'%1'+(c.lsuf??'.')];store.set('lsnum',[v,...lsSaved('lsnum').filter(x=>x.join()!==v.join())].slice(0,5));lsApply([[...v,0,ex(c)]]);});
+    else window.ListDlg[kind==='style'?'style':'multi']({ui:{WI,openWP,closeWP,WordPal,FONTS,SIZES},dlg:dlgTetap,font:F.mkFont,mkCss:F.mkCss,symbol:fnSimbol,
+      spec:(cur||window.WordList.MULTI[0]).map(x=>x.slice()),apply:s=>lsApply(s,true),
+      save:(n,s)=>store.set('lsstyle',[{n,s},...lsSaved('lsstyle').filter(x=>x.n!==n)].slice(0,9))});
   }
+  /* seperti "Set Numbering Value" di Word */
   function lsValue(){
     const li=liAt();if(!li)return;
-    const d=dlgTetap('Atur Nilai Penomoran',`<label>Mulai dari <input type="number" min="1" max="9999" class="lv" value="${+li.dataset.start||1}" style="width:80px"></label><label><input type="checkbox" class="lcont"> Lanjutkan dari daftar sebelumnya</label>`,()=>{
+    const W=window.WordList,l=rootOf(li),k=depthOf(li),spec=specOf(l),first=li===l.querySelector('li');
+    const roots=()=>[...page.querySelectorAll('ul,ol')].filter(x=>!x.parentElement.closest('ul,ol'));
+    const count=()=>{const c=W.carry();let out=[1];roots().forEach(x=>{const n=c.from(x);W.items(x,(y,dp)=>{n[dp]=y.dataset.start?+y.dataset.start:(n[dp]??0)+1;n.length=dp+1;if(y===li)out=[...n];});c.to(x,n);});return out;};
+    const now=count();
+    /* nomor butir ini bila ia meneruskan: coba tanpa nomor awal sendiri, lalu kembalikan */
+    const old=[l.getAttribute('data-cont'),li.getAttribute('data-start')];
+    if(first||old[1]===null)l.dataset.cont=old[0]||'any';li.removeAttribute('data-start');const lanjut=count()[k];
+    ['data-cont','data-start'].forEach((a,i)=>{const el=i?li:l;if(old[i]===null)el.removeAttribute(a);else el.setAttribute(a,old[i]);});
+    const bisa=!first||roots().slice(0,roots().indexOf(l)).some(x=>x.tagName==='OL');
+    const cont=bisa&&(old[1]===null?!!old[0]||!first:!!old[0]&&first),adv=cont&&old[1]!==null;
+    const row='display:flex;justify-content:flex-start;align-items:center;gap:8px;min-height:32px';
+    const radio=(v,t,on,off)=>`<label class="ck" style="${row}${off?';opacity:.45':''}"><input type="radio" name="lsv" value="${v}" style="width:18px;height:18px;flex:none;margin:0"${on?' checked':''}${off?' disabled':''}>${t}</label>`;
+    const step=(v,t,n)=>`<button type="button" data-step="${v}" aria-label="${n}" style="flex:1;width:26px;min-width:0;height:auto;padding:0;margin:0;border:1px solid #dcdcdc;border-radius:0;background:#fdfdfd;color:#333;font-size:8px;line-height:1">${t}</button>`;
+    const d=dlgTetap('Atur Nilai Penomoran',radio('baru','Mulai daftar baru',!cont)+radio('lanjut','Lanjutkan dari daftar sebelumnya',cont,!bisa)+
+      `<label class="ck av" style="${row};padding-left:26px"><input type="checkbox" class="adv"${adv?' checked':''}>Majukan nilai (lewati nomor)</label>
+      <div style="margin-top:8px">Atur nilai ke:</div><div class="spin" style="display:flex;align-items:stretch;width:110px;height:34px;box-sizing:border-box;border:1px solid #ababab;background:#fff;padding:1px"><style>.spin input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}</style><input type="number" min="1" max="9999" class="lv" value="${now[k]}" style="flex:1;width:0;min-width:0;height:auto;border:0;border-radius:0;background:transparent;outline:none;box-shadow:none;padding:0 6px;appearance:textfield;-moz-appearance:textfield"><span style="display:flex;flex-direction:column;flex:none">${step(1,'▲','Naikkan')}${step(-1,'▼','Turunkan')}</span></div><div class="pvn"></div>`,()=>{
+      const c=q('[value=lanjut]').checked,v=val();
       lsStep(()=>{
-        const l=rootOf(li),k=depthOf(li);if(!l.dataset.ls)l.dataset.ls=JSON.stringify(specOf(l));l.querySelectorAll('ul,ol').forEach(x=>x.style.listStyleType='');l.style.listStyleType='';
-        let v=Math.max(1,Math.min(9999,+d.querySelector('.lv').value||1));
-        if(d.querySelector('.lcont').checked){
-          const all=[...page.querySelectorAll('ul,ol')].filter(x=>!x.parentElement.closest('ul,ol')),prev=all.slice(0,all.indexOf(l)).reverse().find(x=>x.tagName===l.tagName);
-          if(prev){let c=[];window.WordList.items(prev,(x,dp)=>{c[dp]=x.dataset.start?+x.dataset.start:(c[dp]??0)+1;c.length=dp+1;});v=(c[k]??0)+1;}
-        }
-        li.dataset.start=v;
+        if(!l.dataset.ls)l.dataset.ls=JSON.stringify(spec);l.querySelectorAll('ul,ol').forEach(x=>x.style.listStyleType='');l.style.listStyleType='';
+        if(c){
+          if(!first&&old[1]!==null)li.removeAttribute('data-start');   /* sambung lagi ke butir di atasnya */
+          else{l.dataset.cont='any';W.items(l,y=>y.removeAttribute('data-start'));}
+          if(q('.adv').checked&&v>lanjut)li.dataset.start=v;
+        }else{if(first)l.removeAttribute('data-cont');li.dataset.start=v;}
       });});
+    const q=x=>d.querySelector(x),lv=q('.lv'),adc=q('.adv');
+    const val=()=>Math.max(1,Math.min(9999,Math.round(+lv.value)||1));
+    const draw=()=>{
+      const c=q('[value=lanjut]').checked,free=!c||adc.checked;
+      adc.disabled=!c;q('.av').style.opacity=c?'':'.45';
+      lv.disabled=!free;q('.spin').style.background=free?'#fff':'#f4f4f4';d.querySelectorAll('[data-step]').forEach(x=>x.disabled=!free);
+      if(!free)lv.value=lanjut;else if(c&&val()<lanjut)lv.value=lanjut;
+      lv.min=c?lanjut:1;preview();
+    };
+    const preview=()=>{const n=[...now];n[k]=val();q('.pvn').textContent='Pratinjau: '+W.marker(spec,k,n);};
+    d.addEventListener('change',draw);
+    lv.addEventListener('input',preview);
+    d.addEventListener('click',e=>{const t=e.target.closest('[data-step]');if(!t)return;lv.value=Math.max(+lv.min,Math.min(9999,val()+ +t.dataset.step));preview();});
+    d.querySelectorAll('.dbt button').forEach(x=>x.style.flex='1');   /* urutan tombol: aturan okbatal.js */
+    draw();
   }
   function lsMenu(kind){
     const btn=curAnchor;
@@ -2744,8 +2891,12 @@ function mount(root,opts={}){
       return tile(rows,fn,w,h,!!cur&&JSON.stringify(cur)===JSON.stringify(spec),name);};
     const gal=(n,w,c)=>`<div style="display:grid;grid-template-columns:repeat(${n},${w}px);gap:8px;padding:8px">${c.join('')}</div>`;
     const head=t=>`<div style="background:#f0f0f0;font-weight:700;padding:5px 8px">${t}</div>`;
-    const item=(t,fn,ok=true)=>ok?`<div class="mi" ${add(fn)}><span>${t}</span></div>`:`<div class="mi" style="opacity:.4;pointer-events:none"><span>${t}</span></div>`;
-    const levels=li?`<div class="mi" data-lv="1"><span>Ubah Level Daftar</span><b style="margin-left:auto;font-size:9px">▶</b></div>`:item('Ubah Level Daftar',null,false);
+    /* kolom ikon seperti menu Word: baris tanpa ikon tetap sejajar */
+    const ik=(d='')=>`<i style="display:inline-flex;width:22px;height:22px;flex:none;margin-right:10px">${d&&`<svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="#555" stroke-width="1.4" aria-hidden="true">${d}</svg>`}</i>`;
+    const IK_LV=ik('<path d="M10 4.5h8M10 8.5h8M10 12.5h8M2 16.5h16"/><path d="M1.5 8.5h6M4 6 1.5 8.5 4 11M5 6l2.5 2.5L5 11" stroke="#2b579a"/>');
+    const IK_NV=ik('<path d="M3 3l1.5-1v5M2.5 12.5c.3-1.6 3-1.6 3 0 0 1-3 2.500-3 4h3.200" stroke-width="1.2"/><path d="M8 4.5h10M8 14.5h2"/><path d="m10.500 15.500.7-2.800 5.800-5.800 2.100 2.100-5.800 5.800z" stroke="#2b579a"/>');
+    const item=(t,fn,ok=true,ic=ik())=>ok?`<div class="mi" ${add(fn)}>${ic}<span>${t}</span></div>`:`<div class="mi" style="opacity:.4;pointer-events:none">${ic}<span>${t}</span></div>`;
+    const levels=li?`<div class="mi" data-lv="1">${IK_LV}<span>Ubah Level Daftar</span><b style="margin-left:auto;font-size:9px">▶</b></div>`:item('Ubah Level Daftar',null,false,IK_LV);
     let html;
     if(kind==='ul'){
       const all=[...L.BULLETS,...lsSaved('lsbul').filter(c=>!L.BULLETS.includes(c))];
@@ -2753,7 +2904,7 @@ function mount(root,opts={}){
     }else if(kind==='ol'){
       const all=[...L.NUMS.map(([f,s])=>[f,'%1'+s]),...lsSaved('lsnum')];
       html=head('Pustaka Penomoran')+gal(3,82,[none(82,92),...all.map(([f,t])=>tile([1,2,3].map(n=>`<span style="display:flex;align-items:center;margin:4px 0">${esc(t.replace('%1',L.num(f,n)))}${bar}</span>`).join(''),()=>lsApply([[f,t]]),82,92,!!cur&&cur[dp][0]===f&&cur[dp][1]===t.replace('%1','%'+(dp+1))))])+
-        '<hr>'+levels+item('Tentukan Format Nomor Baru…',()=>lsDefine('ol'))+item('Atur Nilai Penomoran…',lsValue,!!li&&cur[dp][0]!=='bullet');
+        '<hr>'+levels+item('Tentukan Format Nomor Baru…',()=>lsDefine('ol'))+item('Atur Nilai Penomoran…',lsValue,!!li&&cur[dp][0]!=='bullet',IK_NV);
     }else{
       const names=['1) a) i)','1. 1.1. 1.1.1.','Poin ❖ ➢ ■','Article / Section','1 1.1 1.1.1','I. A. 1.','Chapter'],mine=lsSaved('lsstyle').filter(x=>L.parse(JSON.stringify(x.s)));
       html=(cur?head('Daftar Saat Ini')+gal(3,94,[lines(cur,94,94,()=>{},'Daftar saat ini')]):'')+
@@ -2771,7 +2922,27 @@ function mount(root,opts={}){
       const t=e.target.closest('[data-ls]');if(t){closeWP();acts2[+t.dataset.ls]();}});
     if(wp)wp._o=btn;
   }
+  /* header/footer yang sedang diedit: perintah paragraf bekerja di situ, bukan di badan dokumen */
+  let lastHF=null;
+  document.addEventListener('selectionchange',()=>{const n=getSelection().anchorNode,e=n&&(n.nodeType===1?n:n.parentElement);if(!e)return;const h=e.closest('.hf');if(h&&root.contains(h))lastHF=h;else if(page.contains(e))lastHF=null;});
+  const hfEl=()=>lastHF&&lastHF.isConnected?lastHF:null;
+  page.addEventListener('input',()=>{const h=hfEl();if(h)h.dispatchEvent(new Event('input',{bubbles:true}));});
+  const HFB='p,h1,h2,h3,li,blockquote,div';
+  function hfBlocks(h){
+    const s=getSelection();if(!s.rangeCount||!h.contains(s.anchorNode))return[];
+    const el=()=>{const n=s.anchorNode,e=(n.nodeType===1?n:n.parentElement).closest(HFB);return e&&e!==h&&h.contains(e)?e:null;};
+    if(!el()&&!h.querySelector(HFB))document.execCommand('formatBlock',false,'div');
+    const bl=[...h.querySelectorAll(HFB)].filter(x=>!x.querySelector(HFB)&&s.containsNode(x,true));
+    return bl.length?bl:el()?[el()]:[];
+  }
+  /* gaya hanya punya CSS untuk badan dokumen, jadi di header/footer tampilannya ditulis langsung ke elemen */
+  function hfSkin(el,tag,cls){
+    const x=document.createElement(tag);x.className=cls;x.textContent='x';page.appendChild(x);const c=getComputedStyle(x),inline=tag==='span';
+    for(const k of ['fontFamily','fontSize','fontWeight','fontStyle','color','textTransform','letterSpacing',...(inline?[]:['textAlign','marginTop','marginBottom','marginLeft','marginRight','borderTop','borderBottom','paddingTop','paddingBottom'])])el.style[k]=c[k];
+    x.remove();
+  }
   function blocks(){
+    if(!marked().length){focus();const h=hfEl();if(h)return hfBlocks(h);}
     const cs=marked();
     if(cs.length)return cs.flatMap(c=>{const b=[...c.querySelectorAll('p,h1,h2,h3,li,blockquote')];return b.length?b:[c];});
     focus();const s=getSelection();if(!s.rangeCount)return[];
@@ -2883,11 +3054,11 @@ function mount(root,opts={}){
   }
   function firstVisible(){const top=$('.desk').getBoundingClientRect().top;return Math.max(0,readable().findIndex(el=>el.getBoundingClientRect().bottom>top+4));}
   function skip(d){const n=readable().length;if(!n)return;const i=Math.max(0,Math.min(n-1,(ttsAt||firstVisible())+d));if(ttsOn)speakFrom(i);else{ttsAt=i;ttsMark(readable()[i]);}}
-  function applyMode(edit){page.contentEditable=edit?'true':'false';$('.wd').classList.toggle('reading',!edit);$$('.status [data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='edit')===edit));$$('.b[data-a="read"]').forEach(b=>b.classList.toggle('on',!edit));}
+  function applyMode(edit){page.contentEditable=edit?'true':'false';$('.wd').classList.toggle('reading',!edit);$$('.status [data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='edit')===edit));$$('.b[data-a="read"]').forEach(b=>b.classList.toggle('on',!edit));hist.refresh();}
   function setZoom(v){zoom=v;sheet.style.zoom=ruler.style.zoom=v/100;$('.zr').value=v;$('.zv').textContent=v+'%';place();}
 
   /* berkas */
-  const setContent=h=>{docId=Date.now();page.innerHTML=(h&&window.WordClean(h))||'<p><br></p>';dtRefresh(page);pick(null);stats();};
+  const setContent=h=>{window.Restrict&&window.Restrict.reset();docId=Date.now();page.innerHTML=(h&&window.WordClean(h))||'<p><br></p>';dtRefresh(page);pick(null);stats();};
   function openFile(file){return Loader.run(file.name,'word',()=>openRaw(file));}
   async function openRaw(file){
     const ext=file.name.split('.').pop().toLowerCase();
@@ -2926,6 +3097,7 @@ function mount(root,opts={}){
         if(lost.length){setName(OfficeNative.copyName(file.name,'docx'));toast('Disimpan sebagai salinan agar asli aman. Belum didukung: '+lost.join(', '));}
       }
     }catch(e){setName(OfficeNative.copyName(file.name,'docx'));Loader.fail(e.message);}
+    hist.reset();
   }
   /* ===== penanda perubahan, konfirmasi, draf otomatis ===== */
   let saved=null,dirty=false,pending=null,timer=0,off=true,queue=Promise.resolve();   /* off: draf belum boleh ditulis */
@@ -2971,7 +3143,7 @@ function mount(root,opts={}){
     if(!d)return go();
     Loader.hide();ask(`Ada draf belum disimpan:\n${d.name}\n${new Date(d.at).toLocaleString('id-ID')}`,[
       ['Buang draf',()=>{draft('readwrite',s=>s.delete(DK));go();}],
-      ['Pulihkan',async()=>{await lib('clean',()=>window.WordClean);setName(d.name);hdr=WordClean(d.hdr);ftr=WordClean(d.ftr);Object.assign(cfg,d.cfg);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=WordClean(cfg.hf[k]);paper.style.background=d.bg;setContent(d.html);apply();saved='';off=false;check();}]],'Pulihkan draf?');
+      ['Pulihkan',async()=>{await lib('clean',()=>window.WordClean);setName(d.name);hdr=WordClean(d.hdr);ftr=WordClean(d.ftr);Object.assign(cfg,d.cfg);for(const k of ['h1','f1','h2','f2'])if(cfg.hf&&cfg.hf[k])cfg.hf[k]=WordClean(cfg.hf[k]);paper.style.background=d.bg;setContent(d.html);apply();saved='';off=false;check();hist.reset();}]],'Pulihkan draf?');
   }
   const alive=()=>{if(root.isConnected)return true;check();off=true;
     removeEventListener('office:done',gDone);removeEventListener('pagehide',flush);removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',flush);mo.disconnect();return false;};
@@ -3072,10 +3244,11 @@ function mount(root,opts={}){
 /* ===== Paginasi: tiap halaman terpisah, ukuran sama ===== */
 const tRows=t=>[...t.rows].filter(r=>!r.classList.contains('pgap'));
 let PG_GAP=16;let pgCount=1,paging=false,pgT=0;let vmode='print';
-const cleanHTML=()=>{const c=page.cloneNode(true);c.querySelectorAll('.pgap').forEach(x=>x.remove());c.querySelectorAll('.msel').forEach(x=>x.classList.remove('msel'));c.querySelectorAll('.kon').forEach(x=>x.classList.remove('kon'));
+const cleanHTML=()=>cleanClone().innerHTML;
+const cleanClone=()=>{const c=page.cloneNode(true);c.querySelectorAll('.pgap').forEach(x=>x.remove());c.querySelectorAll('.msel').forEach(x=>x.classList.remove('msel'));c.querySelectorAll('.kon').forEach(x=>x.classList.remove('kon'));
   /* lebar tab dan garis Batang dihitung ulang saat ditampilkan, tidak disimpan */
   c.querySelectorAll('.wtab').forEach(x=>{x.removeAttribute('style');x.removeAttribute('data-l');});c.querySelectorAll('[data-bar]').forEach(x=>{x.removeAttribute('data-bar');x.style.backgroundImage=x.style.backgroundSize=x.style.backgroundPosition=x.style.backgroundRepeat='';});
-  return c.innerHTML;};
+  return c;};
 function sched(){clearTimeout(pgT);pgT=setTimeout(()=>{paginate();if(page.querySelector('sup.fn,sup.en'))fnRenum();},120);}
 function paginate(){
   if(!root.isConnected)return;
@@ -3182,7 +3355,7 @@ const hfPut=(t,v,html)=>{if(v)cfg.hf[t+v]=html;else if(t==='h')hdr=html;else ftr
 const pnRoman=n=>{let r='';for(const[v,c]of[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){r+=c;n-=v;}return r;};
 const pnHTML=(html,k,n)=>{const t=document.createElement('div');t.innerHTML=html;t.querySelectorAll('.pn').forEach(x=>x.textContent=x.classList.contains('rm')?pnRoman(k+1):k+1);t.querySelectorAll('.pt').forEach(x=>x.textContent=n);return t.innerHTML;};
 /* ===== Ubah Gaya: preset per gaya, ikut tersimpan di .docx ===== */
-let fnSimbol;
+let fnSimbol,fnDaftar;
 function styMod(){
   const PART='word/alethra-styles.json',wd=$('.wd')||$('.paper').closest('.wd');let M={};
   /* properti gaya induk ("Gaya berdasarkan") diwarisi; seen mencegah lingkaran */
@@ -3607,14 +3780,14 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
     const nums=[['decimal','.'],['decimal',')'],['upper-roman','.'],['upper-alpha','.'],['lower-alpha',')'],['lower-alpha','.'],['lower-roman','.']].map(([list,lsuf])=>({list,lsuf}));
     const buls=['●','○','■','✚','❖','➢','✓'].map(lbul=>({list:'bullet',lbul}));
     let tab=c.list==='bullet'?1:0,L=[];
-    const d=dlg('Penomoran dan Butir','<div class="mtabs"><button type="button" data-tab="0">Penomoran</button><button type="button" data-tab="1">Butir</button></div><b class="lh"></b><div class="lsg"></div><button type="button" class="def"></button>',()=>{
+    const d=dlg('Penomoran dan Poin','<div class="mtabs"><button type="button" data-tab="0">Penomoran</button><button type="button" data-tab="1">Poin</button></div><b class="lh"></b><div class="lsg"></div><button type="button" class="def"></button>',()=>{
       NK.forEach(k=>delete o[k]);Object.assign(o,c.list?c:{list:''});done();},'OK');
     d.querySelector('.dg').classList.add('mst','sm','nmd','tetap');
     const draw=()=>{const base=tab?buls:nums;L=[{},...base];
       if(c.list&&(c.list==='bullet')===!!tab&&!base.some(x=>lsKey(x)===lsKey(c)))L.push(c);
       d.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',+b.dataset.tab===tab));
-      d.querySelector('.lh').textContent=tab?'Pustaka Butir':'Pustaka Penomoran';
-      d.querySelector('.def').textContent=tab?'Tentukan Butir Baru…':'Tentukan Format Nomor Baru…';
+      d.querySelector('.lh').textContent=tab?'Pustaka Poin':'Pustaka Penomoran';
+      d.querySelector('.def').textContent=tab?'Tentukan Poin Baru…':'Tentukan Format Nomor Baru…';
       d.querySelector('.lsg').className='lsg'+(tab?' b':'');
       d.querySelector('.lsg').innerHTML=L.map((x,n)=>`<button type="button" data-n="${n}" class="${lsKey(x)===lsKey(c)?'on':''}">${!x.list?'Tanpa':tab?`<big style="${esc(mkCss({...x,lsize:0}))}">${lsSample(x,0)}</big>`:lsRows(x)}</button>`).join('');};
     d.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
@@ -3673,7 +3846,7 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
   fnSimbol=symDlg;
   const newBul=(i,o,cur,done)=>{
     let c=cur.list==='bullet'?{...cur}:{list:'bullet',lbul:'●'};
-    const d=dlg('Tentukan Butir Baru',`<div class="pr2"><button type="button" class="sym">Simbol…</button><button type="button" class="pic">Gambar…</button><button type="button" class="mkf">Font…</button></div><input type="file" accept="image/*" hidden>${alSel(c)}${pvBox}`,()=>done(c),'OK');
+    const d=dlg('Tentukan Poin Baru',`<div class="pr2"><button type="button" class="sym">Simbol…</button><button type="button" class="pic">Gambar…</button><button type="button" class="mkf">Font…</button></div><input type="file" accept="image/*" hidden>${alSel(c)}${pvBox}`,()=>done(c),'OK');
     d.querySelector('.dg').classList.add('mst','sm','nmd','tetap');
     const q=s=>d.querySelector(s),draw=()=>q('.lpv').innerHTML=lsRows(c);
     d.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
@@ -3721,6 +3894,7 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
       draw();});
     draw();
   };
+  fnDaftar={newBul,newNum,mkFont,mkCss};
   const modify=i=>{const o={...M[i]},fonts=[['','(bawaan)'],...FONTS.map(f=>[f,f])];
     const all=STY.map((x,j)=>[j,x[0]]);
     const d=dlg('Ubah Gaya',`${F('name','Nama','text',o.name||STY[i][0])}<label>Tipe gaya<input type="text" disabled style="width:100%;box-sizing:border-box" value="${STY[i][1]==='i'?'Karakter':'Paragraf'}"></label>${F('base','Gaya berdasarkan','',o.base,[['','(tanpa gaya)'],...all.filter(x=>x[0]!==i)])}${F('next','<span>Gaya paragraf<br>berikutnya</span>','',o.next,[['','(bawaan)'],...STY.map((x,j)=>[j,x[0]])])}
@@ -3945,6 +4119,8 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
     pickFont(seed,done){const o={...seed},old=css(seed,true).split(';');fontDlg(0,o,()=>done(css(o,true).split(';').filter(x=>x&&!old.includes(x)).join(';')));},
     normal(){const o={...M[0]};fontDlg(0,o,()=>{M[0]=o;paint();});},
     classes(){const r={};for(const i in M)if(WID[i]&&STY[i][2])r[STY[i][2]]=WID[i][0];return r;},
+    snap(){return JSON.stringify({M,p:getP()});},
+    restore(x){if(x===this.snap())return;const v=JSON.parse(x);M=v.M;setP(v.p);paint();},
     reset(){M=structuredClone(store.get('stytpl',{}));setP(null);paint();},
     async load(buf){const z=await window.JSZip.loadAsync(buf),f=z.file(PART);const{_p,...rest}=f?JSON.parse(await f.async('string')):{};M=rest;
       /* buang karakter yang bisa keluar dari aturan CSS */
@@ -4924,16 +5100,17 @@ const xrPilihan=j=>({num:['page','pnum','pno','pfull','ptext','ab'],h:['htext','
   fn:['fnum','page','ab','ffmt'],en:['enum','page','ab','efmt']})[j]||['cfull','clab','ctext','page','ab'];
 /* nomor tiap butir daftar bernomor: rantai penanda dari tingkat teratas sampai butir itu */
 function xrNomor(){
-  const W=window.WordList,map=new Map();
+  const W=window.WordList,map=new Map(),c=W.carry();
   page.querySelectorAll('ol,ul').forEach(l=>{
     if(l.parentElement.closest('ol,ul'))return;
-    const spec=(l.dataset.ls&&W.parse(l.dataset.ls))||W.BASE[l.tagName.toLowerCase()],count=[],chain=[];
+    const spec=(l.dataset.ls&&W.parse(l.dataset.ls))||W.BASE[l.tagName.toLowerCase()],count=c.from(l),chain=[];
     W.items(l,(li,d)=>{
       count[d]=li.dataset.start?+li.dataset.start:(count[d]??((d===0&&l.start)||1)-1)+1;count.length=d+1;
       const teks=spec[d][0]==='bullet'?'':W.marker(spec,d,count);
       chain[d]={teks,list:li.parentElement,legal:(spec[d][1].match(/%/g)||[]).length>d};chain.length=d+1;
       if(teks)map.set(li,chain.slice());
     });
+    c.to(l,count);
   });
   return map;
 }
@@ -5518,14 +5695,14 @@ function bib(){
   function sortDlg(){
     focus();const s=getSelection();if(!s.rangeCount)return toast('Letakkan kursor di dokumen dulu');
     let n=s.anchorNode;n=n.nodeType===3?n.parentElement:n;
-    const cell=n.closest('td,th'),tb=cell&&page.contains(cell)?cell.closest('table'):null;
+    const cell=n.closest('td,th'),tb=cell&&(hfEl()||page).contains(cell)?cell.closest('table'):null;
     let items;
     if(tb){
       if(allCells(tb).some(c=>c.rowSpan>1))return toast('Tidak bisa mengurutkan sel gabungan');
       items=tRows(tb);
     }else{
       let bl=blocks();
-      if(s.isCollapsed&&bl[0]){const p=bl[0].parentNode;bl=[...p.children].filter(e=>e.matches('p,h1,h2,h3,li,blockquote')&&!e.classList.contains('pgap'));}
+      if(s.isCollapsed&&bl[0]){const p=bl[0].parentNode;bl=[...p.children].filter(e=>e.matches(hfEl()?HFB:'p,h1,h2,h3,li,blockquote')&&!e.classList.contains('pgap'));}
       items=bl.filter(b=>b.parentNode===bl[0].parentNode&&b.textContent.replace(/\u200b/g,'').trim());
     }
     if(items.length<2)return toast('Minimal 2 baris untuk diurutkan');
@@ -5604,8 +5781,8 @@ function bib(){
   function shadeCells(){
     focus();const marked=[...page.querySelectorAll('.csel')];if(marked.length)return marked;
     const s=getSelection();if(!s.rangeCount)return[];
-    let c=[...page.querySelectorAll('td,th')].filter(x=>s.containsNode(x,true)&&!x.querySelector('table'));
-    if(!c.length){let n=s.anchorNode;n=n.nodeType===3?n.parentElement:n;const x=n.closest('td,th');if(x&&page.contains(x))c=[x];}
+    let c=[...(hfEl()||page).querySelectorAll('td,th')].filter(x=>s.containsNode(x,true)&&!x.querySelector('table'));
+    if(!c.length){let n=s.anchorNode;n=n.nodeType===3?n.parentElement:n;const x=n.closest('td,th');if(x&&(hfEl()||page).contains(x))c=[x];}
     return c;
   }
   function shadeMenu(){
@@ -5648,7 +5825,8 @@ function bib(){
     asian:asianMenu,pshade:shadeMenu,
     psort(){sortDlg();},
     pdist(){each(b=>{b.style.textAlign='justify';b.style.textAlignLast='justify';});},
-    lsp(){const has=k=>{const b=blocks()[0];return b&&parseFloat(getComputedStyle(b)[k])>0;},sp=(k,l)=>{const on=has(k);return[(on?'Hapus':'Tambah')+' Spasi '+l+' Paragraf',()=>each(b=>b.style[k]=on?'0pt':'12pt')];};
+    lsp(){if(stx||txAble(selObj)){if(!stx)txOpen(selObj,true);return menuOf(['1','1.15','1.5','2','2.5','3'].map(v=>[v.replace('.',','),()=>txEach(x=>{x.dataset.lh=v;x.style.lineHeight=1.2*v;})]));}
+      const has=k=>{const b=blocks()[0];return b&&parseFloat(getComputedStyle(b)[k])>0;},sp=(k,l)=>{const on=has(k);return[(on?'Hapus':'Tambah')+' Spasi '+l+' Paragraf',()=>each(b=>b.style[k]=on?'0pt':'12pt')];};
       menuOf([...['1','1.15','1.5','2','2.5','3'].map(v=>[(v.includes('.')?v:v+'.0').replace('.',','),()=>each(b=>b.style.lineHeight=v)]),[...sp('marginTop','Sebelum'),'',1],sp('marginBottom','Sesudah')]);}
   };
   const acts={
@@ -5736,24 +5914,24 @@ function bib(){
       show(['p','l','g'].includes(tab)?tab:'m');pv();grd();
     },
     fontdlg(){
-      const g=getSelection();if(!g.rangeCount||g.isCollapsed||!page.contains(g.anchorNode))return toast('Blok teksnya dulu');
+      const g=getSelection();const zone=hfEl()||page;if(!g.rangeCount||g.isCollapsed||!zone.contains(g.anchorNode))return toast('Blok teksnya dulu');
       const r=g.getRangeAt(0).cloneRange(),el=r.startContainer.nodeType===3?r.startContainer.parentElement:r.startContainer,c=getComputedStyle(el);
       STYX.pickFont({font:c.fontFamily.split(',')[0].replace(/["']/g,''),size:Math.round(parseFloat(c.fontSize)*1.5)/2,b:+c.fontWeight>=600,i:c.fontStyle==='italic',
         color:'#'+c.color.match(/\d+/g).slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('')},st=>{
-        if(!st)return;page.focus({preventScroll:true});g.removeAllRanges();g.addRange(r);
+        if(!st)return;zone.focus({preventScroll:true});g.removeAllRanges();g.addRange(r);
         document.execCommand('styleWithCSS',false,false);exec('fontName','pilihfont');
-        page.querySelectorAll('font[face=pilihfont]').forEach(f=>{const x=document.createElement('span');x.style.cssText=st.replace(/&quot;/g,'"');x.append(...f.childNodes);f.replaceWith(x);});
+        zone.querySelectorAll('font[face=pilihfont]').forEach(f=>{const x=document.createElement('span');x.style.cssText=st.replace(/&quot;/g,'"');x.append(...f.childNodes);f.replaceWith(x);});
         pdirty();});
     },
     pardlg(){
       const bl=blocks();if(!bl.length)return toast('Letakkan kursor di paragraf dulu');
-      const top=()=>{let b=bl[0];while(b.parentElement!==page)b=b.parentElement;return b;};
+      const top=()=>{let b=bl[0];while(b.parentElement!==(hfEl()||page))b=b.parentElement;return b;};
       const prevPb=()=>{let p=top().previousElementSibling;while(p&&p.classList.contains('pgap'))p=p.previousElementSibling;return p&&p.classList.contains('pb')&&!p.dataset.sec?p:null;};
       const val=WordPara.values(bl[0],D.lh||1.08);val.tabs=val.tabs||STYX.tabsOf(bl[0]);val.brk=!!prevPb();
       WordPara.paraDlg({dlg,values:val,options:()=>optionsDlg('typo'),
         ok:n=>{if(!Object.keys(n).length)return;
           WordPara.apply(bl.filter(b=>b.isConnected),n);
-          if('brk'in n&&n.brk!==!!prevPb()){if(n.brk&&top().previousElementSibling){const d=document.createElement('div');d.className='pb';d.style.pageBreakAfter='always';d.contentEditable='false';top().before(d);}else if(!n.brk&&prevPb())prevPb().remove();}
+          if(!hfEl()&&'brk'in n&&n.brk!==!!prevPb()){if(n.brk&&top().previousElementSibling){const d=document.createElement('div');d.className='pb';d.style.pageBreakAfter='always';d.contentEditable='false';top().before(d);}else if(!n.brk&&prevPb())prevPb().remove();}
           pdirty();syncNums();},
         setDefault:n=>STYX.paraDefault(n)});
     },
@@ -5764,7 +5942,7 @@ function bib(){
     eqalign(){eqLoad().then(c=>c.align()).catch(eqFail);},
     new(){guard(newDoc);},
     open(){guard(()=>fin.click());},save:saveDocx,print(){dtRefresh(page);pick(null);if(eqc)eqc.hide();printDoc();},home(){guard(()=>{stopSpeech();off=true;if(!sopt().keep)draft('readwrite',s=>s.delete(DK));opts.onHome&&opts.onHome();});},
-    async paste(){const d=await readClip();if(d)pasteNow(d,modeFor(d));},
+    async paste(){const d=await readClip();if(!d)return;if(stx){focus();document.execCommand('insertText',false,d.text||'');return txRead();}pasteNow(d,modeFor(d));},
     options(){optionsDlg();},
     async pastemenu(){
       const anchor=curAnchor;window.kbHide&&window.kbHide();const d=await readClip();if(!d)return;
@@ -5775,7 +5953,7 @@ function bib(){
         e=>{const x=e.target.closest('[data-b]');if(!x)return;closeWP();const m=x.dataset.b;
           if(m==='special')pasteSpecial(d);else if(m==='setdef')optionsDlg();else pasteNow(d,m);});
     },
-    cut(){clip(true);},copy(){clip(false);},
+    cut(){if(stx){focus();document.execCommand('cut');return txRead();}clip(true);},copy(){if(stx){focus();document.execCommand('copy');return;}clip(false);},
     painter(){if(painting){painterOff();toast('Kuas format dibatalkan');return;}const an=getSelection().anchorNode,fe=an&&page.contains(an)&&(an.nodeType===3?an.parentElement:an).closest('.tfx');painting={fx:fe&&window.WordFx?fxData(fe):null,bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline'),
       font:(document.queryCommandValue('fontName')||'Calibri').replace(/["']/g,''),size:curSize(),color:document.queryCommandValue('foreColor')};painterOn();},
     grow(){const n=SIZES.find(s=>s>curSize());if(n)setSize(n);},
@@ -5805,15 +5983,23 @@ function bib(){
         const d=dlgTetap('Terapkan Gaya',`<select size="10">${all.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select>`,()=>{const k=d.querySelector('select').value;if(!k)return false;k[0]==='s'?acts.style(+k.slice(1)):acts.mystyle(own[+k.slice(1)]);},'Terapkan');
       });},
     mystyle(s){focus();blocks().forEach(b=>{b.className='';b.style.cssText+=';'+s.css;b.querySelectorAll('span,font').forEach(x=>['fontFamily','fontSize','color','fontWeight','fontStyle'].forEach(p=>x.style[p]=''));});page.dispatchEvent(new Event('input',{bubbles:true}));},
-    style(i){const[,k,c]=STY[i];focus();
-      if(k==='i'){const t=getSelection().toString();if(!t)return toast('Blok teks dulu untuk gaya ini');exec('insertHTML',`<span class="${c}">${esc(t)}</span>`);return;}
-      exec('formatBlock',k==='p'?'P':k.toUpperCase());blocks().forEach(b=>{b.className=c;
+    style(i){const[,k,c]=STY[i];
+      if(!stx&&txAble(selObj))txOpen(selObj,true);
+      if(stx)return txEach(x=>{const pr=document.createElement(k==='i'?'span':k);pr.className=c;pr.textContent='x';page.appendChild(pr);const cs=getComputedStyle(pr);
+        x.querySelectorAll('span,font').forEach(n=>n.removeAttribute('style'));
+        for(const q of ['fontFamily','fontSize','fontWeight','fontStyle','color'])x.style[q]=cs[q];
+        if(k!=='i'){const sb=parseFloat(cs.marginTop)||0,sa=parseFloat(cs.marginBottom)||0,lh=Math.round((parseFloat(cs.lineHeight)/parseFloat(cs.fontSize)/1.2||1)*100)/100;
+          x.style.marginTop=sb+'px';x.style.marginBottom=sa+'px';x.style.lineHeight=1.2*lh;x.dataset.sb=sb;x.dataset.sa=sa;x.dataset.lh=lh;}
+        pr.remove();});
+      focus();
+      if(k==='i'){const t=getSelection().toString();if(!t)return toast('Blok teks dulu untuk gaya ini');exec('insertHTML',`<span class="${c}">${esc(t)}</span>`);const h=hfEl();if(h){h.querySelectorAll('span.'+c.trim().split(' ')[0]).forEach(x=>hfSkin(x,'span',c));pdirty();}return;}
+      exec('formatBlock',k==='p'?'P':k.toUpperCase());const h=hfEl();blocks().forEach(b=>{b.className=c;
         /* seperti Word: format langsung yang menutupi >50% paragraf dilepas agar gaya terlihat */
         const half=b.textContent.length/2;
         [b,...b.querySelectorAll('span,font,li')].forEach(el=>{if(el.textContent.length<=half||/(^| )(dt|eq)( |$)/.test(el.className))return;
           ['font-size','font-family','color','line-height'].forEach(p=>el.style.removeProperty(p));
           if(el.tagName==='FONT')['size','face','color'].forEach(a=>el.removeAttribute(a));
-          if(!el.getAttribute('style'))el.removeAttribute('style');});});},
+          if(!el.getAttribute('style'))el.removeAttribute('style');});if(h)hfSkin(b,k==='p'?'p':k,c);});if(h)pdirty();},
     find:showFind,replace:showFind,fnext:findNext,fclose(){fd.hidden=true;clearFind();},
     frep(){if(found&&page.contains(found.startContainer)){focus();selectFound();}const s=getSelection();if(s.toString().toLowerCase()===f1.value.toLowerCase()&&page.contains(s.anchorNode)){focus();document.execCommand('insertText',false,f2.value);}findNext();},
     frall(){replaceAll();clearFind();showCount();},
@@ -5870,6 +6056,8 @@ function bib(){
     },
     tedit(){
       if(!textOk())return;
+      if(selObj.dataset.canvas)return toast('Pilih bentuk di dalam kanvas untuk mengetik');
+      return txOpen(selObj,false);
       const o=selObj,d=dlgTetap('Teks dalam bentuk','<textarea rows="4" style="width:100%;box-sizing:border-box"></textarea><label>Ukuran huruf (px) <input type="number" min="6" max="96" style="width:64px"></label>',()=>{
         const t=d.querySelector('textarea').value.replace(/\s+$/,'');shapeSet(o,{txt:t,ts:Math.min(96,Math.max(6,+d.querySelector('input').value||14))});watchSize(o);shapeDone();return true;},'Simpan');
       d.querySelector('textarea').value=o.dataset.txt||'';d.querySelector('input').value=o.dataset.ts||14;
@@ -6653,6 +6841,8 @@ function bib(){
   function tcPeople(){const A=[...new Set([...page.querySelectorAll('.tc,.kmt')].map(x=>x.dataset.a))];
     tcMenuOpen([['Semua Peninjau',()=>{tcOff.clear();tcPaint();},!tcOff.size],...A.map(n=>[esc(n),()=>{tcOff.has(n)?tcOff.delete(n):tcOff.add(n);tcPaint();},!tcOff.has(n)])]);}
   Object.assign(acts,{
+    restrict(){window.Restrict.open({wd:$('.wd'),page,dlg,toast,styles:STY.map(x=>x[0]),track(on){tcLock=on?'\u0000kunci':null;tcSet(on);},
+      menu(btn,items){openWP(btn,items.map((x,i)=>`<div class="mi" data-i="${i}"><span>${x[0]}</span></div>`).join(''),e=>{const t=e.target.closest('[data-i]');if(t){closeWP();items[+t.dataset.i][1]();}});}});},
     tcmenu(){tcMenuOpen([['Lacak Perubahan',tcToggle,tcOn,false,RVI.track],[tcLock===null?'Kunci Pelacakan':'Buka Kunci Pelacakan',tcLockDlg,tcLock!==null,false,RVI.lock]]);},
     tcview(){tcMenuOpen(['Markup Sederhana','Semua Markup','Tanpa Markup','Asli'].map(n=>[n,()=>tcView(n),n===tcMode]));},
     tcshow(){tcMenuOpen([['Komentar',()=>{tcHide.cm=!tcHide.cm;tcPaint();},!tcHide.cm],['Tinta',null,true,true],
@@ -6759,7 +6949,7 @@ function bib(){
         n.w=Math.min(12,Math.max(4,+n.w||TC_DEF.w));store.set('tcadv',n);tcStyle();tcPaint();});
     d.querySelector('.dg').classList.add('tcx');d.querySelector('.dg').style.cssText+=';width:min(620px,96vw);max-width:96vw';
   }
-  function newDoc(){setName('Dokumen1.docx');mac.forgetUntitled();hdr=ftr='';cfg.hf={};cfg.typo=null;cfg.hyph=null;hyphApply();Object.assign(cfg,{va:'',sect:'',grid:'n',hfd:null,lnum:null,note:null,cols:1,gap:null,sep:false,colf:null});Object.assign(cfg,store.get('pgdef',{}));setSel('cols',colKey());acts.ln('');setSel('ln','');setContent('');apply();STYX.reset();mark();focus();}
+  function newDoc(){setName('Dokumen1.docx');mac.forgetUntitled();hdr=ftr='';cfg.hf={};cfg.typo=null;cfg.hyph=null;hyphApply();Object.assign(cfg,{va:'',sect:'',grid:'n',hfd:null,lnum:null,note:null,cols:1,gap:null,sep:false,colf:null});Object.assign(cfg,store.get('pgdef',{}));setSel('cols',colKey());acts.ln('');setSel('ln','');setContent('');apply();STYX.reset();mark();focus();hist.reset();}
   /* ===== Tinjau > Bandingkan / Gabungkan: membandingkan teks per paragraf, hasil di dokumen baru ===== */
   acts.ln=v=>sels.ln(v); /* dipakai Dokumen Baru dan saat membuka berkas */
   function tcTeks(html){
@@ -7483,14 +7673,33 @@ function bib(){
       multi.clear();multiOn=false;shapeDone();});};
   /* seperti Word: tombol yang tidak berlaku untuk objek terpilih jadi abu-abu */
   /* di luar tab objek: gambar/bentuk/bagan terpilih -> perintah teks mati; teks diedit -> perintah atur objek mati */
+  /* pustaka poin/penomoran/bertingkat untuk teks bentuk */
+  for(const[act,keys]of[['lsul',['b•','b○','b▪','b◆','b➢','b✓']],['lsol',['n1.','n1)','nI.','nA.','na)','ni.']],['lsml',['m1','m2','mb']]]){
+    const asli=acts[act];
+    acts[act]=v=>{if(!stx&&!txAble(selObj))return asli(v);if(!stx)txOpen(selObj,true);
+      const set=k=>()=>txEach(x=>{if(k){x.dataset.k=k;x.dataset.l=k[0]==='b'||k==='mb'?'b':'n';}else{delete x.dataset.k;delete x.dataset.l;}});
+      menuOf([['Tidak ada',set('')],...keys.map(k=>{const a={k,l:'n'},ex=[0,1,2].map(lv=>{const[f,t]=txLvl(a,lv);return f==='bullet'?t:t.replace(/%\d/g,txNum(1,f));});return[act==='lsml'?ex.join('  '):ex[0],set(k)];})]);};
+  }
   const NA_TEXT=('font size color hilite grow shrink case removeFormat phonetic cbdr bold italic underline strikeThrough subscript superscript txfx cshd enclose painter '+
       'insertUnorderedList lsul insertOrderedList lsol lsml asian psort style stynav stymore dropcap footnote endnote cite markxe markta').split(' '),
     NA_PARA='outdent indent justifyLeft justifyCenter justifyRight justifyFull pdist lsp pshade pbord indl indr spb spa keepnext brkbefore ctxsp pardlg'.split(' '),
     NA_OBJ='pos wrap fwd bwd algn rot'.split(' ');
+  /* konteks kursor, seperti Word: header/footer, persamaan, atau mode baca punya daftar perintah sendiri */
+  const HF_NA=new Set(('cover blankpage pagebreak cols brk ln tocmenu tocup footnote endnote nextfn shownotes bib tof capup markxe idx idxup markta toa toaup '+
+    'comment dropcap').split(' ')),
+    EQ_NA=new Set(('cover blankpage pagebreak table image shapes smartart chart video textbox wordart dropcap signline date object quick footnote endnote cite bib caption markxe markta '+
+    'style stynav stymore insertUnorderedList lsul insertOrderedList lsol lsml psort txfx phonetic enclose asian').split(' ')),
+    /* mode baca: hanya perintah yang tidak mengubah dokumen */
+    RO_OK=new Set('read edit find copy selectAll zoomdlg zoom zoomd vw spell wordcount rvdefine rvthes save print open new marks cmshow cmprev cmnext tcprev tcnext tcview tcshow tcpane nextfn shownotes winsw vsplit'.split(' '));
+  const TB_OK=new Set('cut copy paste hilite subscript superscript insertUnorderedList insertOrderedList lsp style stynav stymore lsul lsol lsml indent outdent bold italic underline strikeThrough font size color grow shrink removeFormat justifyLeft justifyCenter justifyRight undo redo save print zoomdlg zoom zoomd vw read'.split(' '));
+  const zona=()=>{
+    const s=getSelection(),n=s.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement),hfl=root.querySelector('.hfl');
+    return{hf:!!(e&&hfl.contains(e))||hfl.contains(document.activeElement),eq:!!(e&&root.contains(e)&&e.closest('.eq')),ro:!page.isContentEditable};
+  };
   /* perintah yang saat ini tidak bisa dijalankan (true = abu-abu) */
   const belumBisa=o=>{
     const s=getSelection(),di=s.rangeCount&&page.contains(s.anchorNode);
-    const teks=di?!s.isCollapsed:!!(lastRange&&!lastRange.collapsed&&page.contains(lastRange.startContainer));
+    const teks=di||zona().hf?!s.isCollapsed:!!(lastRange&&!lastRange.collapsed&&page.contains(lastRange.startContainer));
     const pilih=teks||!!o||!!marked().length,ada=q=>!!page.querySelector(q);
     const no={vna:true,cut:!pilih,copy:!pilih,fontdlg:!teks,phonetic:!teks,tocup:!ada('.toc:not([data-manual])'),capup:!ada('.tof')&&!capEls().length,idxup:!ada('.idx'),toaup:!ada('.toa'),
       nextfn:!ada('sup.fn'),shownotes:!ada('.fns,.ens'),tplay:!page.textContent.trim()};
@@ -7499,12 +7708,16 @@ function bib(){
     return no;
   };
   const naMain=o=>{
-    const belum=belumBisa(o);
+    const belum=belumBisa(o),z=zona();
     const img=!!o&&isImg(o),no=new Set([...(img?NA_TEXT:NA_OBJ),...(img&&isFloat(o)?NA_PARA:[])]);
+    /* bentuk berteks: perintah huruf berlaku, baik saat dipilih maupun saat teksnya diedit */
+    const tx=!!stx||(img&&txAble(o));
+    if(tx)'bold italic underline strikeThrough font size color grow shrink removeFormat justifyLeft justifyCenter justifyRight hilite subscript superscript insertUnorderedList insertOrderedList lsp style stynav stymore lsul lsol lsml indent outdent'.split(' ').forEach(k=>{no.delete(k);belum[k]=false;});
     root.querySelectorAll('.ribbon:not(.cx) :is(button[data-a],button[data-dd],[data-cp],input[data-s])').forEach(b=>{
       const full=b.dataset.a||b.dataset.dd||b.dataset.cp||b.dataset.s,k=full.split(':')[0];
       /* tab Tata Letak: seperti Word, Posisi/Bungkus/Maju/Mundur/Grup mati selama tidak ada objek terpilih */
-      const na=no.has(k)||!!belum[k]||(!img&&!!b.closest('[data-pane=layout]')&&['ar:pos','ar:wrap','ar:grp','amenu:f','amenu:b'].includes(full));
+      const ctx=(z.hf&&HF_NA.has(k))||(z.eq&&EQ_NA.has(k))||(z.ro&&!b.closest('.rtools')&&!RO_OK.has(k));
+      const na=(stx&&!TB_OK.has(k))||ctx||no.has(k)||!!belum[k]||(!img&&!!b.closest('[data-pane=layout]')&&['ar:pos','ar:wrap','ar:grp','amenu:f','amenu:b'].includes(full));
       if(na===b.classList.contains('na'))return;   /* hanya sentuh yang berubah, status mati lain tidak ditimpa */
       b.classList.toggle('na',na);if('disabled' in b)b.disabled=na;});
   };
@@ -7533,7 +7746,7 @@ function bib(){
     }
   };
   let avq=0;const availSoon=()=>{if(!avq)avq=requestAnimationFrame(()=>{avq=0;if(root.isConnected)avail();});};
-  for(const ev of ['click','pointerup','keyup','selectionchange','input'])document.addEventListener(ev,availSoon,true);
+  for(const ev of ['click','pointerup','keyup','selectionchange','input','focusin','focusout'])document.addEventListener(ev,availSoon,true);
   availSoon();
   /* seret: depan/belakang langsung pindah, pembungkus dipratinjau lalu ditaruh saat dilepas, sebaris pindah di dalam teks */
   const dragSet=o=>{const m=members(),os=m.includes(o)?m:[o];return os.length>1&&!os.every(isFloat)?null:os;};
@@ -8110,6 +8323,7 @@ function bib(){
   })();
   /* sel yang dituju: sel terseleksi / sel tempat kursor; kosong = kursor di paragraf biasa */
   function bTarget(){
+    if(hfEl())return{t:null,cells:[],els:blocks()};
     focus();const marked=[...page.querySelectorAll('.csel')];if(marked.length)return{t:marked[0].closest('table'),cells:marked};
     const s=getSelection(),r=s.rangeCount&&page.contains(s.anchorNode)?s.getRangeAt(0):lastRange,c=r&&cellOf(r.startContainer);
     if(c){const t=c.closest('table');let cs=r.collapsed?[]:allCells(t).filter(x=>r.intersectsNode(x));if(cs.length<2)cs=[c];return{t,cells:cs};}
@@ -9211,8 +9425,8 @@ function bib(){
       ['Emas',[ST('#bf8f00',0),ST('#ffe699',50),ST('#bf8f00',100)]],['Perak',[ST('#7f7f7f',0),ST('#f2f2f2',50),ST('#7f7f7f',100)]],['Senja',[ST('#7030a0',0),ST('#ff0000',50),ST('#ffc000',100)]]];
     const g=G.gradParse(was)||{type:'lin',deg:180,x:50,y:50,stops:PRE[0][1].map(s=>({...s}))};
     let mode='grad',sel=0,solid=color;
-    const made=sh?[]:(focus(),fxApplyText({tgr:G.gradStr(g)}));if(!made)return;
-    const entry=sh?null:fxU[fxU.length-1],spans=made.filter(n=>n.nodeType===1),sm=getSelection().rangeCount?getSelection().getRangeAt(0).cloneRange():null;
+    const was0=sh?null:(focus(),{html:page.innerHTML,cb:caretGet()});const made=sh?[]:fxApplyText({tgr:G.gradStr(g)});if(!made)return;
+    const spans=made.filter(n=>n.nodeType===1),sm=getSelection().rangeCount?getSelection().getRangeAt(0).cloneRange():null;
     const ov=document.createElement('div'),el=document.createElement('div');ov.className='fxov';el.className='cfp pop grp';el.setAttribute('role','dialog');el.setAttribute('aria-label','Format Efek Teks');ov.appendChild(el);$('.wd').appendChild(ov);
     const num=(k,l,v,min,max)=>`<div class="cfr"><span>${l}</span><input type="range" data-n="${k}" min="${min}" max="${max}" value="${v}" aria-label="${l}"><input type="number" data-n="${k}" min="${min}" max="${max}" value="${v}" aria-label="${l}"></div>`;
     const clr=(k,l,v)=>`<div class="cfr"><span>${l}</span><button type="button" class="fdclr" data-clr="${k}" aria-label="${l}"><i style="background:${v}"></i><span></span><b>▾</b></button></div>`;
@@ -9250,8 +9464,8 @@ ${clr('stop','Warna',s.c)}${num('p','Posisi (%)',s.p,0,100)}${num('t','Transpara
       el.querySelector('.cfb').scrollTop=y;paint();};
     const end=ok=>{closeWP();ov.remove();
       if(sh){if(!ok)shapeSet(sh,{tc:was||'#ffffff'});shapeDone();return;}
-      if(ok)entry.after=page.innerHTML;else{page.innerHTML=entry.before;fxU.pop();}
-      focus();if(ok&&sm){const s=getSelection();s.removeAllRanges();s.addRange(sm);}else caretSet(entry.cb);
+      if(!ok)page.innerHTML=was0.html;
+      focus();if(ok&&sm){const s=getSelection();s.removeAllRanges();s.addRange(sm);}else caretSet(was0.cb);
       page.dispatchEvent(new Event('input',{bubbles:true}));refresh();};
     el.addEventListener('input',e=>{e.stopPropagation();const k=e.target.dataset.n;if(!k||e.target.value==='')return;
       const v=Math.max(+e.target.min,Math.min(+e.target.max,Math.round(+e.target.value)));
@@ -9285,6 +9499,7 @@ ${clr('stop','Warna',s.c)}${num('p','Posisi (%)',s.p,0,100)}${num('t','Transpara
   }
   /* warna polos menggantikan gradasi pada teks yang diblok */
   function dropGradient(){
+    if(stx||txAble(selObj))return;
     const s=getSelection();if(!s.rangeCount||s.isCollapsed)return;const r=s.getRangeAt(0);
     if([...page.querySelectorAll('[data-tgr]')].some(x=>r.intersectsNode(x)))fxApplyText({tgr:''});
   }
@@ -9523,18 +9738,20 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
   }
   /* simpan seleksi terakhir, jaga-jaga kalau ketukan pada bilah menghilangkan blok */
   const painterSel=()=>{if(!root.isConnected){document.removeEventListener('selectionchange',painterSel);return;}
-    if(!painting)return;const s=getSelection();if(s.rangeCount&&page.contains(s.anchorNode))prange=s.isCollapsed?null:s.getRangeAt(0).cloneRange();};
+    if(!painting)return;const s=getSelection();if(s.rangeCount&&(page.contains(s.anchorNode)||root.querySelector('.hfl').contains(s.anchorNode)))prange=s.isCollapsed?null:s.getRangeAt(0).cloneRange();};
   document.addEventListener('selectionchange',painterSel);
   function painterApply(){
     const p=painting;if(!p)return;const s=getSelection();
-    if((s.isCollapsed||!page.contains(s.anchorNode))&&prange){s.removeAllRanges();s.addRange(prange);}
-    if(s.isCollapsed||!page.contains(s.anchorNode)){toast('Blok dulu teks tujuannya');return;}
+    const inZone=()=>(hfEl()||page).contains(s.anchorNode);
+    if((s.isCollapsed||!inZone())&&prange){s.removeAllRanges();s.addRange(prange);}
+    if(s.isCollapsed||!inZone()){toast('Blok dulu teks tujuannya');return;}
     painterOff();
     ['bold','italic','underline'].forEach(c=>{if(document.queryCommandState(c)!==p[c])exec(c);});
     exec('fontName',p.font);setSize(p.size);if(p.color)exec('foreColor',p.color);if(p.fx)fxApplyText({to:'',tow:'',tod:'',tsh:'',trf:'',tgl:'',tgr:'',...p.fx});
   }
   page.addEventListener('mouseup',()=>{refresh();if(painting&&(ptr==='mouse'||!touchOn())&&!getSelection().isCollapsed)painterApply();});
   root.addEventListener('keydown',e=>{if(e.key==='Escape'&&painting)painterOff();});
+  root.querySelector('.hfl').addEventListener('mouseup',()=>{if(painting&&(ptr==='mouse'||!touchOn())&&!getSelection().isCollapsed)painterApply();});
   page.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();if(liAt()){exec(e.shiftKey?'outdent':'indent');}else{WordPara.insertTab();WordPara.layout(page,STYX.tabsOf);page.dispatchEvent(new Event('input',{bubbles:true}));}}});
   /* hapus tab secara manual: bawaan Chrome ikut membuang paragraf yang jadi kosong */
   page.addEventListener('beforeinput',e=>{if(e.inputType!=='deleteContentBackward')return;const g=getSelection();if(!g.isCollapsed||!g.rangeCount)return;
@@ -9622,9 +9839,8 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
     if(n&&n.nodeType===1){sl.value=lvOf(n);ddSync('oll');}
   }
   function olEdit(fn){
-    const cb=(focus(),caretGet()),before=page.innerHTML;if(fn()===false)return;
+    focus();if(fn()===false)return;
     if(window.WordList)window.WordList.renumber(page);
-    fxU.push({before,after:page.innerHTML,cb,ca:caretGet()});if(fxU.length>30)fxU.shift();fxR.length=0;
     stats();olApply();olSync();page.dispatchEvent(new Event('input',{bubbles:true}));
   }
   function olSet(target){
@@ -9689,6 +9905,91 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
   document.addEventListener('selectionchange',olCaret);
   $('[data-s=oll]').value=10;ddSync('oll');$('[data-s=oshow]').value='';ddSync('oshow');
 
+  /* ===== Urungkan / Ulangi (word/history.js) ===== */
+  const PVARS=['--wmf','--wmc','--wmo','--wmi','--wmk','--wmfl','--wmt','--wms'],PCLS=['bd','wm','wmpic','wm-r'];
+  /* posisi kursor sebagai jalur simpul; celah halaman (.pgap) tidak ikut dihitung */
+  const kids=n=>[...n.childNodes].filter(c=>!(c.nodeType===1&&c.classList.contains('pgap')));
+  const hPath=n=>{const a=[];for(;n&&n!==page;n=n.parentNode){const i=kids(n.parentNode).indexOf(n);if(i<0)return null;a.unshift(i);}return a;};
+  const hCaret=()=>{const s=getSelection();if(!s.rangeCount||!page.contains(s.anchorNode)||!page.contains(s.focusNode))return null;
+    const a=hPath(s.anchorNode),f=hPath(s.focusNode);return a&&f?[a,s.anchorOffset,f,s.focusOffset]:null;};
+  const hCaretSet=c=>{if(!c)return;const at=p=>p.reduce((n,i)=>n&&kids(n)[i],page),a=at(c[0]),f=at(c[2]);if(!a||!f)return;
+    const len=n=>n.nodeType===3?n.length:n.childNodes.length;
+    getSelection().setBaseAndExtent(a,Math.min(c[1],len(a)),f,Math.min(c[3],len(f)));lastRange=getSelection().getRangeAt(0).cloneRange();};
+  function hRead(){
+    const c=cleanClone();
+    c.querySelectorAll('.sel,.csel').forEach(x=>{x.classList.remove('sel','csel');if(!x.className)x.removeAttribute('class');});
+    c.querySelectorAll('[data-hide]').forEach(x=>x.removeAttribute('data-hide'));
+    const mg=$('.wd').querySelector('style.mgcss'),wc=$('.wd').classList;
+    return{html:c.innerHTML,hdr,ftr,cfg:JSON.stringify(cfg),design:JSON.stringify(D),sty:STYX.snap(),mg:mg?mg.textContent:'',
+      cls:JSON.stringify([wc.contains('nothm'),wc.contains('noss')]),
+      paper:JSON.stringify({bg:paper.style.background,ol:paper.style.outline,wm:paper.dataset.wm||null,pb:paper.dataset.pb||null,
+        v:PVARS.map(k=>paper.style.getPropertyValue(k)),c:PCLS.map(k=>paper.classList.contains(k))}),
+      view:JSON.stringify([page.dir,page.classList.contains('ln')?page.dataset.lnm||'':'']),
+      brd:JSON.stringify(['bsty','bw','bcol'].map(k=>$(`[data-s=${k}]`).value))};
+  }
+  function hWrite(st,caret){
+    pick(null);if(window.WordChartData)window.WordChartData.close();clearFind();
+    const ae=document.activeElement;if(ae&&$('.hfl').contains(ae))ae.blur();
+    const P=JSON.parse(st.paper);
+    paper.style.background=P.bg;paper.style.outline=P.ol;
+    ['wm','pb'].forEach(k=>{if(P[k]===null)delete paper.dataset[k];else paper.dataset[k]=P[k];});
+    PVARS.forEach((k,i)=>paper.style.setProperty(k,P.v[i]));PCLS.forEach((k,i)=>paper.classList.toggle(k,P.c[i]));
+    let mg=$('.wd').querySelector('style.mgcss');
+    if(!mg&&st.mg){mg=document.createElement('style');mg.className='mgcss';$('.wd').appendChild(mg);}
+    if(mg&&mg.textContent!==st.mg)mg.textContent=st.mg;
+    JSON.parse(st.cls).forEach((v,i)=>$('.wd').classList.toggle(['nothm','noss'][i],v));
+    Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,JSON.parse(st.design));applyDesign({});
+    STYX.restore(st.sty);
+    JSON.parse(st.brd).forEach((v,i)=>$(`[data-s=${['bsty','bw','bcol'][i]}]`).value=v);
+    hdr=st.hdr;ftr=st.ftr;Object.keys(cfg).forEach(k=>delete cfg[k]);Object.assign(cfg,JSON.parse(st.cfg));
+    page.innerHTML=st.html;
+    page.querySelectorAll('img[data-shape]').forEach(watchSize);
+    const[dir,ln]=JSON.parse(st.view);page.dir=dir;page.classList.toggle('ln',!!ln);page.dataset.lnm=ln;
+    hyphApply();apply();
+    setSel('margin',Object.keys(MG).find(k=>MG[k].every((v,i)=>Math.abs(v-cfg.m[i])<1))||'custom');
+    setSel('orient',cfg.land?'l':'p');setSel('pgsize',cfg.size);setSel('cols',colKey());setSel('ln',ln);
+    redoHF();   /* kotak header lama dibuang dulu, supaya isinya tidak tertulis balik */
+    page.dispatchEvent(new Event('input',{bubbles:true}));
+    if(page.isContentEditable){page.focus({preventScroll:true});hCaretSet(caret);
+      const s=getSelection(),n=s.rangeCount&&page.contains(s.anchorNode)&&(s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement);
+      if(n&&n!==page){const r=n.getBoundingClientRect(),d=$('.desk').getBoundingClientRect();if(r.bottom<d.top||r.top>d.bottom)$('.desk').scrollTop+=r.top-d.top-40;}}
+    refresh();
+  }
+  let hDown=0;
+  const hDialog=()=>!!root.querySelector('.ov:not(.xed),.fxov');
+  function hButtons(u,r){
+    if(bgr&&bgr.active){u=bgr.undoable;r=false;}else if(!page.isContentEditable)u=r=false;
+    root.querySelectorAll('[data-a=undo],[data-a=redo]').forEach(b=>{const off=!(b.dataset.a==='undo'?u:r);if(b.disabled!==off)b.disabled=off;});
+  }
+  const hist=window.WordHistory({read:hRead,write:hWrite,caret:hCaret,changed:hButtons,
+    busy:click=>hDialog()||(!click&&(!!stx||(!!hDown&&Date.now()-hDown<15000)))});
+  function histRun(c){
+    if(!page.isContentEditable)return;
+    txClose();hist[c]();
+  }
+  const hMine=t=>t===root||page.contains(t)||$('.hfl').contains(t);
+  root.addEventListener('pointerdown',e=>{if(!e.isTrusted)return;hist.flush();hist.act();hDown=Date.now();},true);
+  const hUp=()=>{hDown=0;if(!root.isConnected){removeEventListener('pointerup',hUp,true);removeEventListener('pointercancel',hUp,true);}};
+  addEventListener('pointerup',hUp,true);addEventListener('pointercancel',hUp,true);
+  ['keydown','beforeinput','paste','drop','cut','change','input','click','compositionstart'].forEach(t=>root.addEventListener(t,e=>{if(e.isTrusted)hist.act();},true));
+  root.addEventListener('input',e=>{if(hMine(e.target))hist.touch(true);},true);
+  ['click','change'].forEach(t=>root.addEventListener(t,()=>setTimeout(()=>{hist.touch(false);hist.refresh();}),true));
+  const hObs=new MutationObserver(()=>hist.touch(false));
+  hObs.observe(page,{subtree:true,childList:true,characterData:true,attributes:true});
+  hObs.observe(paper,{attributes:true});
+  new MutationObserver(()=>hist.refresh()).observe(page,{attributes:true,attributeFilter:['contenteditable']});
+  document.addEventListener('selectionchange',function hs(){if(!root.isConnected){document.removeEventListener('selectionchange',hs);return;}hist.caretMoved();});
+  /* Ctrl+Z / Ctrl+Y dan "Urungkan" dari keyboard atau menu Android diarahkan ke riwayat yang sama */
+  root.addEventListener('keydown',e=>{
+    if(!(e.ctrlKey||e.metaKey)||e.altKey||!hMine(e.target))return;const k=e.key.toLowerCase();
+    if(k!=='z'&&k!=='y')return;e.preventDefault();e.stopPropagation();histRun(k==='y'||e.shiftKey?'redo':'undo');},true);
+  root.addEventListener('beforeinput',e=>{
+    const c={historyUndo:'undo',historyRedo:'redo'}[e.inputType];
+    if(c&&hMine(e.target)){e.preventDefault();histRun(c);}},true);
+  const hcss=document.createElement('style');
+  hcss.textContent='.wd button[data-a=undo]:disabled,.wd button[data-a=redo]:disabled{opacity:.35;filter:grayscale(1);color:#999;cursor:default;background:none}';
+  $('.wd').appendChild(hcss);
+
   document.execCommand('styleWithCSS',false,true);
   $('[data-s=tbs]').value='solid';$('[data-s=tbw]').value='1';$('[data-s=font]').value='Calibri';$('[data-s=size]').value=11;$('[data-s=cstyle]').value=cstyle;$$('.dd.vl').forEach(b=>ddSync(b.dataset.dd));
   if(matchMedia('(max-width:700px),(max-height:500px)').matches){$('.wd').classList.add('rc');$$('.tab[data-tab]').forEach(x=>x.classList.remove('on'));}
@@ -9697,6 +9998,7 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
   applyDesign(store.get('design',{}));setSel('cstyle',cstyle);
   const tpl=!opts.file&&store.get('mgtpl',null);
   if(tpl){const el=document.createElement('style');el.className='mgcss';el.textContent=tpl.css;$('.wd').appendChild(el);applyDesign({ps:tpl.ps,lh:tpl.lh});D.mg=tpl.M;['nothm','noss'].forEach(k=>$('.wd').classList.toggle(k,!!tpl.M[k]));}
+  hist.reset();
   begin();
 }
 
