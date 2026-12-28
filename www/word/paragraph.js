@@ -245,7 +245,7 @@ ${H('Jarak karakter')}${C('topp','Mampatkan tanda baca di awal baris')}${C('asde
     q('by').disabled=!s;q('at').disabled=!['m','atLeast','exact'].includes(m);
     q('by').closest('.fsp').querySelectorAll('button').forEach(x=>x.disabled=q('by').disabled);
     q('at').closest('.fsp').querySelectorAll('button').forEach(x=>x.disabled=q('at').disabled);
-    const lh=m==='atLeast'||m==='exact'?((a||12)*z)+'pt':m==='m'?a||1.08:m;
+    const lh=m==='atLeast'||m==='exact'?((a||12)*z)+'pt':(m==='m'?a||1.08:+m)*1.22;
     d.querySelector('.ppv .s').style.cssText=`text-align:${q('align').value};margin:${(num(q('before').value)||0)*z}pt ${px(q('right').value)}px ${(num(q('after').value)||0)*z}pt ${px(q('left').value)+(s==='h'?px(b):0)}px;text-indent:${s==='f'?px(b):s==='h'?-px(b):0}px;line-height:${lh}`;
   };
   let tab=0;
@@ -283,6 +283,14 @@ function paintPP(b){
   s.setProperty('text-autospace',p.asde===false&&p.asdn===false?'no-autospace':'');
   b.toggleAttribute('data-ctx',!!p.ctx);b.toggleAttribute('data-noln',!!p.noln);
 }
+/* jarak baris "kelipatan" versi Word: 1 baris = tinggi baris font, bukan ukuran font seperti CSS (sama dengan SINGLE di docx-read.js) */
+const SINGLE={arial:1.15,'times new roman':1.15,cambria:1.17,verdana:1.22,georgia:1.14,'courier new':1.13};
+const single=font=>SINGLE[String(font||'').split(',')[0].replace(/["']/g,'').trim().toLowerCase()]||1.22;
+/* data-line menyimpan nilai Word (240 = tunggal) agar tersimpan apa adanya */
+function setLH(b,m){
+  const v=String(+(m*single(getComputedStyle(b).fontFamily)).toFixed(3));
+  b.style.lineHeight=v;b.dataset.line=Math.round(m*240);b.dataset.lh=v;
+}
 function values(b,defLh){
   const c=getComputedStyle(b),p=getPP(b),px=v=>parseFloat(v)||0,pt=v=>r2(px(v)*.75),cm=v=>r2(px(v)/CM),inl=b.style.lineHeight;
   const al={center:'center',right:'right',end:'right',justify:'justify'}[c.textAlign]||'left';
@@ -303,7 +311,7 @@ function apply(blocks,n){
     if('first'in n)s.textIndent=n.first+'cm';
     if('before'in n)s.marginTop=n.before+'pt';
     if('after'in n)s.marginBottom=n.after+'pt';
-    if('lh'in n){delete b.dataset.line;delete b.dataset.lh;s.lineHeight=n.lhr?(n.lhr==='exact'?n.lhpt+'pt':`max(1.2em,${n.lhpt}pt)`):n.lh;
+    if('lh'in n){delete b.dataset.line;delete b.dataset.lh;if(n.lhr)s.lineHeight=n.lhr==='exact'?n.lhpt+'pt':`max(1.2em,${n.lhpt}pt)`;else if(n.lh)setLH(b,+n.lh);else s.lineHeight='';
       if(n.lhr){p.lhr=n.lhr;p.lhpt=n.lhpt;}else{delete p.lhr;delete p.lhpt;}}
     if('keep'in n)b.dataset.kn=n.keep?'1':'0';
     for(const k of PPK)if(k!=='lhr'&&k in n)p[k]=n[k];
@@ -313,5 +321,5 @@ function apply(blocks,n){
   }
 }
 
-root.WordPara={frameDlg,frameCss,FRAME,insertTab,parseTabs,fmtTabs,layout,tabsDlg,paraDlg,values,apply,TAB,LEAD,DEFV};
+root.WordPara={frameDlg,frameCss,FRAME,insertTab,parseTabs,fmtTabs,layout,tabsDlg,paraDlg,values,apply,single,setLH,TAB,LEAD,DEFV};
 })(window);

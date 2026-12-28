@@ -26,9 +26,10 @@ function susun(teks){
 function isiBantuan(box,judul){
   const t=BANTU.find(b=>b[0].test(judul));if(t)return susun(t[1]);
   const ambil=q=>[...new Set([...box.querySelectorAll(q)].filter(x=>!x.closest('[data-pb]')).map(x=>{const c=x.cloneNode(true);c.querySelectorAll('select,input,textarea').forEach(y=>y.remove());return bersih(c.textContent||x.title).replace(/[:▾▴]+$/,'');}).filter(v=>v.length>1&&v.length<60))].slice(0,14);
-  const isian=ambil('label'),tombol=ambil('button').filter(v=>!/^(OK|Batal|Tutup)$/.test(v));
+  const isian=ambil('label'),semua=[...box.querySelectorAll('button')].filter(x=>!x.closest('[data-pb]')).map(x=>bersih(x.textContent)),tombol=ambil('button').filter(v=>!/^(OK|Batal|Tutup)$/.test(v));
+  const akhir=[semua.includes('OK')&&'OK menerapkan',(semua.includes('Batal')?'Batal atau ✕':'✕')+' menutup tanpa perubahan'].filter(Boolean).join(', ')+'.';
   const daftar=(j,a)=>a.length?`<b>${j}</b><ul>${a.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:'';
-  return `<p>Popup "${esc(judul)}".</p>${daftar('Pengaturan yang tersedia',isian)}${daftar('Tombol',tombol)}<p>OK menerapkan, Batal atau ✕ menutup tanpa perubahan.</p>`;
+  return `${daftar('Pengaturan yang tersedia',isian)}${daftar('Tombol',tombol)}<p>${akhir}</p>`;
 }
 /* Satu-satunya tampilan bantuan: kartu di tengah, judul biru, ✕ di pojok kanan atas, latar kuning. */
 function kartu(host,judul,isi){

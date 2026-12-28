@@ -331,6 +331,10 @@ async function toBlob(c){
     if(st.pendingBreak){o.pageBreakBefore=true;st.pendingBreak=false;}
     if(ps.tabRight)o.tabStops=[{type:X.TabStopType.RIGHT,position:tabW,leader:X.LeaderType.DOT}];
     pProps(el,o);
+    /* butir daftar yang sengaja diberi jarak tetap berjarak walau gaya daftar memakai contextualSpacing */
+    if(el&&el.tagName==='LI'&&!el.hasAttribute('data-ctx')&&(len(el.style.marginTop)>0||len(el.style.marginBottom)>0))o.contextualSpacing=false;
+    /* di sel tabel editor tidak memberi jarak bawah pada teks selain <p>/judul, jadi simpan 0 */
+    if(st.cell&&!(el&&/^(P|H[1-6])$/.test(el.tagName)))o.spacing={after:0,...o.spacing};
     /* properti paragraf yang tidak dikenal pustaka docx: ditandai token, dimasukkan ke pPr setelah dokumen dibuat */
     if(el&&el.dataset&&el.dataset.pp){const x=ppXML(ppOf(el));if(Object.keys(x).length){o.children=[new X.TextRun('@@ALPP'+pps.length+'@@'),...o.children];pps.push(x);}}
     /* gaya yang diubah: paragraf merujuk ke definisinya di styles.xml */
@@ -398,7 +402,7 @@ async function toBlob(c){
       const lc=ctxFor(li,c0);let group=[],first=true,any=false;
       const flush=()=>{
         if(group.some(n=>n.nodeType===1||n.nodeValue.trim())){
-          out.push(makePara(group,lc,li,first?{numbering:numbering()}:{indent:{left:720+360*level}}));first=false;any=true;
+          out.push(makePara(group,lc,li,first?{numbering:numbering()}:{style:'ListParagraph',indent:{left:720+360*level}}));first=false;any=true;
         }
         group=[];
       };
@@ -432,7 +436,7 @@ async function toBlob(c){
       let group=[],first=true;
       const flush=()=>{
         if(group.some(n=>n.nodeType===1||n.nodeValue.trim())){
-          out.push(makePara(group,lc,li,first?{numbering:{reference:ref,level:d}}:{indent:{left:720+360*d}}));first=false;}
+          out.push(makePara(group,lc,li,first?{numbering:{reference:ref,level:d}}:{style:'ListParagraph',indent:{left:720+360*d}}));first=false;}
         group=[];
       };
       for(const n of li.childNodes){
@@ -481,7 +485,8 @@ async function toBlob(c){
         for(let k=0;k<span&&ci+k<ncols;k++)occ[ci+k]=Math.max(1,cl.rowSpan||1);
         ci+=span;
         const cc=ctxFor(cl,cl.tagName==='TH'?{...c0,bold:true}:c0);
-        let ch=blocks(cl,cc);if(!ch.length||ch[ch.length-1]instanceof X.Table)ch.push(new X.Paragraph({}));
+        st.cell=(st.cell||0)+1;let ch=blocks(cl,cc);st.cell--;
+        if(!ch.length||ch[ch.length-1]instanceof X.Table)ch.push(new X.Paragraph({spacing:{after:0}}));
         const dg=['d','u'].map(k=>{const v=cl.getAttribute&&cl.getAttribute('data-dg'+k);if(!v)return'';const[st,w,col]=v.split('|');
           return `<w:${k==='d'?'tl2br':'tr2bl'} w:val="${st==='solid'?'single':st}" w:sz="${Math.max(2,Math.min(96,Math.round((+w||1)*6)))}" w:space="0" w:color="${hex(col)||'000000'}"/>`;}).join('');
         if(dg)ch=[new X.Paragraph({children:[new X.TextRun(`@@ALDG${diags.push(dg)-1}@@`)]}),...ch];
@@ -569,6 +574,7 @@ async function toBlob(c){
   const docOpts={
     creator:'Office Web',title:(c.name||'Dokumen').replace(/\.docx$/i,''),
     styles:{default:{
+      listParagraph:{paragraph:{contextualSpacing:true}},
       document:{run:{font:D.b,size:SSX?SSX.b[2]*2:22},paragraph:{spacing:{after:ps,line,lineRule:X.LineRuleType.AUTO},...(SSX&&SSX.b[3]?{alignment:AL[SSX.b[3]]}:{})}},
       heading1:hs(32,hc,240,SSX&&SSX.h1),heading2:hs(26,hc,40,SSX&&SSX.h2),heading3:hs(24,'1F3763',40,SSX&&SSX.h3)
     }},
