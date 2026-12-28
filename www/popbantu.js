@@ -16,8 +16,15 @@ const BANTU=[
 const bersih=s=>String(s||'').trim().replace(/\s+/g,' ');
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* popup tanpa teks khusus: bantuan disusun dari isian dan tombol yang ada di popup itu */
+/* teks yang berpoin (1. 2. 3. atau Standar:/Kustom:) ditulis satu poin per baris */
+function susun(teks){
+  return teks.split(/\s+(?=\d\.\s|(?:Standar|Kustom):|Lalu ketuk)/).map(b=>{
+    const n=b.match(/^(\d\.)\s+([\s\S]*)$/);
+    return n?`<div style="display:flex;gap:6px;margin-bottom:6px"><span style="flex:none;min-width:14px">${n[1]}</span><span style="flex:1">${esc(n[2])}</span></div>`:`<p style="margin:0 0 6px">${esc(b)}</p>`;
+  }).join('');
+}
 function isiBantuan(box,judul){
-  const t=BANTU.find(b=>b[0].test(judul));if(t)return `<p>${esc(t[1])}</p>`;
+  const t=BANTU.find(b=>b[0].test(judul));if(t)return susun(t[1]);
   const ambil=q=>[...new Set([...box.querySelectorAll(q)].filter(x=>!x.closest('[data-pb]')).map(x=>{const c=x.cloneNode(true);c.querySelectorAll('select,input,textarea').forEach(y=>y.remove());return bersih(c.textContent||x.title).replace(/[:▾▴]+$/,'');}).filter(v=>v.length>1&&v.length<60))].slice(0,14);
   const isian=ambil('label'),tombol=ambil('button').filter(v=>!/^(OK|Batal|Tutup)$/.test(v));
   const daftar=(j,a)=>a.length?`<b>${j}</b><ul>${a.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:'';
@@ -38,7 +45,7 @@ window.PopupBantuan=(btn,teks)=>{
   let el=btn,h=null;
   while(el&&!h){h=el.matches('h3,h2,.hyh')?el:el.querySelector(Q);el=el.parentElement;}
   const c=h?.cloneNode(true);c?.querySelectorAll('button,[data-h],[data-pb]').forEach(x=>x.remove());
-  kartu(btn.closest('.wd')||document.body,bersih(c?.textContent),`<p style="margin:0">${esc(teks)}</p>`);
+  kartu(btn.closest('.wd')||document.body,bersih(c?.textContent),susun(teks));
 };
 function tutup(box){
   const b=[...box.querySelectorAll('button')].filter(x=>!x.closest('[data-pb]'));
