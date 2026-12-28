@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FileSaverPlugin.class);
         registerPlugin(FilesPlugin.class);
         registerPlugin(TtsPlugin.class);
+        registerPlugin(SttPlugin.class);
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(ScreenPlugin.class);
         registerPlugin(ClipPlugin.class);

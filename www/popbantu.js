@@ -1,4 +1,4 @@
-/* Tombol ? (bantuan) dan ✕ (tutup) di pojok kanan atas semua popup. */
+/* Tombol ? (bantuan) dan ✕ (tutup) di pojok kanan atas popup editor Word, Excel, dan PowerPoint. */
 (function(){
 'use strict';
 const BANTU=[
@@ -62,6 +62,8 @@ function sendiri(box,label,tanda){
     (x.getAttribute('aria-label')===label||(tanda.test(bersih(x.textContent))&&x.closest('h3,h2,header,.hyh,[data-h]'))));
 }
 function pasang(box){
+  /* ? dan ✕ hanya untuk popup di editor Word, Excel, dan PowerPoint */
+  if(!box.closest('.wd,.xl,.pp'))return;
   const adaT=sendiri(box,'Tutup',/^[✕×]$/),adaB=sendiri(box,'Bantuan',/^\?$/);
   /* tombol tambahan yang ternyata dobel dengan milik popup dibuang */
   box.querySelectorAll('span[data-pb]>button').forEach(x=>{if(x.getAttribute('aria-label')==='Tutup'?adaT:adaB)x.remove();});

@@ -52,17 +52,19 @@ const IC = {
   star: svg('<path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z" fill="currentColor"/>'),
   storage: svg(`<path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.2v8.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" ${S1}/><path d="M12 17.2s-3-2.7-3-4.9a3 3 0 0 1 6 0c0 2.2-3 4.9-3 4.9z" fill="currentColor"/>`),
   dots: svg('<circle cx="12" cy="5.2" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="18.8" r="2" fill="currentColor"/>'),
-  inbox: svg('<path d="M12 2.5v3M7.2 4.2l1.6 2.2M16.8 4.2l-1.6 2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M2.8 13.2 5.6 8.4A1.6 1.6 0 0 1 7 7.6h10a1.6 1.6 0 0 1 1.4.8l2.8 4.8v6.2a1.6 1.6 0 0 1-1.6 1.6H4.4a1.6 1.6 0 0 1-1.6-1.6z" fill="currentColor"/><path d="M2.8 13.2h5a1.5 1.5 0 0 1 1.5 1.5 2.7 2.7 0 0 0 5.4 0 1.5 1.5 0 0 1 1.5-1.5h5" fill="none" stroke="var(--bg)" stroke-width="1.5"/>'),
-  openwith: svg(`<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" ${S1}/>`),
-  rename: svg(`<path d="M3.5 8.5h11v7h-11zM18 5.5v13M16 5.5h4M16 18.5h4" ${S1}/>`),
+  inbox: svg('<g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M70 40V28L54 12H21a5 5 0 0 0-5 5v62a5 5 0 0 0 5 5h22"/><path d="M53 13v16h16M28 40h22M28 52h12M74 74l12 12"/><circle cx="62" cy="62" r="16"/></g>', '0 0 96 96'),
+  openwith: svg(`<path d="M11 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V13M14.5 4.5h5v5M19.5 4.5l-8 8" ${S1}/>`),
+  rename: svg(`<path d="M12 7H3.5v10H12M17 7h3.5v10H17M14.5 4.5v15M12 3.5c1.5 0 2.5.4 2.5 1.5 0-1.100 1-1.500 2.5-1.5M12 20.500c1.500 0 2.500-.4 2.500-1.500 0 1.100 1 1.500 2.500 1.500" ${S1}/>`),
   starplus: svg(`<path d="m12 3.5 2.4 5 5.4.7-4 3.8 1 5.4L12 15.7 7.2 18.4l1-5.4-4-3.8 5.4-.7z" ${S1}/><path d="M19 15v6M16 18h6" ${S1}/>`),
-  linkplus: svg(`<path d="M10 14a4 4 0 0 0 5.6 0l2.2-2.2a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-2.2 2.2a4 4 0 0 0 5.6 5.6l1-1" ${S1}/><path d="M19 16v6M16 19h6" ${S1}/>`),
-  share: svg(`<circle cx="6" cy="12" r="2.6" ${S1}/><circle cx="17.5" cy="5.8" r="2.6" ${S1}/><circle cx="17.5" cy="18.2" r="2.6" ${S1}/><path d="m8.3 10.8 7-3.8M8.3 13.2l7 3.8" ${S1}/>`),
+  linkplus: svg(`<path d="m10.5 7 2-2a4.2 4.2 0 0 1 6 6l-2 2M13.5 17l-2 2a4.200 4.200 0 0 1-6-6l2-2M9 15l6-6M18.5 15.5v6M15.500 18.500h6" ${S1}/>`),
+  share: svg(`<circle cx="6" cy="12" r="3" ${S1}/><circle cx="17" cy="6.2" r="3" ${S1}/><circle cx="17" cy="17.8" r="3" ${S1}/><path d="m8.7 10.6 5.6-3M8.7 13.4l5.6 3" ${S1}/>`),
   bt: svg(`<path d="m6.5 7.5 11 9-5.5 4.5V3l5.5 4.5-11 9" ${S1} stroke-width="2"/>`),
-  drive: svg(`<path d="M8.5 4h7l5 8.8-3.5 6.2H7L3.5 12.8z" ${S1}/><path d="M19 15v6M16 18h6" ${S1}/>`),
-  trash: svg(`<path d="M4.5 7h15M9.5 7V4.2h5V7M6.5 7l1 13h9l1-13M10.2 11v6M13.8 11v6" ${S1}/>`),
+  drive: svg(`<path d="M12.500 19.500H5.500L2.800 15 9.500 3.800h5L21 14.500M12 8.500 8 15h6M18.500 15.500v6M15.500 18.500h6" ${S1}/>`),
+  trash: svg(`<path d="M3.500 7h17M8.500 7V3.500h7V7M5.500 7v13.500h13V7M10 11v5.500M14 11v5.500" ${S1}/>`),
   copy: svg(`<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.6" ${S1}/><path d="M15.5 5.5V4.8A1.3 1.3 0 0 0 14.2 3.5H4.8A1.3 1.3 0 0 0 3.5 4.8v9.4a1.3 1.3 0 0 0 1.3 1.3h.7" ${S1}/>`),
-  info: svg(`<rect x="4" y="3.5" width="16" height="17" rx="2" ${S1}/><path d="M12 11v5.5" ${S1} stroke-width="2.2"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/>`),
+  info: svg(`<rect x="4.500" y="3.500" width="15" height="17" rx="1.500" ${S1}/><path d="M12 11v5.500M12 7.500v.1" ${S1} stroke-width="2.200"/>`),
+  close: svg(`<path d="M6 6l12 12M18 6 6 18" ${S1}/>`),
+  mic: svg(`<rect x="9" y="3" width="6" height="11" rx="3" ${S1}/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.500V21M8.500 21h7" ${S1}/>`),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
 };
 
@@ -131,7 +133,7 @@ function visible(){
 const VIEW_LABEL = { list:'Daftar', cards:'Daftar kotak', grid2:'Kotak 2 kolom', grid3:'Kotak 3 kolom', preview:'Daftar pratinjau', preview2:'Pratinjau 2 kolom', preview3:'Pratinjau 3 kolom' };
 
 /* ------------------------------------------------------------------ render */
-const hdr = $('#hdr'), subtabs = $('#subtabs'), list = $('#list'), bnav = $('#bnav'), scanbar = $('#scanbar');
+const hdr = $('#hdr'), list = $('#list'), bnav = $('#bnav'), scanbar = $('#scanbar');
 const shell = $('#shell'), app = $('#app'), layer = $('#layer'), picker = $('#picker');
 
 function renderHeader(){
@@ -147,26 +149,25 @@ function renderHeader(){
   }
   if (S.search){
     hdr.innerHTML = `<button class="ib" data-a="search-close" aria-label="Kembali">${IC.back}</button>` +
-      `<input id="q" type="search" placeholder="Cari berkas" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">`;
+      `<div class="sbox"><input id="q" type="search" placeholder="Cari berkas" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">` +
+      `<button class="mic${micOn ? ' on' : ''}" data-a="mic" aria-label="Cari dengan suara" aria-pressed="${micOn}">${IC.mic}</button></div>`;
     return;
   }
-  const left = S.tab === 'home'
-    ? `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`
-    : `<div class="hl" style="--c:${FM[S.tab].c}">` +
-        `<button class="pill fill" data-a="new">${IC.plus}<span>Baru</span></button>` +
-        `<button class="pill" data-a="open">${IC.folder}<span>Buka</span></button></div>`;
-  hdr.innerHTML = left + '<div class="sp"></div>' +
-    `<button class="ib" data-a="search" aria-label="Cari">${IC.search}</button>` +
+  const find = `<button class="ib" data-a="search" aria-label="Cari">${IC.search}</button>` +
     `<button class="ib" data-a="sort" aria-label="Urutkan dan tampilan">${IC.sort}</button>`;
-}
-
-function renderSubtabs(){
-  subtabs.hidden = S.tab !== 'home' || !!S.page;
-  if (subtabs.hidden) return;
+  if (S.tab !== 'home'){
+    hdr.innerHTML = `<div class="hl" style="--c:${FM[S.tab].c}">` +
+      `<button class="pill fill" data-a="new">${IC.plus}<span>Baru</span></button>` +
+      `<button class="pill" data-a="open">${IC.folder}<span>Buka</span></button></div>` +
+      '<div class="sp"></div>' + find;
+    return;
+  }
+  /* Beranda: tab dokumen dan lokasi sebaris dengan Cari dan Urutkan; ikon aplikasi di pojok kanan */
   const t = (k, ic, label) => `<button class="st${S.sub === k ? ' on' : ''}" data-sub="${k}" aria-label="${label}">${IC[ic]}</button>`;
-  subtabs.innerHTML = t('all', 'docs', 'Semua dokumen') + t('recent', 'history', 'Terbaru') + t('fav', 'star', 'Favorit') +
-    '<div class="sp"></div>' +
-    `<button class="st${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi">${IC.storage}</button>`;
+  hdr.innerHTML = t('all', 'docs', 'Semua dokumen') + t('recent', 'history', 'Terbaru') + t('fav', 'star', 'Favorit') +
+    `<button class="st${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi">${IC.storage}</button>` +
+    '<div class="sp"></div>' + find +
+    `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`;
 }
 
 function renderNav(){
@@ -200,7 +201,7 @@ function renderList(){
   if (S.page === 'about'){ renderAbout(); return; }
   let html;
   if (!N.isNative){
-    html = empty('Daftar berkas hanya tersedia di aplikasi Android. Gunakan tombol Baru / Buka.');
+    html = empty('Daftar berkas tidak tersedia. Gunakan tombol Baru / Buka.');
   } else if (S.access === false){
     html = empty('Izinkan akses ke semua berkas agar dokumen di perangkat Anda tampil di sini.',
       '<button class="btn" data-a="grant">Izinkan akses</button>');
@@ -224,15 +225,44 @@ function renderList(){
 }
 
 function renderScan(){ scanbar.hidden = !S.scanning || !!S.page; }
-function render(){ renderHeader(); renderSubtabs(); renderList(); renderNav(); renderScan(); }
+function render(){ renderHeader(); renderList(); renderNav(); renderScan(); }
+
+/* ------------------------------------------------------------------ cari dengan suara */
+let micOn = false, micHooked = false;
+function micMark(on){
+  micOn = on;
+  const b = $('.mic');
+  if (b){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+}
+function micStop(){
+  if (!micOn) return;
+  micMark(false);
+  N.Stt.stop().catch(() => {});
+}
+function micEvent(e){
+  if (!micOn) return;
+  if (e.type === 'end'){ micMark(false); if (e.error) toast(e.error); return; }
+  const i = $('#q'); if (!i) return;
+  i.value = S.q = e.text; S.limit = PAGE; renderList();
+}
+async function micStart(){
+  if (!N.Stt){ toast('Pencarian suara hanya tersedia di aplikasi Android'); return; }
+  micMark(true);
+  const i = $('#q'); if (i) i.blur();   /* tutup keyboard agar hasil terlihat */
+  try {
+    if (!micHooked){ micHooked = true; await N.Stt.addListener('stt', micEvent); }
+    await N.Stt.start();
+    if (!micOn) await N.Stt.stop();
+  } catch(e){ micMark(false); toast((e && e.message) || 'Gagal memulai mikrofon'); }
+}
 
 /* ------------------------------------------------------------------ navigasi */
 function setTab(t){
-  S.page = null; S.sel = null;
+  micStop(); S.page = null; S.sel = null;
   S.tab = t; S.q = ''; S.search = false; S.folder = null; S.limit = PAGE;
   render(); list.scrollTop = 0;
 }
-function closeSearch(){ S.search = false; S.q = ''; S.limit = PAGE; renderHeader(); renderList(); }
+function closeSearch(){ micStop(); S.search = false; S.q = ''; S.limit = PAGE; renderHeader(); renderList(); }
 
 function act(a){
   switch (a){
@@ -247,6 +277,7 @@ function act(a){
     case 'open': pickFile(S.tab); break;
     case 'search': S.search = true; renderHeader(); { const i = $('#q'); if (i) i.focus(); } break;
     case 'search-close': closeSearch(); break;
+    case 'mic': micOn ? micStop() : micStart(); break;
     case 'sort': sortSheet(); break;
     case 'about': openAbout(); break;
     case 'about-close': closeAbout(); break;
@@ -281,16 +312,19 @@ shell.addEventListener('click', e => {
   if (t.classList.contains('row')){ const f = byPath.get(t.dataset.p); if (f) openEntry(f); }
 });
 shell.addEventListener('input', e => {
-  if (e.target.id === 'q'){ S.q = e.target.value; S.limit = PAGE; renderList(); }
+  if (e.target.id === 'q'){ micStop(); S.q = e.target.value; S.limit = PAGE; renderList(); }
 });
 
 /* ------------------------------------------------------------------ sheet & dialog */
 function closeLayer(){ layer.innerHTML = ''; layer._pick = null; layer._ok = null; }
 
-function sheet(title, items, onPick){
-  layer.innerHTML = '<div class="dim" data-x="1"></div><div class="sheet">' +
+function sheet(title, items, onPick, cls, head){
+  const btn = (it, i) => `<button class="${it.tile ? 'si tile' : 'si'}" data-i="${i}">${it.icon || ''}<span class="sl"><span>${esc(it.label)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.check ? `<span class="ck">${IC.check}</span>` : ''}</button>`;
+  const tiles = items.map((it, i) => it.tile ? btn(it, i) : '').join('');
+  layer.innerHTML = `<div class="dim" data-x="1"></div><div class="sheet${cls ? ' ' + cls : ''}">` + (head || '') +
     (title ? `<div class="s-t">${esc(title)}</div>` : '') +
-    items.map((it, i) => `<button class="si" data-i="${i}">${it.icon || ''}<span class="sl"><span>${esc(it.label)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.check ? `<span class="ck">${IC.check}</span>` : ''}</button>`).join('') +
+    (tiles ? `<div class="s-tiles">${tiles}</div>` : '') +
+    items.map((it, i) => it.tile ? '' : (it.sep ? '<hr class="s-sep">' : '') + btn(it, i)).join('') +
     '</div>';
   layer._pick = i => { closeLayer(); onPick(items[i]); };
 }
@@ -397,7 +431,7 @@ function folderSheet(){
     const b = e.target.closest('.loc');
     if (!b) return;
     closeLayer();
-    S.folder = items[+b.dataset.i]; S.limit = PAGE; renderSubtabs(); renderList(); list.scrollTop = 0;
+    S.folder = items[+b.dataset.i]; S.limit = PAGE; renderHeader(); renderList(); list.scrollTop = 0;
   });
 }
 
@@ -512,7 +546,7 @@ function dlText(){
 }
 
 async function openAbout(){
-  S.page = 'about'; S.search = false; S.q = '';
+  micStop(); S.page = 'about'; S.search = false; S.q = '';
   render(); list.scrollTop = 0;
   if (!U.loaded){ await updInit(); if (S.page === 'about') renderAbout(); }
 }
@@ -598,18 +632,36 @@ function menu(p){
   const f = byPath.get(p); if (!f) return;
   const fav = S.favs.has(p);
   const items = [
+    { k:'with',  icon:IC.openwith, label:'Buka dengan...', tile:true },
+    { k:'share', icon:IC.share,    label:'Bagikan', tile:true },
+    { k:'fav',   icon:IC.starplus, label:fav ? 'Hapus dari Favorit' : 'Tambahkan ke Favorit', tile:true },
     { k:'select',icon:IC.check,    label:'Pilih beberapa' },
-    { k:'with',  icon:IC.openwith, label:'Buka dengan...' },
     { k:'rename',icon:IC.rename,   label:'Ubah Nama' },
-    { k:'fav',   icon:IC.starplus, label:fav ? 'Hapus dari Favorit' : 'Tambahkan ke Favorit' },
     { k:'short', icon:IC.linkplus, label:'Buat jalan pintas' },
-    { k:'share', icon:IC.share,    label:'Bagikan' },
     { k:'bt',    icon:IC.bt,       label:'Bagikan melalui Bluetooth' },
     { k:'drive', icon:IC.drive,    label:'Simpan ke Google Drive' },
     { k:'del',   icon:IC.trash,    label:'Hapus' },
-    { k:'info',  icon:IC.info,     label:'Detail' }
+    { k:'info',  icon:IC.info,     label:'Detail', sep:true }
   ];
-  sheet(f.name, items, it => doMenu(it.k, f));
+  const m = FM[f.type];
+  const head = '<div class="s-head"><i class="s-grip"></i>' +
+    `<div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}</div>` +
+    `<div class="s-file"><div class="s-name">${esc(f.name)}</div><div class="s-meta">${esc(extOf(f.name).toUpperCase())} · ${fmtSize(f.size)}</div></div>` +
+    `<button class="s-x" data-x="1" aria-label="Tutup">${IC.close}</button></div>`;
+  sheet('', items, it => doMenu(it.k, f), 'fm-sheet', head);
+
+  /* geser kepala popup ke bawah untuk menutup */
+  const el = layer.querySelector('.fm-sheet'), hd = el.querySelector('.s-head');
+  let y0 = null, dy = 0;
+  hd.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; dy = 0; }, { passive:true });
+  hd.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    el.style.transform = `translateY(${dy}px)`;
+  }, { passive:true });
+  const end = () => { y0 = null; if (dy > 70) closeLayer(); else el.style.transform = ''; };
+  hd.addEventListener('touchend', end);
+  hd.addEventListener('touchcancel', end);
 }
 
 function dropEntry(p){
@@ -654,6 +706,27 @@ list.addEventListener('contextmenu', e => {
   if (S.sel) return;
   startSelect(r.dataset.p);
   if (navigator.vibrate) navigator.vibrate(25);
+});
+
+/* ------------------------------------------------------------------ geser layar untuk pindah menu */
+/* geser ke kiri = menu di kanannya, geser ke kanan = menu di kirinya (urutan sama dengan nav bawah) */
+let swipe = null;
+list.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && !S.sel && !S.page && !S.search ? { x:t.clientX, y:t.clientY, at:Date.now() } : null;
+}, { passive:true });
+list.addEventListener('touchcancel', () => { swipe = null; }, { passive:true });
+list.addEventListener('touchend', e => {
+  const s = swipe; swipe = null;
+  if (!s || S.sel) return;
+  const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  /* harus cukup jauh, cepat, dan jelas mendatar agar tidak terpicu saat menggulir */
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s.at > 600) return;
+  const tabs = ['home', ...Object.keys(FM)], next = tabs[tabs.indexOf(S.tab) + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  if (e.cancelable) e.preventDefault();   /* jangan sampai berkas ikut terbuka */
+  setTab(next);
+  list.animate([{ transform:`translateX(${dx < 0 ? 40 : -40}px)`, opacity:.3 }, { transform:'none', opacity:1 }], { duration:180, easing:'ease-out' });
 });
 
 /* jalankan fn satu per satu; yang gagal tetap terpilih */
@@ -975,7 +1048,7 @@ async function fileFromEntry(f){
 
 async function openEntry(f){
   try {
-    const id = Loader.begin(f.name, f.type);
+    const id = (micStop(), Loader.begin(f.name, f.type));
     const file = await fileFromEntry(f);
     N.paths[f.name.toLowerCase()] = f.path;
     noteRecent(f.path);
