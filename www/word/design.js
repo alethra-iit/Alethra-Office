@@ -249,7 +249,7 @@ ${radio('mode','text','Watermark teks')}
       const step=[[-.05,-.15,-.25,-.35,-.5],[.5,.35,.25,.15,.05],[-.1,-.25,-.5,-.75,-.9]],ACC=[.8,.6,.4,-.25,-.5];
       const opt=(k,t,box,ic)=>`<div class="mi" data-k="${k}"><i class="bx${box||''}">${ic||''}</i><span>${t}</span></div>`;
       const bg=paper.style.background;
-      menu(a,'<div class="pgc">'+window.WordPal({theme:base,attr:v=>`data-k="c:${v}"`,none:{attr:'data-k="no"',on:!bg},more:window.WordPalMore('data-k="more"')})+opt('fill','Efek Isian…')+'</div>',(k,v)=>{
+      menu(a,'<div class="pgc">'+window.WordPal({theme:base,attr:v=>`data-k="c:${v}"`,none:{attr:'data-k="no"',on:!bg}})+'<hr>'+window.WordPalMore('data-k="more"')+opt('fill','Efek Isian…')+'</div>',(k,v)=>{
         if(k==='c')set(v);else if(k==='no')set('');
         else if(k==='more'){const i=document.createElement('input');i.type='color';i.value='#'+(getComputedStyle(document.querySelector('.wd .paper')).backgroundColor.match(/\d+/g)||[255,255,255]).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('');i.oninput=()=>set(i.value);window.WordColorDlg(i);}
         else fillDlg();});}
