@@ -47,10 +47,11 @@ const IC = {
   plus: svg(`<path d="M12 5v14M5 12h14" ${S1} stroke-width="2.4"/>`),
   folder: svg(`<path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z" ${S1}/>`),
   appicon: svg('<rect x="2" y="2" width="9.6" height="9.6" rx="2" fill="#2b579a"/><text x="6.8" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">W</text><rect x="12.4" y="2" width="9.6" height="9.6" rx="2" fill="#217346"/><text x="17.2" y="9.3" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">X</text><rect x="2" y="12.4" width="9.6" height="9.6" rx="2" fill="#d24726"/><text x="6.8" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">P</text><rect x="12.4" y="12.4" width="9.6" height="9.6" rx="2" fill="#c4262e"/><text x="17.2" y="19.9" font-size="7.2" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif">F</text>'),
-  docs: svg(`<path d="M12 3 21.5 8 12 13 2.5 8zM2.5 12.5 12 17.5l9.5-5M2.5 17 12 22l9.5-5" ${S1}/>`),
-  history: svg(`<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" ${S1} stroke-width="2.1"/><path d="M3.2 3.8v4.9h4.9" ${S1} stroke-width="2.1"/><path d="M12 7.6V12l3.2 2" ${S1} stroke-width="2.1"/>`),
-  star: svg('<path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z" fill="currentColor"/>'),
-  storage: svg(`<path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.2v8.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" ${S1}/><path d="M12 17.2s-3-2.7-3-4.9a3 3 0 0 1 6 0c0 2.2-3 4.9-3 4.9z" fill="currentColor"/>`),
+  docs: svg(`<path d="M9 3h7.5L21 7.5V16a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM16 3.5V8h4.500M11 10.500h3.5M11 13.500h6.5M8 7H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-.5" ${S1} stroke-width="2"/>`),
+  history: svg(`<path d="M3.700 13.500A8.500 8.500 0 1 0 5.200 7.200M4.100 4.500v4.200h4.200M12.200 7.500v4.800l3.300 2" ${S1} stroke-width="2"/>`),
+  star: svg(`<path d="m12 3 2.700 5.800 6.300.7-4.700 4.400 1.3 6.3-5.6-3.200-5.6 3.200 1.3-6.3L3 9.500l6.3-.7z" ${S1} stroke-width="2"/>`),
+  storage: svg(`<path d="M2.500 6a1.500 1.500 0 0 1 1.5-1.500h4.5c.6 0 1 .3 1.300.8l.9 1.700H20a1.500 1.500 0 0 1 1.5 1.500v10a1.500 1.500 0 0 1-1.5 1.500H4a1.500 1.500 0 0 1-1.500-1.500zM2.500 7h8.200" ${S1}/><path transform="translate(-1.200 -1.800) scale(1.1)" d="M9 17.500a2.200 2.200 0 0 1-.3-4.400 3.400 3.400 0 0 1 6.6 0 2.200 2.200 0 0 1-.3 4.400zM12 12.300v3.200M10.600 14.300l1.4 1.400 1.4-1.400" ${S1} stroke-width="1.150"/>`, `1.5 2 21 20`),
+  lock: svg(`<rect x="5" y="10.500" width="14" height="10" rx="2" ${S1} stroke-width="2.6"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3M12 14.500v2" ${S1} stroke-width="2.6"/>`),
   dots: svg('<circle cx="12" cy="5.2" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="18.8" r="2" fill="currentColor"/>'),
   inbox: svg('<g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M70 40V28L54 12H21a5 5 0 0 0-5 5v62a5 5 0 0 0 5 5h22"/><path d="M53 13v16h16M28 40h22M28 52h12M74 74l12 12"/><circle cx="62" cy="62" r="16"/></g>', '0 0 96 96'),
   openwith: svg(`<path d="M11 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V13M14.5 4.5h5v5M19.5 4.5l-8 8" ${S1}/>`),
@@ -82,7 +83,7 @@ function fmtSize(b){
 }
 const fmtDate = ms => new Date(ms).toLocaleDateString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric' });
 const fmtDateTime = ms => new Date(ms).toLocaleString('id-ID', { dateStyle:'long', timeStyle:'short' });
-const norm = o => ({ path:o.path, name:o.name, size:+o.size || 0, mtime:+o.mtime || 0, type:TYPE_BY_EXT[o.ext || extOf(o.name)] || null });
+const norm = o => ({ path:o.path, name:o.name, size:+o.size || 0, mtime:+o.mtime || 0, type:TYPE_BY_EXT[o.ext || extOf(o.name)] || null, locked:!!o.locked });
 
 /* ------------------------------------------------------------------ state */
 const S = {
@@ -139,7 +140,7 @@ const shell = $('#shell'), app = $('#app'), layer = $('#layer'), picker = $('#pi
 /* pilihan tampilan toolbar Beranda (diatur di menu Tentang); bawaan: b */
 const TOOLBARS = {
   a:['Dua kelompok', 'Ikon tab dan tombol aksi dipisah garis'],
-  b:['Kapsul', 'Empat tab dalam satu wadah'],
+  b:['Kapsul', 'Tiga tab dalam satu wadah'],
   c:['Dua baris', 'Tab berlabel; daftar berkas sedikit turun'],
   d:['Satu menu pilihan', 'Paling ringkas; pindah tab dua kali ketuk']
 };
@@ -149,12 +150,12 @@ const SUBS = [['all','docs','Semua dokumen','Semua'], ['recent','history','Terba
 /* gambar mini tiap susunan untuk menu Tentang (hanya hiasan, tidak bisa diketuk) */
 function toolbarPreview(k){
   const i = (ic, on) => `<i class="pi${on ? ' on' : ''}">${IC[ic]}</i>`;
-  const tabs = i('docs', true) + i('history') + i('star') + i('storage');
+  const tabs = i('docs', true) + i('history') + i('star');
   const right = '<i class="psp"></i>' + i('search') + i('sort') + i('appicon');
   const body = k === 'a' ? tabs + '<i class="psp"></i><i class="pln"></i>' + i('search') + i('sort') + i('appicon')
     : k === 'b' ? `<span class="pseg">${tabs}</span>` + right
     : k === 'c' ? '<span class="prow"><b>Alethra Office</b>' + right + '</span><span class="prow">' +
-        SUBS.map(x => [x[1], x[3]]).concat([['storage', 'Lokasi']]).map(([ic, label], n) => `<span class="pchip${n ? '' : ' on'}">${IC[ic]}${label}</span>`).join('') + '</span>'
+        SUBS.map(x => [x[1], x[3]]).map(([ic, label], n) => `<span class="pchip${n ? '' : ' on'}">${IC[ic]}${label}</span>`).join('') + '</span>'
     : `<span class="pdd">${IC.docs}Semua dokumen ▾</span>` + right;
   return `<span class="pvw pvw-${k}" aria-hidden="true">${body}</span>`;
 }
@@ -169,14 +170,12 @@ function toolbarMenu(){
 }
 
 function viewMenu(){
-  const items = SUBS.map(([k, ic, label]) => ({ k, ic, label, on:S.sub === k }))
-    .concat({ k:'folder', ic:'storage', label:'Lokasi', on:!!S.folder });
+  const items = SUBS.map(([k, ic, label]) => ({ k, ic, label, on:S.sub === k }));
   layer.innerHTML = '<div class="dim clear" data-x="1"></div><div class="vmenu" role="menu">' +
     items.map((it, i) => `<button class="si${it.on ? ' on' : ''}" role="menuitem" data-i="${i}">${IC[it.ic]}<span class="sl">${it.label}</span></button>`).join('') + '</div>';
   layer.querySelector('.vmenu').style.top = hdr.getBoundingClientRect().bottom - 4 + 'px';
   layer._pick = i => {
     closeLayer();
-    if (items[i].k === 'folder') return folderSheet();
     S.sub = items[i].k; S.limit = PAGE; render();
   };
 }
@@ -191,7 +190,8 @@ function renderHeader(){
   }
   if (S.page === 'about'){
     hdr.innerHTML = `<button class="ib" data-a="about-close" aria-label="Kembali">${IC.back}</button><h2 class="ptitle">Tentang</h2>` +
-      `<button class="ib" data-a="toolbar-menu" aria-label="Tampilan toolbar Beranda" aria-haspopup="dialog">${svIc(SV_ICON.grid2)}</button>`;
+      `<button class="ib" data-a="toolbar-menu" aria-label="Tampilan toolbar Beranda" aria-haspopup="dialog">${svIc(SV_ICON.grid2)}</button>` +
+      `<button class="ib${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi penyimpanan" aria-haspopup="dialog">${IC.storage}</button>`;
     return;
   }
   if (S.search){
@@ -214,8 +214,7 @@ function renderHeader(){
   const style = hdr.dataset.hs = toolbarStyle();
   const about = `<button class="ib lg" data-a="about" aria-label="${updBadge() ? 'Tentang (pembaruan tersedia)' : 'Tentang'}">${IC.appicon}${updBadge() ? '<span class="updtag">Perbarui<i aria-hidden="true">*</i></span>' : ''}</button>`;
   const tabs = labels => SUBS.map(([k, ic, label, short]) =>
-      `<button class="st${S.sub === k ? ' on' : ''}" data-sub="${k}" aria-label="${label}">${IC[ic]}${labels ? `<span>${short}</span>` : ''}</button>`).join('') +
-    `<button class="st${S.folder ? ' flt' : ''}" data-a="folder" aria-label="Lokasi">${IC.storage}${labels ? '<span>Lokasi</span>' : ''}</button>`;
+      `<button class="st${S.sub === k ? ' on' : ''}" data-sub="${k}" aria-label="${label}">${IC[ic]}${labels ? `<span>${short}</span>` : ''}</button>`).join('');
   const right = '<div class="sp"></div>' + find + about;
   if (style === 'a') hdr.innerHTML = tabs() + '<div class="sp"></div><i class="vline"></i>' + find + about;
   else if (style === 'b') hdr.innerHTML = '<div class="seg">' + tabs() + '</div>' + right;
@@ -223,7 +222,7 @@ function renderHeader(){
     '<div class="chips">' + tabs(true) + '</div>';
   else {
     const cur = SUBS.find(x => x[0] === S.sub) || SUBS[0];
-    hdr.innerHTML = `<button class="vdd${S.folder ? ' flt' : ''}" data-a="viewmenu" aria-haspopup="menu">${IC[cur[1]]}<span>${cur[2]}</span><i>▾</i></button>` + right;
+    hdr.innerHTML = `<button class="vdd${S.folder ? ' flt' : ''}" data-a="viewmenu" aria-haspopup="menu">${IC[cur[1]]}<span class="vdl">${SUBS.map(x => `<span${x === cur ? '' : ' aria-hidden="true"'}>${x[2]}</span>`).join('')}</span><i>▾</i></button>` + right;
   }
 }
 
@@ -244,7 +243,7 @@ function renderNav(){
 
 function row(f){
   const m = FM[f.type];
-  const icon = `<div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}</div>`;
+  const icon = `<div class="fi${f.type === 'pdf' ? ' pdf' : ''}" style="background:${m.c}">${m.l}${f.locked ? `<span class="lk" role="img" aria-label="Terkunci">${IC.lock}</span>` : ''}</div>`;
   return `<div class="row${S.sel && S.sel.has(f.path) ? ' sel' : ''}" data-p="${esc(f.path)}">` + (S.view.startsWith('preview') ? `<div class="pv"><div class="pv-c"></div>${icon}</div>` : icon) +
     `<div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span>${fmtSize(f.size)}</span><i> | </i><span>${fmtDate(f.mtime)}</span></div></div>` +
     `<button class="dots" data-m="${esc(f.path)}" aria-label="Menu">${IC.dots}</button></div>`;
@@ -279,7 +278,32 @@ function renderList(){
   list.style.setProperty('--sel', sc);
   list.style.setProperty('--selbg', sc + '17');   /* warna sama, tembus pandang */
   window.Previews.watch(list, p => byPath.get(p), fileFromEntry);
+  fitNames();
 }
+
+/* Nama yang tidak muat dipotong di tengah: awal nama, "…", lalu akhir nama + ekstensi tetap terbaca. */
+function fitNames(){
+  list.querySelectorAll('.row .fn').forEach(el => {
+    const full = el.dataset.full || el.textContent;
+    el.textContent = full;
+    if (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1) return;
+    el.dataset.full = el.title = full;
+    const c = Array.from(full), dot = c.lastIndexOf('.');
+    const tail = c.slice(Math.max(0, (dot > 0 ? dot : c.length) - 6)).join('');
+    let lo = 0, hi = c.length - Array.from(tail).length;
+    while (lo < hi){
+      const mid = (lo + hi + 1) >> 1;
+      el.textContent = c.slice(0, mid).join('').trimEnd() + '…' + tail;
+      if (el.scrollHeight <= el.clientHeight + 1) lo = mid; else hi = mid - 1;
+    }
+    el.textContent = c.slice(0, lo).join('').trimEnd() + '…' + tail;
+  });
+}
+/* hitung ulang bila lebar daftar berubah (putar layar, kembali dari editor) */
+let fitWidth = 0;
+if (window.ResizeObserver) new ResizeObserver(() => {
+  if (list.clientWidth && list.clientWidth !== fitWidth){ fitWidth = list.clientWidth; fitNames(); }
+}).observe(list);
 
 function renderScan(){ scanbar.hidden = !S.scanning || !!S.page; }
 function render(){ renderHeader(); renderList(); renderNav(); renderScan(); }
@@ -493,7 +517,8 @@ function folderSheet(){
     const b = e.target.closest('.loc');
     if (!b) return;
     closeLayer();
-    S.folder = items[+b.dataset.i]; S.limit = PAGE; renderHeader(); renderList(); list.scrollTop = 0;
+    S.folder = items[+b.dataset.i]; S.limit = PAGE; S.page = null; render(); list.scrollTop = 0;
+    toast(S.folder ? 'Menampilkan folder: ' + name(S.folder) : 'Menampilkan semua lokasi');
   });
 }
 
@@ -1179,7 +1204,7 @@ window.addEventListener('office:saved', e => {
   const d = e.detail || {};
   if (!d.path) return;
   const ex = byPath.get(d.path);
-  if (ex){ ex.size = +d.size || ex.size; ex.mtime = +d.mtime || Date.now(); }
+  if (ex){ ex.size = +d.size || ex.size; ex.mtime = +d.mtime || Date.now(); ex.locked = false; }
   else { const o = norm(d); if (o.type) S.files.push(o); }
   indexFiles(); noteRecent(d.path); LS.set(KEYS.files, S.files);
 });

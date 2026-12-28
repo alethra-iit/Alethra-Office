@@ -353,19 +353,20 @@ html,body,
 .clr{position:relative;margin-left:6px}
 .clr::before{content:"";position:absolute;left:-3px;top:8px;bottom:8px;width:1px;background:var(--mut);opacity:.45}
 
-/* toolbar Beranda: empat tab dalam satu kapsul, tombol aksi di kanan */
+/* toolbar Beranda: tab dalam satu kapsul, tombol aksi di kanan */
 .seg{display:flex;min-width:0;margin-left:4px;padding:4px;border-radius:24px;background:var(--tile)}
 .seg .st{flex:0 1 42px;align-self:auto;height:40px;min-height:40px;border-radius:20px}
 .seg .st.on{background:var(--accbg);color:var(--acc)}
 .seg .st.on::after{display:none}
 .seg .st.flt{color:var(--acc)}
-/* kapsul mengisi sisa lebar agar ikon tab tidak berdempetan */
+/* kapsul ringkas selebar tiga ikonnya; tombol aksi tetap di kanan */
 #hdr:has(>.seg){padding-left:8px;padding-right:4px;gap:0}
-#hdr:has(>.seg)>.sp{display:none}
 #hdr:has(>.seg)>.ib{width:40px}
 #hdr:has(>.seg)>.ib.lg{width:44px;margin:0}
-.seg{flex:1;margin:0 8px 0 0}
-.seg .st{flex:1 1 0}
+.seg{flex:0 1 auto;margin:0}
+.seg .st{flex:0 1 54px;width:54px}
+/* A: tiga ikon tab dirapatkan */
+#hdr[data-hs="a"]>.st{flex-basis:52px}
 @media (max-width:350px){.seg .st svg,#hdr:has(>.seg)>.ib:not(.lg) svg{width:22px;height:22px}#hdr:has(>.seg)>.ib{width:36px}#hdr:has(>.seg)>.ib.lg{width:40px}}
 
 /* pilihan toolbar A: garis pemisah */
@@ -385,6 +386,10 @@ html,body,
 .vdd{display:flex;align-items:center;gap:8px;min-width:0;height:40px;margin-left:8px;padding:0 14px;border:0;border-radius:20px;background:var(--tile);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
 .vdd svg{flex:none;width:22px;height:22px}
 .vdd i{font-style:normal}
+/* semua label ditumpuk di satu sel: lebar tombol selalu mengikuti label terpanjang */
+.vdl{display:grid;text-align:left}
+.vdl>span{grid-area:1/1}
+.vdl>[aria-hidden]{visibility:hidden}
 .vdd.flt{color:var(--acc)}
 #layer .dim.clear{background:transparent;animation:none}
 .vmenu{position:fixed;left:12px;z-index:51;width:220px;padding:6px 0;border-radius:16px;background:var(--card);box-shadow:0 4px 22px rgba(0,0,0,.28);animation:fade .15s}
@@ -419,12 +424,19 @@ html,body,
 .pdd{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;background:var(--tile);font-size:11px;font-weight:600;white-space:nowrap}
 .pdd svg{width:15px;height:15px}
 @media (max-width:350px){.pi{width:21px}.pseg .pi{width:23px}.pchip svg{display:none}}
-/* kapsul mini melebar, sama seperti toolbar aslinya */
-.pvw-b .pseg{flex:1;margin-right:6px}
-.pvw-b .pseg .pi{flex:1}
-.pvw-b .psp{display:none}
 
 /* popup pilihan toolbar (dibuka dari halaman Tentang) */
 .sheet.tb-sheet{padding:18px 14px calc(var(--sab) + 14px)}
 .tb-sheet .s-t{padding:0 6px 6px}
-#hdr>.ib[data-a="toolbar-menu"]{margin-right:4px}
+#hdr>.ib[data-a="folder"]{margin-right:4px}
+#hdr>.ib[data-a="folder"].flt{color:var(--acc)}
+/* pratinjau A dan B: jarak ikon tab mengikuti toolbar asli */
+.pvw-a .pi:nth-child(-n+3){width:44px}
+.pvw-b .pseg .pi{width:46px}
+@media (max-width:350px){.pvw-a .pi:nth-child(-n+3){width:32px}.pvw-b .pseg .pi{width:34px}}
+/* kunci (berkas berkata sandi): lencana di atas ikon berkas sebelah kiri */
+.row>.fi{position:relative}
+.lk{position:absolute;right:-9px;bottom:-7px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.lk svg{width:14px;height:14px}
+.pv.ok .fi .lk{right:auto;left:-10px;bottom:-4px;width:16px;height:16px}
+.pv.ok .fi .lk svg{width:11px;height:11px}

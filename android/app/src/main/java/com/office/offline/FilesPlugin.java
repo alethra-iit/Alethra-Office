@@ -149,6 +149,7 @@ public class FilesPlugin extends Plugin {
                             o.put("size", f.length());
                             o.put("mtime", f.lastModified());
                             o.put("ext", ext);
+                            o.put("locked", isLocked(f, ext));
                             arr.put(o);
                             count++;
                             if (count >= MAX_FILES) break;
@@ -163,6 +164,46 @@ public class FilesPlugin extends Plugin {
                 call.reject("Gagal memindai berkas", e);
             }
         }).start();
+    }
+
+    /* hasil pemeriksaan disimpan per berkas agar pindai ulang tetap cepat */
+    private static final java.util.Map<String, Boolean> LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int PEEK = 64 * 1024;
+
+    /* Terkunci = berkas diproteksi kata sandi.
+       docx/xlsx/pptx terenkripsi berbentuk wadah OLE (bukan zip); PDF punya entri /Encrypt. */
+    private static boolean isLocked(File f, String ext) {
+        String key = f.getAbsolutePath() + "|" + f.length() + "|" + f.lastModified();
+        Boolean known = LOCKS.get(key);
+        if (known != null) return known;
+        boolean locked = false;
+        try (java.io.RandomAccessFile in = new java.io.RandomAccessFile(f, "r")) {
+            long len = in.length();
+            if (ext.equals("pdf")) {
+                byte[] b = new byte[(int) Math.min(len, PEEK)];
+                in.readFully(b);
+                locked = hasEncrypt(b);
+                if (!locked && len > PEEK) {
+                    in.seek(len - PEEK);
+                    in.readFully(b);
+                    locked = hasEncrypt(b);
+                }
+            } else if (len >= 4) {
+                locked = in.readInt() == 0xD0CF11E0;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        LOCKS.put(key, locked);
+        return locked;
+    }
+
+    private static boolean hasEncrypt(byte[] b) {
+        String s = new String(b, java.nio.charset.StandardCharsets.ISO_8859_1);
+        for (int i = s.indexOf("/Encrypt"); i >= 0; i = s.indexOf("/Encrypt", i + 8)) {
+            if (i + 8 >= s.length() || !Character.isLetter(s.charAt(i + 8))) return true;
+        }
+        return false;
     }
 
     private static String extOf(String name) {
