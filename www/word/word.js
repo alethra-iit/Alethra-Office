@@ -3999,7 +3999,7 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
     draw();
   };
   fnDaftar={newBul,newNum,mkFont,mkCss};
-  const modify=i=>{const o={...M[i]},fonts=[['','(bawaan)'],...FONTS.map(f=>[f,f])];
+  const modify=(i,nw)=>{const o={...(nw?nw.o:M[i])},fonts=[['','(bawaan)'],...FONTS.map(f=>[f,f])];
     const all=STY.map((x,j)=>[j,x[0]]);
     const d=dlg('Ubah Gaya',`${F('name','Nama','text',o.name||STY[i][0])}<label>Tipe gaya<input type="text" disabled style="width:100%;box-sizing:border-box" value="${STY[i][1]==='i'?'Karakter':'Paragraf'}"></label>${F('base','Gaya berdasarkan','',o.base,[['','(tanpa gaya)'],...all.filter(x=>x[0]!==i)])}${F('next','<span>Gaya paragraf<br>berikutnya</span>','',o.next,[['','(bawaan)'],...STY.map((x,j)=>[j,x[0]])])}
 <div class="mr gfc"><button type="button" class="b gdd gfont" data-g="font" title="Font" aria-label="Font"><span class="v"></span><i class="ar">▾</i></button><button type="button" class="b gdd gsize" data-g="size" title="Ukuran font" aria-label="Ukuran font"><span class="v"></span><i class="ar">▾</i></button><button type="button" class="b gclr" data-g="color" title="Warna font" aria-label="Warna font"><span>${WI.fcolor}</span><i class="ar">▾</i></button><select class="gscr" title="Jenis teks" aria-label="Jenis teks"><option value="all">Semua</option><option value="latin" selected>Latin</option><option value="asian">Asia</option></select></div>
@@ -4008,8 +4008,12 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
 <div class="pv" style="height:150px;min-height:150px;flex:none;overflow:hidden;padding:6px 8px;text-align:left"><div style="zoom:.55;font:11pt/1.2 Calibri,Carlito,sans-serif"><div style="color:#aaa;text-align:justify;margin-bottom:8pt">${'Paragraf Sebelumnya '.repeat(8)}</div><div class="smp">${'Teks Contoh '.repeat(12)}</div><div style="color:#aaa;text-align:justify;margin-top:8pt">${'Paragraf Berikutnya '.repeat(30)}</div></div></div><div class="ds"></div>
 
 <div class="mr"><label class="ck"><input type="checkbox" class="gal0"${o.hide?'':' checked'}>Tambahkan ke galeri Gaya</label><label class="ck"><input type="checkbox" data-k="auto"${o.auto?' checked':''}>Perbarui otomatis</label></div>
-<div class="mr"><label class="ck"><input type="radio" name="styscope" checked>Hanya di dokumen ini</label><label class="ck"><input type="radio" name="styscope" class="tpl">Dokumen baru dari templat ini</label></div>`,v=>{o.hide=!v.querySelector('.gal0').checked;M[i]=o;if(v.querySelector('.tpl').checked)store.set('stytpl',{...store.get('stytpl',{}),[i]:o});paint();},'OK');
+<div class="mr"><label class="ck"><input type="radio" name="styscope" checked>Hanya di dokumen ini</label><label class="ck"><input type="radio" name="styscope" class="tpl">Dokumen baru dari templat ini</label></div>`,v=>{o.hide=!v.querySelector('.gal0').checked;
+      if(nw)return nw.done(o,css(eff(i,o),true));
+      M[i]=o;if(v.querySelector('.tpl').checked)store.set('stytpl',{...store.get('stytpl',{}),[i]:o});paint();},'OK');
     d.querySelector('.dg').classList.add('mst','sm');
+    /* gaya buatan sendiri diterapkan sebagai format langsung: pilihan yang tidak bisa dibawa dimatikan */
+    if(nw){d.querySelectorAll('[data-k=next],[data-k=auto],[name=styscope]').forEach(x=>x.disabled=true);d.querySelectorAll('[data-k=next],[data-k=auto],[name=styscope]').forEach(x=>x.closest('label').style.opacity=.45);}
     /* Nama s.d. Gaya berikutnya: label di samping, kolom selebar label terpanjang */
     [...d.querySelectorAll('.db > label')].slice(0,4).forEach(l=>{l.style.cssText='display:grid;grid-template-columns:9.6em minmax(0,1fr);align-items:center;gap:8px;flex:none';l.lastElementChild.style.cssText='width:100%;box-sizing:border-box;min-width:0';});
     /* Format: tombol menu ke atas di kiri, sebaris dengan Batal dan OK */
@@ -4077,7 +4081,7 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
       if(k==='border')return bsDlg(null,{o,done:show});
       if(P)sub(P[0],o,P[1],show);};
     fm.onclick=()=>{wd.querySelector('.stym')?.remove();const m=document.createElement('div');m.className='stym';m.setAttribute('role','menu');
-      m.innerHTML=[['font','Font…'],['para','Paragraf…'],['tab','Tab…'],['border','Batas…'],['frame','Bingkai…'],['num','Penomoran…'],['key','Tombol pintasan…'],['fx','Efek Teks…']].map(([k,t])=>`<button type="button" role="menuitem" data-k="${k}"${STY[i][1]==='i'&&(k==='para'||k==='tab'||k==='frame'||k==='num')?' disabled':''}>${t}</button>`).join('');
+      m.innerHTML=[['font','Font…'],['para','Paragraf…'],['tab','Tab…'],['border','Batas…'],['frame','Bingkai…'],['num','Penomoran…'],['key','Tombol pintasan…'],['fx','Efek Teks…']].map(([k,t])=>`<button type="button" role="menuitem" data-k="${k}"${(STY[i][1]==='i'&&(k==='para'||k==='tab'||k==='frame'||k==='num'))||(nw&&(k==='tab'||k==='frame'||k==='num'||k==='key'))?' disabled':''}>${t}</button>`).join('');
       wd.appendChild(m);const r=fm.getBoundingClientRect();m.style.cssText=`left:${r.left}px;top:${r.top-m.offsetHeight-2}px;z-index:999;width:max-content;min-width:0`;
       m.onclick=e=>{const k=e.target.dataset.k;if(k){m.remove();pick(k);}};
       setTimeout(()=>document.addEventListener('pointerdown',e=>{if(!m.contains(e.target))m.remove();},{once:true,capture:true}));};};
@@ -4213,6 +4217,7 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
       const ig=root.getAttributeNS(MC,'Ignorable')||'';if(!/\bw14\b/.test(ig))root.setAttributeNS(MC,'mc:Ignorable',(ig+' w14').trim());}
     z.file('word/styles.xml',new XMLSerializer().serializeToString(X));};
   return{
+    baru(o,done){modify(0,{o,done});},
     tabsOf(el){for(const[i,o]of Object.entries(M))if(STY[i]&&STY[i][1]!=='i'&&el.matches(sel(i))){const t=eff(i,o).tabs;if(t)return t;}return '';},
     /* "Atur sebagai Default" dari popup Paragraf dokumen: gaya Normal dokumen ini dan dokumen baru */
     paraDefault(n){n={...n};delete n.brk;delete n.olvl;   /* hanya berlaku per paragraf */
@@ -6169,14 +6174,17 @@ function bib(){
       all.forEach((b,i)=>{if(i)b.style.marginTop='0pt';if(i<all.length-1)b.style.marginBottom='0pt';});sched();},
     stynav(d){const g=$$('.gal')[0];if(!g||!g.children[0])return;const h=g.children[0].offsetHeight+2;g.scrollBy({top:d*h,behavior:'smooth'});},
     stymore(){
+      /* ikon menu opsi gaya, meniru Word */
+      const A2='<path d="M2.5 18 7.5 6l5 12M4.3 14h6.4" stroke="#41464d" stroke-width="1.7"/>';
+      const icNew=ICS('<path d="M9 14 13 4l4 10m-6.6-3.4h5.2" stroke="#41464d" stroke-width="1.6"/><path d="m8 22 4.5-10.5L17 22m-7.4-3.6h5.8" stroke="#2b579a" stroke-width="1.8"/><path d="m5 1 1.3 3.2L9.5 5.5 6.3 6.8 5 10 3.7 6.8.5 5.5l3.2-1.3z" fill="#f2b53a" stroke="#c98a12" stroke-width=".8"/>'),
+        icClear=ICS(A2+'<path d="m11 17 6-7 5.5 4.6-6 7h-2.8z" fill="#f08ca6" stroke="#b04766" stroke-width="1.3"/><path d="m13.4 14.2 5.5 4.6" stroke="#b04766" stroke-width="1.3"/>'),
+        icApply=ICS('<path d="M2 13 6 3l4 10M3.4 9.6h5.2" stroke="#41464d" stroke-width="1.6"/><path d="m7.5 21 4-10 4 10m-6.6-3.4h5.2" stroke="#2b579a" stroke-width="1.8"/><path d="M19.5 8c2.5 3 2.5 7.5-.5 10.5m0-3.5v3.7h3.7" stroke="#2b79d0" stroke-width="1.8"/>');
       const own=store.get('mystyles',[]);
-      openWP(curAnchor,`<div style="width:min(520px,92vw);max-height:65vh;overflow:auto"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr))">${STY.map((s,i)=>s[3]?'':styBtn(s,`data-v="s${i}"`)).join('')}${own.map((s,i)=>`<button class="sty" data-v="m${i}"><span style="${attr(s.css)}">AaBbCcDd</span><small>${esc(s.name)}</small></button>`).join('')}</div><hr style="border:0;border-top:1px solid #ddd"><div class="mi" data-v="new"><span>Buat Gaya…</span></div><div class="mi" data-v="clear"><span>Hapus Pemformatan</span></div><div class="mi" data-v="apply"><span>Terapkan Gaya…</span></div></div>`,e=>{
+      openWP(curAnchor,`<div style="width:min(520px,92vw);max-height:65vh;overflow:auto"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr))">${STY.map((s,i)=>s[3]?'':styBtn(s,`data-v="s${i}"`)).join('')}${own.map((s,i)=>s.hide?'':`<button class="sty" data-v="m${i}"><span style="${attr(s.css)}">AaBbCcDd</span><small>${esc(s.name)}</small></button>`).join('')}</div><hr style="border:0;border-top:1px solid #ddd"><div class="mi" data-v="new">${icNew}<span>Buat Gaya…</span></div><div class="mi" data-v="clear">${icClear}<span>Hapus Pemformatan</span></div><div class="mi" data-v="apply">${icApply}<span>Terapkan Gaya…</span></div></div>`,e=>{
         const t=e.target.closest('[data-v]');if(!t)return;closeWP();const v=t.dataset.v;
         if(v[0]==='s')return acts.style(+v.slice(1));if(v[0]==='m')return acts.mystyle(own[+v.slice(1)]);
         if(v==='clear'){focus();exec('removeFormat');exec('formatBlock','P');blocks().forEach(b=>{b.className='';b.removeAttribute('style');});return page.dispatchEvent(new Event('input',{bubbles:true}));}
-        if(v==='new'){const b=curBlock();if(!b)return toast('Letakkan kursor di paragraf contoh dulu');let n=getSelection().anchorNode;n=n.nodeType===3?n.parentElement:n;const c=getComputedStyle(n);
-          const css=`font-family:${c.fontFamily.replace(/"/g,"'")};font-size:${c.fontSize};color:${c.color};font-weight:${c.fontWeight};font-style:${c.fontStyle};text-decoration:${c.textDecorationLine};text-align:${getComputedStyle(b).textAlign}`;
-          const d=dlgTetap('Buat Gaya Baru',`<label>Nama gaya <input type="text" value="Gaya ${own.length+1}"></label>`,()=>{store.set('mystyles',[...own,{name:d.querySelector('input').value.trim()||'Gaya '+(own.length+1),css}]);toast('Gaya disimpan');});return;}
+        if(v==='new')return newStyle();
         const all=[...STY.map((s,i)=>['s'+i,s[0]]),...own.map((s,i)=>['m'+i,s.name])];
         const d=dlgTetap('Terapkan Gaya',`<select size="10">${all.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select>`,()=>{const k=d.querySelector('select').value;if(!k)return false;k[0]==='s'?acts.style(+k.slice(1)):acts.mystyle(own[+k.slice(1)]);},'Terapkan');
       });},
@@ -6518,6 +6526,30 @@ function bib(){
     g.querySelector('.sg-x').onclick=()=>d.remove();
     g.querySelector('.sg-help').onclick=()=>window.PopupBantuan(g.querySelector('.sg-help'),help);
     d.addEventListener('keydown',e=>{if(e.key==='Escape')d.remove();});
+  };
+  const newStyle=()=>{
+    const b=curBlock();if(!b)return toast('Letakkan kursor di paragraf contoh dulu');
+    let n=getSelection().anchorNode;n=n&&(n.nodeType===3?n.parentElement:n);if(!n||!b.contains(n))n=b;
+    const c=getComputedStyle(n),own=store.get('mystyles',[]),back=holdCiteSel();
+    const o={font:c.fontFamily.split(',')[0].replace(/["']/g,''),size:Math.round(parseFloat(c.fontSize)*7.5)/10,b:+c.fontWeight>=600,i:c.fontStyle==='italic',u:c.textDecorationLine.includes('underline'),
+      color:'#'+c.color.match(/\d+/g).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''),align:getComputedStyle(b).textAlign.replace('start','left').replace('end','right')};
+    let no=1;while(own.some(s=>s.name==='Gaya'+no))no++;
+    const taken=t=>[...STY.map(s=>s[0]),...own.map(s=>s.name)].some(x=>x.toLowerCase()===t.toLowerCase());
+    const simpan=(name,st,css)=>{
+      if(!name){toast('Nama gaya tidak boleh kosong');return false;}
+      if(taken(name)){toast('Nama gaya sudah dipakai');return false;}
+      const s={name,css,o:st,...(st.hide&&{hide:true})};store.set('mystyles',[...own,s]);
+      setTimeout(()=>{back();acts.mystyle(s);toast('Gaya disimpan');});};
+    const d=dlg('Buat Gaya Baru dari Pemformatan',`<label><span><u>N</u>ama:</span><input type="text" class="rn" maxlength="30" autocomplete="off"></label><div>Pratinjau gaya paragraf:</div><div class="nsp" style="height:64px;flex:none;display:flex;align-items:center;overflow:hidden;white-space:nowrap;border:1px solid #bbb;background:#fff;padding:0 8px"><span style="width:100%"></span></div>`,
+      x=>simpan(x.querySelector('.rn').value.trim(),o,STYX.cssOf(o)),'OK');
+    winDlg(d,'Ketik nama gaya, lalu tekan OK untuk membuatnya dari format paragraf tempat kursor berada. Tekan Ubah untuk mengatur formatnya lebih dulu.');
+    d.querySelector('.dg').classList.add('rnd');
+    const inp=d.querySelector('.rn'),pv=d.querySelector('.nsp span'),show=()=>{pv.style.cssText='width:100%;'+STYX.cssOf(o)+';margin:0';pv.textContent=inp.value;};
+    const md=document.createElement('button');md.type='button';md.className='md';md.innerHTML='<u>U</u>bah…';d.querySelector('.dbt').insertBefore(md,d.querySelector('.dbt .x'));
+    md.onclick=()=>{const name=inp.value.trim()||'Gaya'+no;d.remove();
+      STYX.baru({...o,name},(st,css)=>simpan(String(st.name||'').trim(),st,css));};
+    inp.value='Gaya'+no;show();inp.addEventListener('input',show);inp.focus();inp.select();
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();d.querySelector('.ok').click();}});
   };
   const form=(title,body,ok)=>dlg(title,body,d=>ok(k=>d.querySelector('.'+k).value),'Sisipkan');
   const addShape=(data,w,h,wrap)=>{
