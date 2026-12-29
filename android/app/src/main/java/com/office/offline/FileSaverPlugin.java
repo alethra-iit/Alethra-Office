@@ -1,8 +1,11 @@
 package com.office.offline;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -88,6 +91,55 @@ public class FileSaverPlugin extends Plugin {
                     res.put("uri", f.getAbsolutePath());
                 }
                 call.resolve(res);
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "Gagal menyimpan", e);
+            }
+        }).start();
+    }
+
+    /** Simpan JPEG ke galeri: folder Pictures/Alethra. */
+    @PluginMethod
+    public void saveImage(PluginCall call) {
+        final String name = call.getString("name", "Pindaian.jpg").replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        final String data = call.getString("data", "");
+        if (data == null || data.isEmpty()) {
+            call.reject("Data kosong");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && getContext().checkSelfPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            call.reject("Butuh izin penyimpanan", "PERMISSION");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Context ctx = getContext();
+                byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver cr = ctx.getContentResolver();
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Alethra");
+                    Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) throw new Exception("Tidak bisa menyimpan ke galeri");
+                    try (OutputStream os = cr.openOutputStream(uri)) {
+                        if (os == null) throw new Exception("Tidak bisa menulis gambar");
+                        os.write(bytes);
+                    } catch (Exception e) {
+                        cr.delete(uri, null, null);
+                        throw e;
+                    }
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Alethra");
+                    if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("Folder galeri tidak bisa dibuat");
+                    File f = uniqueFile(dir, name);
+                    try (FileOutputStream os = new FileOutputStream(f)) {
+                        os.write(bytes);
+                    }
+                    MediaScannerConnection.scanFile(ctx, new String[]{f.getAbsolutePath()}, new String[]{"image/jpeg"}, null);
+                }
+                call.resolve();
             } catch (Exception e) {
                 call.reject(e.getMessage() != null ? e.getMessage() : "Gagal menyimpan", e);
             }

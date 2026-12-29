@@ -1205,11 +1205,12 @@ async function rescan(){
 }
 
 /* ------------------------------------------------------------------ pindai dokumen jadi PDF */
-async function savePdfScan(data){
+async function savePdfScan(data, base){
   const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
+  const name = `${base || `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`}.pdf`;
   if (!N.isNative){ /* versi web: unduh */
     const a = document.createElement('a'); a.href = 'data:application/pdf;base64,' + data; a.download = name; a.click();
+    setTab('pdf');
     return true;
   }
   if (!await N.checkAccess()){
@@ -1219,14 +1220,31 @@ async function savePdfScan(data){
   }
   const saved = await Files.writeFile({ name, data });
   window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
-  render();
-  const f = byPath.get(saved.path);
-  if (f) setTimeout(() => openEntry(f));
+  setTab('pdf'); /* kembali ke menu PDF tanpa membuka berkasnya */
+  return true;
+}
+/* hasil pindaian sebagai gambar JPEG ke galeri, satu berkas per halaman */
+async function saveScanImages(images, base){
+  const names = images.map((_, i) => `${base}${images.length > 1 ? ` - ${i + 1}` : ''}.jpg`);
+  if (!N.isNative){ /* versi web: unduh */
+    images.forEach((data, i) => { const a = document.createElement('a'); a.href = 'data:image/jpeg;base64,' + data; a.download = names[i]; a.click(); });
+  } else {
+    try {
+      for (let i = 0; i < images.length; i++) await N.FileSaver.saveImage({ name:names[i], data:images[i] });
+    } catch(e){
+      if (!e || e.code !== 'PERMISSION') throw e; /* hanya Android 9 ke bawah */
+      await Files.requestAccess();
+      toast('Izinkan akses penyimpanan, lalu ketuk Simpan gambar lagi');
+      return false;
+    }
+  }
+  setTab('pdf');
+  toast('File scan disimpan di galeri');
   return true;
 }
 /* pilih pemindai: Google (bila didukung) atau bawaan Alethra */
 let scanBusy = false, scanDl = false;
-const scanBuiltin = () => window.DocScan.open(savePdfScan);
+const scanBuiltin = () => window.DocScan.open(savePdfScan, saveScanImages);
 async function scanGoogle(){
   if (!await N.checkAccess()){   /* minta dulu, agar hasil pindaian tidak hilang */
     await Files.requestAccess();

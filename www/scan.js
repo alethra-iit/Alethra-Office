@@ -1,5 +1,5 @@
 /* Pindai dokumen milik Alethra: layar native (ScanActivity: Camera2, deteksi tepi, potong) -> tinjau -> PDF.
-   window.DocScan.open(onDone), .back() */
+   window.DocScan.open(onPdf, onImages), .back() */
 (function(){
 'use strict';
 const CSS = `#dscan{position:fixed;inset:0;z-index:1500;background:#141414;color:#fff;display:flex;flex-direction:column;padding:var(--sat,0px) 0 var(--sab,0px);font:14px system-ui,sans-serif}
@@ -23,15 +23,16 @@ const CSS = `#dscan{position:fixed;inset:0;z-index:1500;background:#141414;color
 #dscan .dask>div{width:100%;max-width:320px;background:#232323;border-radius:20px;padding:20px}
 #dscan .dask b{display:block;font-size:18px}#dscan .dask p{margin:8px 0 20px;color:#bdbdbd;line-height:1.45}
 #dscan .dask nav{display:flex;gap:8px}#dscan .dask button{flex:1;min-height:44px;font-weight:600}
-#dscan .act{grid-template-columns:52px 52px minmax(0,1fr)}#dscan .act button{display:flex;align-items:center;justify-content:center}#dscan .act .main{font-weight:600}`;
-let root, pages = [], cur = 0, step = '', done, busy = false;
+#dscan .act{grid-template-columns:52px 52px 52px minmax(0,1fr)}#dscan .act button{display:flex;align-items:center;justify-content:center}#dscan .act .main{font-weight:600}#dscan .h [data-k=name]{width:auto;min-width:56px;gap:4px;padding:0 4px}
+#dscan .dask input{box-sizing:border-box;width:100%;margin:12px 0 20px;padding:12px;border:1px solid #555;border-radius:10px;background:#141414;color:#fff;font:inherit;font-size:16px}`;
+let root, pages = [], cur = 0, step = '', done, doneImg, name = '', busy = false;
 
 const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const toast = m => (window.OfficeNative && window.OfficeNative.toast || alert)(m);
 function canvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
-function screen(name, title, body, foot){
-  step = name;
-  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button><b>${title}</b></div>${body}<div class="b f-${name}">${foot}</div>`;
+function screen(kind, title, body, foot, tool = ''){
+  step = kind;
+  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button><b>${title}</b>${tool}</div>${body}<div class="b f-${kind}">${foot}</div>`;
 }
 
 /* ---------- 1. kamera dan potong sudut: layar native ---------- */
@@ -120,7 +121,8 @@ function review(){
   screen('review', `Tinjau: halaman ${cur+1} dari ${pages.length}`,
     `<div class="v"><div class="pv"></div>${f === 'color' ? '' : `<div class="amt"><output>${pages[cur].amt ?? 100}%</output><input id="dscan-amt" type="range" min="0" max="100" value="${pages[cur].amt ?? 100}" aria-label="Intensitas"></div>`}</div><div class="strip">${pages.map((_, i) => `<button data-k="p:${i}"${i === cur ? ' class="on"' : ''}>${i+1}</button>`).join('')}<button class="add" data-k="add">+ Halaman</button></div>`,
     '<div class="dseg">' + fb('color','Original') + fb('bright','Cerah') + fb('doc','Dokumen') + fb('gray','Abu-abu') + fb('bw','Hitam-putih') + fb('sepia','Sepia') + '</div>' +
-    '<div class="act"><button data-k="rot" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="11" height="11" rx="2"/><path d="M11 4h2a6 6 0 0 1 6 6v4M16 11.5l3 3 3-3"/></svg></button><button data-k="del" aria-label="Hapus" title="Hapus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button class="main" data-k="save">Simpan PDF</button></div>');
+    '<div class="act"><button data-k="rot" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="11" height="11" rx="2"/><path d="M11 4h2a6 6 0 0 1 6 6v4M16 11.5l3 3 3-3"/></svg></button><button data-k="del" aria-label="Hapus" title="Hapus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button data-k="img" aria-label="Simpan gambar" title="Simpan gambar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h5M3 17l5-5 4 4M18 13v8M14.5 17.5L18 21l3.5-3.5"/><circle cx="14.5" cy="8.5" r="1.5"/></svg></button><button class="main" data-k="save">Simpan PDF</button></div>',
+    '<button data-k="name" aria-label="Ubah nama" title="Ubah nama"><svg viewBox="0 0 36 24" width="36" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5H2v14h17M19 5h6M19 19h14v-6M19 2.5v19M17 2.5h4M17 21.5h4M5 15.5L8 8.5l3 7M6.1 13h3.8M13 8.5v7M22.5 16.5l1-3.5 8-8 2.5 2.5-8 8z"/><circle cx="14.8" cy="13.6" r="1.9"/></svg></button>');
   const pg = pages[cur], pv = root.querySelector('.pv'), slider = root.querySelector('#dscan-amt');
   if (!slider) pv.appendChild(rotated(pg));
   else {
@@ -143,7 +145,29 @@ async function save(){
     doc.addPage([W, H]).drawImage(img, { x:0, y:0, width:W, height:H });
   }
   const data = await doc.saveAsBase64();
-  if (await done(data) !== false) close();
+  if (await done(data, name) !== false) close();
+}
+async function saveImages(){
+  const images = pages.map(pg => render(pg).toDataURL('image/jpeg', .92).split(',')[1]);
+  if (await doneImg(images, name) !== false) close();
+}
+
+/* ---------- ubah nama sebelum disimpan ---------- */
+function defaultName(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+}
+function askName(){
+  root.appendChild(el(`<div class="dask" role="dialog" aria-modal="true" aria-labelledby="dask-t"><div><b id="dask-t">Ubah nama</b><input type="text" aria-label="Nama berkas" autocomplete="off" spellcheck="false"><nav><button data-k="no">Batal</button><button class="main" data-k="name-ok">Simpan nama</button></nav></div></div>`));
+  const i = root.querySelector('.dask input');
+  i.value = name;
+  i.onkeydown = e => { if (e.key === 'Enter') setName(); };
+  i.focus(); i.select();
+}
+function setName(){
+  const v = root.querySelector('.dask input').value.replace(/[\\/:*?"<>|]+/g, '').replace(/\.(pdf|jpe?g)$/i, '').replace(/^[.\s]+|\s+$/g, '');
+  if (v) name = v;
+  root.querySelector('.dask').remove();
 }
 
 function ask(){
@@ -153,6 +177,8 @@ async function act(k){
   if (busy) return;
   if (k === 'no') return root.querySelector('.dask').remove();
   if (k === 'yes') return close();
+  if (k === 'name') return askName();
+  if (k === 'name-ok') return setName();
   if (k === 'back') return back();
   if (k === 'add') return camera();
   if (k[0] === 'p' && k[1] === ':'){ cur = +k.slice(2); return review(); }
@@ -162,6 +188,7 @@ async function act(k){
   busy = true;
   try {
     if (k === 'save') await save();
+    if (k === 'img') await saveImages();
   } catch(e){ toast('Gagal: ' + ((e && e.message) || e)); }
   finally { busy = false; }
 }
@@ -178,10 +205,10 @@ function back(){
   else close();
   return true;
 }
-function open(onDone){
+function open(onPdf, onImages){
   if (root) return;
   if (!window.OfficeNative || !window.OfficeNative.DocScan){ alert('Pemindai hanya tersedia di aplikasi Android'); return; }
-  done = onDone; pages = []; cur = 0;
+  done = onPdf; doneImg = onImages; name = defaultName(); pages = []; cur = 0;
   if (!document.getElementById('dscan-css')){ const s = el(`<style id="dscan-css">${CSS}</style>`); document.head.appendChild(s); }
   root = el('<div id="dscan"></div>');
   root.onclick = e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) act(b.dataset.k); };
