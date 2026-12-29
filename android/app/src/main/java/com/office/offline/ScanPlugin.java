@@ -8,6 +8,11 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 
+import com.google.android.gms.common.moduleinstall.InstallStatusListener;
+import com.google.android.gms.common.moduleinstall.ModuleInstall;
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient;
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -23,6 +28,7 @@ import java.io.InputStream;
 /**
  * Pindai dokumen dengan kamera (ML Kit Document Scanner; layar pemindai dan modelnya
  * diunduh Google Play Services). scan() -> {data: PDF base64} atau {cancelled: true}.
+ * status() -> {installed}; gagal bila HP tidak mendukung. download() memasang modul (event "scanProgress").
  */
 @CapacitorPlugin(name = "Scan")
 public class ScanPlugin extends Plugin {
@@ -60,16 +66,59 @@ public class ScanPlugin extends Plugin {
                 });
     }
 
-    @PluginMethod
-    public void scan(PluginCall call) {
-        if (pending != null) { call.reject("Pemindai sedang dibuka"); return; }
-        pending = call;
-        GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+    private GmsDocumentScannerOptions options() {
+        return new GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(true)
                 .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                 .build();
-        GmsDocumentScanning.getClient(options).getStartScanIntent(getActivity())
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        ModuleInstall.getClient(getContext()).areModulesAvailable(GmsDocumentScanning.getClient(options()))
+                .addOnSuccessListener(r -> {
+                    JSObject res = new JSObject();
+                    res.put("installed", r.areModulesAvailable());
+                    call.resolve(res);
+                })
+                .addOnFailureListener(e -> call.reject("Google Play Services tidak tersedia: " + e.getMessage()));
+    }
+
+    @PluginMethod
+    public void download(PluginCall call) {
+        ModuleInstallClient client = ModuleInstall.getClient(getContext());
+        InstallStatusListener listener = new InstallStatusListener() {
+            @Override
+            public void onInstallStatusUpdated(ModuleInstallStatusUpdate u) {
+                ModuleInstallStatusUpdate.ProgressInfo pi = u.getProgressInfo();
+                if (pi != null && pi.getTotalBytesToDownload() > 0) {
+                    JSObject ev = new JSObject();
+                    ev.put("percent", pi.getBytesDownloaded() * 100 / pi.getTotalBytesToDownload());
+                    notifyListeners("scanProgress", ev);
+                }
+                int s = u.getInstallState();
+                if (s == ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED) {
+                    client.unregisterListener(this);
+                    call.resolve();
+                } else if (s == ModuleInstallStatusUpdate.InstallState.STATE_FAILED
+                        || s == ModuleInstallStatusUpdate.InstallState.STATE_CANCELED) {
+                    client.unregisterListener(this);
+                    call.reject("Unduhan gagal (kode " + u.getErrorCode() + ")");
+                }
+            }
+        };
+        client.installModules(ModuleInstallRequest.newBuilder()
+                        .addApi(GmsDocumentScanning.getClient(options())).setListener(listener).build())
+                .addOnSuccessListener(r -> { if (r.areModulesAlreadyInstalled()) call.resolve(); })
+                .addOnFailureListener(e -> call.reject("Unduhan gagal: " + e.getMessage()));
+    }
+
+    @PluginMethod
+    public void scan(PluginCall call) {
+        if (pending != null) { call.reject("Pemindai sedang dibuka"); return; }
+        pending = call;
+        GmsDocumentScanning.getClient(options()).getStartScanIntent(getActivity())
                 .addOnSuccessListener(sender -> launcher.launch(new IntentSenderRequest.Builder(sender).build()))
                 .addOnFailureListener(e -> {
                     pending = null;

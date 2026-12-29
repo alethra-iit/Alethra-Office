@@ -1205,30 +1205,73 @@ async function rescan(){
 }
 
 /* ------------------------------------------------------------------ pindai dokumen jadi PDF */
-let docScanning = false;
-async function scanDocument(){
-  if (docScanning) return;
-  if (!N.Scan){ toast('Pindai dokumen hanya tersedia di aplikasi Android'); return; }
-  docScanning = true;
-  try {
-    if (!await N.checkAccess()){
-      await Files.requestAccess();
-      toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk pindai lagi");
-      return;
-    }
-    const r = await N.Scan.scan();
-    if (!r || r.cancelled) return;
-    const d = new Date(), p = n => String(n).padStart(2, '0');
-    const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
-    const saved = await Files.writeFile({ name, data: r.data });
-    window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
-    render();
-    const f = byPath.get(saved.path);
-    if (f) await openEntry(f);
-  } catch(e){ toast((e && e.message) || 'Gagal memindai'); }
-  finally { docScanning = false; }
+async function savePdfScan(data){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
+  if (!N.isNative){ /* versi web: unduh */
+    const a = document.createElement('a'); a.href = 'data:application/pdf;base64,' + data; a.download = name; a.click();
+    return true;
+  }
+  if (!await N.checkAccess()){
+    await Files.requestAccess();
+    toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk Simpan PDF lagi");
+    return false;   /* halaman pindaian tetap ada */
+  }
+  const saved = await Files.writeFile({ name, data });
+  window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
+  render();
+  const f = byPath.get(saved.path);
+  if (f) setTimeout(() => openEntry(f));
+  return true;
 }
-$('#scanfab').addEventListener('click', scanDocument);
+/* pilih pemindai: Google (bila didukung) atau bawaan Alethra */
+let scanBusy = false, scanDl = false;
+const scanBuiltin = () => window.DocScan.open(savePdfScan);
+async function scanGoogle(){
+  if (!await N.checkAccess()){   /* minta dulu, agar hasil pindaian tidak hilang */
+    await Files.requestAccess();
+    toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk pindai lagi");
+    return;
+  }
+  const r = await N.Scan.scan();
+  if (r && !r.cancelled) await savePdfScan(r.data);
+}
+async function downloadScan(){
+  scanDl = true;
+  let h, shown = 0;
+  toast('Mengunduh pemindai Google…');
+  try {
+    h = await N.Scan.addListener('scanProgress', e => { if (e.percent >= shown + 25){ shown = e.percent; toast(`Mengunduh pemindai Google… ${e.percent}%`); } });
+    await N.Scan.download();
+    toast('Pemindai Google siap. Ketuk ikon pindai untuk memakainya.');
+  } catch(e){ toast((e && e.message) || 'Unduhan gagal'); }
+  finally { if (h) h.remove(); scanDl = false; }
+}
+async function chooseScanner(){
+  if (scanBusy) return;
+  scanBusy = true;
+  try {
+    let state = 'none';   /* none = tidak didukung, missing = perlu diunduh, ready */
+    if (N.Scan) try { state = (await N.Scan.status()).installed ? 'ready' : 'missing'; } catch(e){}
+    const note = { ready:'Layar dan pemindaian dari Google', missing:scanDl ? 'Sedang diunduh…' : 'Belum terpasang. Ketuk untuk mengunduh (perlu internet)', none:'Tidak didukung di perangkat ini' }[state];
+    const box = document.createElement('div'); box.id = 'scanpick';
+    box.innerHTML = `<div><b>Pindai dengan</b><button data-s="own">Alethra (bawaan)<small>Deteksi tepi otomatis, tanpa unduhan</small></button>` +
+      `<button data-s="google"${state === 'none' || scanDl ? ' disabled' : ''}>${state === 'missing' && !scanDl ? 'Unduh pemindai Google' : 'Google'}<small>${note}</small></button></div>`;
+    box.onclick = async e => {
+      const b = e.target.closest('button');
+      if (!b && e.target !== box) return;
+      box.remove();
+      if (!b) return;
+      try {
+        if (b.dataset.s === 'own') scanBuiltin();
+        else if (state === 'missing') await downloadScan();
+        else await scanGoogle();
+      } catch(err){ toast((err && err.message) || 'Gagal memindai'); }
+    };
+    document.body.appendChild(box);
+  } finally { scanBusy = false; }
+}
+$('#scanfab').addEventListener('click', () => { if (!$('#scanpick')) chooseScanner(); });
 
 window.addEventListener('office:saved', e => {
   const d = e.detail || {};
@@ -1242,6 +1285,8 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
+    if (window.DocScan && window.DocScan.back()) return;
+    if ($('#scanpick')){ $('#scanpick').remove(); return; }
     if (S.sel && !S.inEditor && !layer.innerHTML){ endSelect(); return; }
     const cd = document.querySelector('.cdlg');
     if (cd){ cd.dispatchEvent(new Event('fpback')); return; }
