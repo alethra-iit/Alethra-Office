@@ -15,7 +15,9 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -68,6 +70,8 @@ public class ScanActivity extends Activity implements DocCamera.Listener {
     private Bitmap shot;
     private CropView crop;
     private boolean found;
+    /* sudut hasil pindai, disimpan agar bisa dikembalikan */
+    private float[] scanned;
 
     /* sudut langsung, ternormalisasi 0..1 pada gambar tegak */
     private float[] live, ref;
@@ -167,7 +171,11 @@ public class ScanActivity extends Activity implements DocCamera.Listener {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(px(7), px(8), px(7), px(8));
-        head.addView(button("\u2190", GREY, v -> onBackPressed()), gap(px(48), px(44)));
+        Button back = button("", Color.TRANSPARENT, v -> onBackPressed());
+        back.setForeground(getDrawable(R.drawable.ic_back));
+        back.setForegroundGravity(Gravity.CENTER);
+        back.setContentDescription("Kembali");
+        head.addView(back, gap(px(48), px(44)));
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextColor(Color.WHITE);
@@ -228,39 +236,66 @@ public class ScanActivity extends Activity implements DocCamera.Listener {
         });
 
         LinearLayout foot = new LinearLayout(this);
-        foot.addView(button("Galeri", GREY, v -> pickImage()), gap(-2, px(46)));
+        foot.addView(side(button("Galeri", GREY, v -> pickImage())), new LinearLayout.LayoutParams(0, -2, 1));
         shutter = button("", Color.WHITE, v -> shoot());
+        /* cincin putih, celah tipis, lalu lingkaran putih */
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
-        ring.setColor(Color.WHITE);
-        ring.setStroke(px(5), RED);
-        shutter.setBackground(ring);
+        ring.setColor(Color.TRANSPARENT);
+        ring.setStroke(px(5), Color.WHITE);
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(Color.WHITE);
+        LayerDrawable face = new LayerDrawable(new Drawable[]{ring, disc});
+        face.setLayerInset(1, px(7), px(7), px(7), px(7));
+        shutter.setBackground(face);
         shutter.setContentDescription("Jepret");
         shutter.setEnabled(false);
         foot.addView(shutter, gap(px(68), px(68)));
-        torchButton = button("Lampu", GREY, v -> {
+        torchButton = button("", Color.TRANSPARENT, v -> {
             if (camera == null) return;
             torch = !torch;
             camera.setTorch(torch);
-            tint(torchButton, torch);
+            torchButton.getForeground().setTint(torch ? Color.rgb(255, 210, 60) : Color.WHITE);
         });
+        torchButton.setForeground(getDrawable(R.drawable.ic_torch).mutate());
+        torchButton.setForegroundGravity(Gravity.CENTER);
+        torchButton.setContentDescription("Lampu");
         torchButton.setEnabled(false);
-        foot.addView(torchButton, gap(-2, px(46)));
         Button[] a = new Button[1];
         a[0] = button("Otomatis", GREY, v -> {
             auto = !auto;
             tint(a[0], auto);
         });
         tint(a[0], auto);
-        foot.addView(a[0], gap(-2, px(46)));
+        foot.addView(side(a[0]), new LinearLayout.LayoutParams(0, -2, 1));
 
         int n = getIntent().getIntExtra(EXTRA_PAGES, 0);
-        page("Pindai Dokumen" + (n > 0 ? " (" + n + " halaman)" : ""), stage, foot);
+        LinearLayout root = page("Pindai Dokumen" + (n > 0 ? " (" + n + " halaman)" : ""), stage, foot);
+        ((LinearLayout) root.getChildAt(0)).addView(torchButton, gap(px(48), px(44)));
         startCamera();
+    }
+
+    /* dua sisi sama lebar agar tombol jepret tepat di tengah */
+    private LinearLayout side(Button b) {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER);
+        box.addView(b, gap(-2, px(46)));
+        return box;
     }
 
     private void tint(Button b, boolean on) {
         ((GradientDrawable) b.getBackground()).setStroke(on ? px(2) : 0, Color.rgb(255, 107, 114));
+    }
+
+    /* ikon di atas, teks di bawah */
+    private Button icon(int image, String label, View.OnClickListener click) {
+        Button b = button(label, GREY, click);
+        b.setTextSize(12);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, px(8), 0, px(6));
+        b.setCompoundDrawablesWithIntrinsicBounds(0, image, 0, 0);
+        return b;
     }
 
     private void showCrop(float[] quad) {
@@ -268,9 +303,10 @@ public class ScanActivity extends Activity implements DocCamera.Listener {
         busy = false;
         crop = new CropView(this, shot, quad);
         LinearLayout foot = new LinearLayout(this);
-        foot.addView(button("Ulangi", GREY, v -> showCamera()), gap(-2, px(46)));
-        foot.addView(button("Seluruh gambar", GREY, v -> crop.selectAll()), gap(-2, px(46)));
-        foot.addView(button("Pakai", RED, v -> use()), gap(-2, px(46)));
+        foot.addView(icon(R.drawable.ic_retake, "Ulangi", v -> showCamera()), gap(px(64), px(58)));
+        foot.addView(icon(R.drawable.ic_undo, "Awal", v -> crop.reset(scanned)), gap(px(64), px(58)));
+        foot.addView(icon(R.drawable.ic_full, "Semua", v -> crop.selectAll()), gap(px(64), px(58)));
+        foot.addView(button("Pakai", RED, v -> use()), gap(px(96), px(58)));
         page(found ? "Periksa sudut, lalu Pakai" : "Potong: geser keempat sudut", crop, foot);
     }
 
@@ -571,6 +607,7 @@ public class ScanActivity extends Activity implements DocCamera.Listener {
                     if (isFinishing() || isDestroyed()) return;
                     shot = b;
                     found = ok;
+                    scanned = quad.clone();
                     showCrop(quad);
                 });
             } catch (Exception | OutOfMemoryError e) {

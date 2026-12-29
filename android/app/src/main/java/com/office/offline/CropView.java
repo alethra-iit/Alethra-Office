@@ -30,6 +30,11 @@ final class CropView extends View {
         line.setStyle(Paint.Style.STROKE);
     }
 
+    void reset(float[] q) {
+        System.arraycopy(q, 0, quad, 0, 8);
+        invalidate();
+    }
+
     void selectAll() {
         float w = bitmap.getWidth(), h = bitmap.getHeight();
         float[] all = {0, 0, w, 0, w, h, 0, h};

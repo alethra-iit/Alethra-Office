@@ -4,20 +4,25 @@
 'use strict';
 const CSS = `#dscan{position:fixed;inset:0;z-index:1500;background:#141414;color:#fff;display:flex;flex-direction:column;padding:var(--sat,0px) 0 var(--sab,0px);font:14px system-ui,sans-serif}
 #dscan .h{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:40px}#dscan .h b{flex:1;font-size:16px}
+#dscan .h button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;background:none}
 #dscan button{background:#2c2c2c;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:inherit}
 #dscan button.main{background:#c4262e}#dscan button.on{outline:2px solid #ff6b72}#dscan button:disabled{opacity:.4}
 #dscan .v{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #dscan .pv canvas,#dscan .pv{max-width:100%;max-height:100%}#dscan .pv{display:flex;align-items:center;justify-content:center;width:92%;height:96%}
 #dscan .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px}#dscan .strip button{flex:none;min-width:44px;height:44px;border:2px solid transparent;outline:0}
 #dscan .strip button.on{border-color:#ff6b72}#dscan .strip .add{border:2px dashed #555;background:none}
-#dscan .b.f-review{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:10px 12px 12px;border-top:1px solid #2c2c2c}
+#dscan .b.f-review{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:10px 12px 12px;border-top:1px solid #2c2c2c}
 #dscan .f-review>div{display:grid;gap:8px;width:100%;max-width:420px;margin:0 auto}
 #dscan .f-review button{min-width:0;min-height:44px;padding:8px 4px;white-space:nowrap}
-#dscan .f-review>.seg{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;scrollbar-width:none;width:auto;max-width:none;margin:0 -12px;padding:0 12px}
-#dscan .f-review .seg button{flex:none;min-height:40px;padding:8px 16px;border-radius:8px;border:2px solid transparent;font-size:13px;outline:0}#dscan .f-review .seg button.on{border-color:#ff6b72;font-weight:600}
+#dscan .f-review>.dseg{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;scrollbar-width:none;width:auto;max-width:none;margin:0 -12px;padding:0 12px}
+#dscan .f-review .dseg button{background:#34476b;flex:none;min-height:40px;padding:8px 16px;border-radius:8px;border:2px solid transparent;font-size:13px;outline:0}#dscan .f-review .dseg button.on{border-color:#ff6b72;font-weight:600}
 #dscan .amt{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:min(260px,calc(100% - 16px));}
 #dscan .amt output{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 #dscan .amt input{position:absolute;left:50%;top:calc(50% + 12px);height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);touch-action:none;accent-color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+#dscan .dask{position:absolute;inset:0;z-index:2;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px}
+#dscan .dask>div{width:100%;max-width:320px;background:#232323;border-radius:20px;padding:20px}
+#dscan .dask b{display:block;font-size:18px}#dscan .dask p{margin:8px 0 20px;color:#bdbdbd;line-height:1.45}
+#dscan .dask nav{display:flex;gap:8px}#dscan .dask button{flex:1;min-height:44px;font-weight:600}
 #dscan .act{grid-template-columns:52px 52px minmax(0,1fr)}#dscan .act button{display:flex;align-items:center;justify-content:center}#dscan .act .main{font-weight:600}`;
 let root, pages = [], cur = 0, step = '', done, busy = false;
 
@@ -26,7 +31,7 @@ const toast = m => (window.OfficeNative && window.OfficeNative.toast || alert)(m
 function canvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 function screen(name, title, body, foot){
   step = name;
-  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali">&#8592;</button><b>${title}</b></div>${body}<div class="b f-${name}">${foot}</div>`;
+  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button><b>${title}</b></div>${body}<div class="b f-${name}">${foot}</div>`;
 }
 
 /* ---------- 1. kamera dan potong sudut: layar native ---------- */
@@ -111,11 +116,11 @@ function review(){
   if (!pages.length) return camera();
   cur = Math.max(0, Math.min(pages.length - 1, cur));
   const f = pages[cur].f, fb = (k, t) => `<button data-k="f:${k}" aria-pressed="${f === k}"${f === k ? ' class="on"' : ''}>${t}</button>`;
-  const sx = root.querySelector('.seg')?.scrollLeft || 0;
+  const sx = root.querySelector('.dseg')?.scrollLeft || 0;
   screen('review', `Tinjau: halaman ${cur+1} dari ${pages.length}`,
     `<div class="v"><div class="pv"></div>${f === 'color' ? '' : `<div class="amt"><output>${pages[cur].amt ?? 100}%</output><input id="dscan-amt" type="range" min="0" max="100" value="${pages[cur].amt ?? 100}" aria-label="Intensitas"></div>`}</div><div class="strip">${pages.map((_, i) => `<button data-k="p:${i}"${i === cur ? ' class="on"' : ''}>${i+1}</button>`).join('')}<button class="add" data-k="add">+ Halaman</button></div>`,
-    '<div class="seg">' + fb('color','Original') + fb('bright','Cerah') + fb('doc','Dokumen') + fb('gray','Abu-abu') + fb('bw','Hitam-putih') + fb('sepia','Sepia') + '</div>' +
-    '<div class="act"><button data-k="rot" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg></button><button data-k="del" aria-label="Hapus" title="Hapus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button class="main" data-k="save">Simpan PDF</button></div>');
+    '<div class="dseg">' + fb('color','Original') + fb('bright','Cerah') + fb('doc','Dokumen') + fb('gray','Abu-abu') + fb('bw','Hitam-putih') + fb('sepia','Sepia') + '</div>' +
+    '<div class="act"><button data-k="rot" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="11" height="11" rx="2"/><path d="M11 4h2a6 6 0 0 1 6 6v4M16 11.5l3 3 3-3"/></svg></button><button data-k="del" aria-label="Hapus" title="Hapus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button class="main" data-k="save">Simpan PDF</button></div>');
   const pg = pages[cur], pv = root.querySelector('.pv'), slider = root.querySelector('#dscan-amt');
   if (!slider) pv.appendChild(rotated(pg));
   else {
@@ -125,7 +130,7 @@ function review(){
     slider.style.width = Math.max(40, slider.parentNode.clientHeight - 48) + 'px'; /* panjang lintasan = tinggi kotak */
     slider.oninput = () => { pg.amt = +slider.value; root.querySelector('.amt output').textContent = pg.amt + '%'; mix(base, fx, pg.amt, view); };
   }
-  root.querySelector('.seg').scrollLeft = sx;
+  root.querySelector('.dseg').scrollLeft = sx;
 }
 
 /* ---------- 4. simpan ---------- */
@@ -141,8 +146,13 @@ async function save(){
   if (await done(data) !== false) close();
 }
 
+function ask(){
+  root.appendChild(el(`<div class="dask" role="alertdialog" aria-modal="true" aria-labelledby="dask-t"><div><b id="dask-t">Buang pindaian?</b><p>${pages.length} halaman yang belum disimpan akan dihapus.</p><nav><button data-k="no">Batal</button><button class="main" data-k="yes">Buang</button></nav></div></div>`));
+}
 async function act(k){
   if (busy) return;
+  if (k === 'no') return root.querySelector('.dask').remove();
+  if (k === 'yes') return close();
   if (k === 'back') return back();
   if (k === 'add') return camera();
   if (k[0] === 'p' && k[1] === ':'){ cur = +k.slice(2); return review(); }
@@ -161,8 +171,11 @@ function close(){ if (root) root.remove(); root = null; pages = []; }
 function back(){
   if (!root) return false;
   if (busy) return true;
-  if (step === 'cam' && pages.length) review();
-  else if (!pages.length || confirm(`Buang ${pages.length} halaman pindaian?`)) close();
+  const d = root.querySelector('.dask');
+  if (d) d.remove(); /* Kembali saat dialog terbuka = Batal */
+  else if (step === 'cam' && pages.length) review();
+  else if (pages.length) ask();
+  else close();
   return true;
 }
 function open(onDone){
