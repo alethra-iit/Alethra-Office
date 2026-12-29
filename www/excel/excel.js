@@ -811,11 +811,11 @@ const CSS=`
 .xl .grp{display:flex;flex-direction:column;border-right:1px solid #e3e3e3;padding:0 6px;position:relative;flex:none}
 .xl .gb{flex:1;display:flex;gap:4px;align-items:flex-start}
 .xl .gn{text-align:center;font-size:11px;color:#666;height:16px;padding:0 12px}
-.xl .gl{position:absolute;right:1px;bottom:1px;width:12px;height:12px;border:0;background:none;cursor:pointer;font-size:9px;line-height:1;color:#666;padding:0}
+.xl .gn{position:relative}.xl .gl{position:absolute;right:-5px;bottom:0;width:15px;height:15px;min-width:0;padding:0;border:0;background:none;color:#666;display:grid;place-items:center;cursor:pointer}
 .xl .gl:hover{background:#e6e6e6}
-.xl .rows{display:flex;flex-direction:column;gap:2px}
+.xl .rows{display:flex;flex-direction:column;gap:2px}.xl .vsep{width:1px;height:18px;background:#ddd;margin:0 2px;flex:none}.xl .vsep.tall{height:auto;align-self:stretch;margin:2px 0}
 .xl .row{display:flex;gap:2px;align-items:center;height:26px}
-.xl .rows.t3{gap:0}.xl .rows.t3 .row{height:22px}
+.xl .rows.t3{gap:0}.xl .rows.t3 .row{height:22px}.xl .ribbon[data-pane=home] .gb>.rows:not(.t3){align-self:stretch;justify-content:space-evenly;gap:0}
 .xl .b{min-width:24px;height:24px;border:1px solid transparent;background:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;cursor:pointer;position:relative}
 .xl .b:hover{background:#e6e6e6;border-color:#cfcfcf}
 .xl .b.on{background:#d3e8d9;border-color:#8fc4a1}
@@ -917,7 +917,7 @@ const CSS=`
 .xl .pop .mi .ar{position:absolute;right:8px;font-size:9px}
 .xl .pop .mi .ck{margin-left:auto;color:var(--g)}
 .xl .pop hr{border:0;border-top:1px solid #e1e1e1;margin:2px 0}
-.xl .ddw{display:inline-flex}.xl .ddw select{display:none}
+.xl .ddw{display:inline-flex}.xl .ddw select{display:none}.xl .ddw.fill,.xl .ddw.fill .dd{flex:1}.xl .rows.alw{border-left:1px solid #ddd;padding-left:4px}
 .xl .dd.vl{justify-content:space-between;padding:0 6px;border-color:#ababab;background:#fff;height:23px;min-width:0}
 .xl .dd.vl .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xl .dd.vl .car{font-style:normal;font-size:8px;color:#666}
@@ -1236,32 +1236,62 @@ const XI={
  vpbpM:XS('<rect x="4" y="5" width="16" height="14"/><path d="M12 5v14" stroke-width="2"/>')
 };
 const B=(ic,tip,a,m,lab,dd)=>`<button class="b ${m||''}" title="${tip}" data-a="${a}"><em>${ic}</em>${m?`<span>${lab||tip}${dd?(m==='big'?'<br>▾':' ▾'):''}</span>`:''}${dd&&!m?'<i class="car">▾</i>':''}</button>`;
-const S=(n,o,w,tip)=>`<span class="ddw"><select data-s="${n}" title="${tip||''}">${o.map(x=>Array.isArray(x)?`<option value="${x[0]}">${x[1]}</option>`:`<option>${x}</option>`).join('')}</select><button class="b dd vl" data-a="dd:${n}" title="${tip||''}" style="width:${w}px"><span class="v"></span><i class="car">▾</i></button></span>`;
-const G=(n,h,l)=>`<div class="grp"><div class="gb">${h}</div><div class="gn">${n}</div>${l?`<button class="gl" data-a="fmtcells:${l}" title="Format Sel">↘</button>`:''}</div>`;
+const S=(n,o,w,tip,fill)=>`<span class="ddw${fill?' fill':''}"><select data-s="${n}" title="${tip||''}">${o.map(x=>Array.isArray(x)?`<option value="${x[0]}">${x[1]}</option>`:`<option>${x}</option>`).join('')}</select><button class="b dd vl" data-a="dd:${n}" title="${tip||''}" style="width:${w}px"><span class="v"></span><i class="car">▾</i></button></span>`;
+const G=(n,h,l)=>`<div class="grp"><div class="gb">${h}</div><div class="gn">${n}${l?`<button class="gl" data-a="fmtcells:${l}" title="Format Sel" aria-label="Format Sel"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor"><path d="M.5 6V.5H6M3 3l5 5M8.5 4v4.5H4"/></svg></button>`:''}</div></div>`;
+const VSEP='<span style="width:1px;height:18px;background:#ddd;margin:0 3px"></span>';
 const R2=(a,b)=>`<div class="rows"><div class="row">${a}</div><div class="row">${b}</div></div>`;
 const SPL=(ic,tip,a,ma,lab)=>`<div class="row"><button class="b rw" title="${tip}" data-a="${a}" style="flex:1"><em>${ic}</em><span>${lab||tip}</span></button><button class="b" title="${tip}" data-a="${ma}" style="min-width:16px;padding:0 2px"><i class="car">▾</i></button></div>`;
 const CLRB=(w,glyph,c,tip,a,ma)=>`<span class="clr"><button class="b" title="${tip}" data-a="${a}"><em class="sw" data-w="${w}" style="--sw:${c}"><span class="sw" style="--sw:${c}">${glyph}</span></em></button><button class="b" data-a="${ma}" title="${tip}" style="min-width:14px;padding:0 1px"><i class="car">▾</i></button></span>`;
+/* Ikon Beranda: gaya datar berwarna */
+(()=>{
+const F=(d,c)=>`<path d="${d}" fill="${c}" stroke="none"/>`,R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="none"/>`;
+const L=(d,c,w)=>`<path d="${d}" stroke="${c}" stroke-width="${w||1.4}" fill="none"/>`;
+const K='#555',B='#2b6cb0',RD='#d9433b',GD='#e8b35a';
+const grid=(y)=>R(3,y,18,12,'#fff')+L(`M3 ${y}h18v12H3zM3 ${y+4}h18M3 ${y+8}h18M9 ${y}v12M15 ${y}v12`,'#777',1);
+Object.assign(XI,{
+ paste:XS(R(3,4,14,18,GD)+R(6.5,2,7,4.5,'#666')+R(10,9,11,13,'#fff')+L('M10 9h11v13H10z',K,1.2)),
+ cut:XS(L('M7 3l8.5 12.5M17 3L8.5 15.5',K,1.8)+`<circle cx="7" cy="18" r="2.8" stroke="${B}" stroke-width="1.8"/><circle cx="17" cy="18" r="2.8" stroke="${B}" stroke-width="1.8"/>`),
+ copy:XS(R(4,3,11,14,'#fff')+L('M4 3h11v14H4z',K)+R(9,7,11,14,'#fff')+L('M9 7h11v14H9z',K)+L('M12 11h5M12 14h5M12 17h5',B,1.2)),
+ painter:XS(F('M14 2.5l4 4-4.5 4.5-4-4z','#666')+F('M8 6l10 10-2 2L6 8z','#444')+F('M6 9l9 9-5 4-1-4-3 2-3-5z',GD)),
+ sum:XS(L('M18 6.5V4H6l7 8-7 8h12v-2.5','#44546a',2.4)),
+ filld:XS(R(4,3,16,18,'#fff')+L('M4 3h16v18H4z','#777')+F('M10 6h4v6h3.5L12 18.5 6.5 12H10z',B)),
+ clr:XS(F('M13.5 4l7.5 7-7 8H9l-6-5.5z','#e8808c')+F('M3 13.5L9 19h5l2-2.3-7.5-7z','#f7c3ca')+L('M8 21.5h12','#777')),
+ sort:XS(XT(7,11,11,'A',B)+XT(7,22,11,'Z','#7b4fa3')+F('M12 8h10l-3.8 5v7l-2.4-1.8V13z','#666')),
+ find:XS(F('M5 4h4l1 4H4zM15 4h4l1 4h-6z','#444')+R(10,9,4,4,'#444')+F('M4 8h6v11a3.5 3.5 0 0 1-7 0zM14 8h6l1 11a3.5 3.5 0 0 1-7 0z','#555')+L('M5 16v3M19 16v3','#fff',1.3)),
+ cf:XS(grid(4)+R(9,4.5,6,3.5,RD)+R(9,8.5,6,3,B)+R(9,12.5,6,3,RD)+R(11,11,11,11,'#fff')+L('M11 11h11v11H11z',K,1)+L('M13.5 15h6M13.5 18h6M18.5 13l-4 7',K,1.3)),
+ tbl:XS(grid(3)+R(3.5,3.5,17,3.5,B)+F('M11 20c-1 2-3 2-5 2 1.5-1 1-4 3.5-4.5a2 2 0 0 1 1.500 2.500z',B)+F('M10 17l9-9 3 3-9 9z','#7f8c99')),
+ cins:XS(grid(8)+R(9,2,12,6,'#cfe2f3')+L('M9 2h12v6H9z',B,1)+F('M2 5l5-3.5V4h5v2H7v2.500z',B)),
+ cdel:XS(grid(8)+R(3.5,12.5,17,3,'#cfe2f3')+L('M12 2l8 8M20 2l-8 8',RD,2.6)),
+ cfmt:XS(grid(8)+R(9.5,12.5,5,3,'#9dc3e6')+L('M4 2v5M20 2v5M4 4.500h16M7 2.500l-3 2 3 2M17 2.500l3 2-3 2',B,1.3)),
+ wrap:XS(L('M3 3v18M21 3v18','#999',1)+L('M6 8h9a3.500 3.500 0 0 1 0 8h-4',B,1.8)+L('M13.500 13l-3 3 3 3',B,1.8)+L('M6 16h2',K,1.8)),
+ merge:XS(R(3,5,18,14,'#fff')+L('M3 5h18v14H3zM12 5v3M12 16v3','#666',1.2)+L('M6 12h12M8.500 9.500L6 12l2.500 2.500M15.500 9.500L18 12l-2.500 2.500',B,1.8)),
+ acct:XS(R(3,5,17,10,'#8fbf8f')+`<circle cx="11.500" cy="10" r="2.500" fill="#fff" stroke="none"/>`+F('M12 16c0-3 10-3 10 0v4c0 3-10 3-10 0z',GD)+L('M12.500 17.500c2 1.500 7 1.500 9 0',K,1)),
+ comma:XS(F('M9 6h6v6c0 4-2 6-5.500 7.500L8.500 17c2-1 3-2 3-4H9z',K)),
+ pct:XS(XT(12,19,21,'%'))
+});
+})();
 const AL=t=>{const w=[14,9,14,9],x=i=>t==='L'||t==='J'?0:t==='C'?(14-w[i])/2:14-w[i];if(t==='J')w.fill(14);return `<svg width="16" height="14">${w.map((v,i)=>`<rect x="${1+x(i)}" y="${1+i*3.5}" width="${v}" height="1.6" fill="#444"/>`).join('')}</svg>`;};
 const AV=p=>{const y=p==='t'?[2,5.5,9]:p==='m'?[4,7.5,11]:[6,9.5,13];return `<svg width="16" height="16"><rect x=".5" y=".5" width="15" height="15" fill="none" stroke="#bbb"/>${y.map((v,i)=>`<rect x="${i===1?4:2}" y="${v}" width="${i===1?8:12}" height="1.6" fill="#444"/>`).join('')}</svg>`;};
 const FILLI='<svg width="16" height="14" viewBox="0 0 16 14"><path d="M3 7 8 2l5 5-4.5 4.5z" fill="#fff" stroke="#444"/><path d="M13.5 8.5c1 1.4 1.5 2.2 1.5 3a1.5 1.5 0 0 1-3 0c0-.8.5-1.6 1.5-3z" fill="#444"/></svg>';
 const BRDI='<svg width="16" height="16"><rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="#444" stroke-dasharray="1.5 1.5"/><path d="M1.5 14.5h13" stroke="#444" stroke-width="2"/></svg>';
-const INC='<small style="font-size:9px;letter-spacing:-.5px">←,0</small>',DEC='<small style="font-size:9px;letter-spacing:-.5px">,00→</small>';
+const INC='<svg width="16" height="16" viewBox="0 0 16 16"><text x="15" y="7" text-anchor="end" font-size="7.5" font-weight="700" font-family="Arial" fill="#333">.0</text><path d="M7 4.5H1M3.5 2L1 4.5 3.5 7" fill="none" stroke="#2b6cb0" stroke-width="1.4"/><text x="15" y="15.5" text-anchor="end" font-size="7.5" font-weight="700" font-family="Arial" fill="#333">.00</text></svg>',DEC='<svg width="16" height="16" viewBox="0 0 16 16"><text x="15" y="7" text-anchor="end" font-size="7.5" font-weight="700" font-family="Arial" fill="#333">.00</text><path d="M1 12.5h5M3.5 10L6 12.5 3.5 15" fill="none" stroke="#2b6cb0" stroke-width="1.4"/><text x="15" y="15.5" text-anchor="end" font-size="7.5" font-weight="700" font-family="Arial" fill="#333">.0</text></svg>';
 const csGal=CSTY.slice(0,6).map((s,i)=>{const o=s[2];return `<button data-a="cstyle:${i}" title="${s[1]}" style="${o.fill?'background:'+o.fill+';':''}${o.color?'color:'+o.color+';':''}${o.b?'font-weight:700;':''}${o.bd?'border:2px solid '+(o.bd.t?o.bd.t[1]:'#7f7f7f')+';':''}">${s[1]}</button>`;}).join('');
 const RIB={
 home:
  G('Papan klip',`<div style="display:flex;flex-direction:column;align-items:center"><button class="b big" data-a="paste" title="Tempel (Ctrl+V)" style="height:46px;min-width:46px"><em>${XI.paste}</em></button><button class="b" data-a="m:paste" title="Opsi tempel" style="height:18px;font-size:11px;padding:0 4px">Tempel ▾</button></div>`+
    `<div class="rows t3">${B(XI.cut,'Potong (Ctrl+X)','cut','rw','Potong')}${B(XI.copy,'Salin (Ctrl+C)','copy','rw','Salin')}${B(XI.painter,'Kuas Format','painter','rw','Kuas Format')}</div>`)+
  G('Font',R2(
-   S('font',FONTS,128,'Font')+S('size',SIZES,48,'Ukuran font')+B(XI.grow,'Perbesar font','grow')+B(XI.shrink,'Perkecil font','shrink'),
+   S('font',FONTS,120,'Font',1)+S('size',SIZES,56,'Ukuran font')+B(XI.grow,'Perbesar font','grow')+B(XI.shrink,'Perkecil font','shrink'),
    B(XI.bold,'Tebal (Ctrl+B)','bold')+B(XI.italic,'Miring (Ctrl+I)','italic')+B(XI.underline,'Garis bawah (Ctrl+U)','underline')+
    `<button class="b" data-a="m:ul" title="Jenis garis bawah" style="min-width:12px;padding:0 1px;margin-left:-3px"><i class="car">▾</i></button>`+
    `<span style="width:1px;height:18px;background:#ddd;margin:0 2px"></span>`+
    `<span class="clr"><button class="b" title="Garis tepi" data-a="border:last"><em>${BRDI}</em></button><button class="b" data-a="m:border" title="Garis tepi" style="min-width:14px;padding:0 1px"><i class="car">▾</i></button></span>`+
    CLRB('fill',FILLI,'#ffff00','Warna isi','fillnow','m:fill')+CLRB('color','A','#ff0000','Warna font','colornow','m:color')),'font')+
  G('Perataan',R2(
-   B(AV('t'),'Rata atas','va:top')+B(AV('m'),'Rata tengah','va:middle')+B(AV('b'),'Rata bawah','va:bottom')+B(XI.orient,'Orientasi','m:orient',null,null,1)+
+   B(AV('t'),'Rata atas','va:top')+B(AV('m'),'Rata tengah','va:middle')+B(AV('b'),'Rata bawah','va:bottom')+'<span class="vsep"></span>'+B(XI.orient,'Orientasi','m:orient',null,null,1),
+   B(AL('L'),'Rata kiri','ha:left')+B(AL('C'),'Tengah','ha:center')+B(AL('R'),'Rata kanan','ha:right')+'<span class="vsep"></span>'+B(XI.outd,'Kurangi indentasi','indent:-1')+B(XI.ind,'Tambah indentasi','indent:1'))+
+   '<span class="vsep tall"></span>'+R2(
    B(XI.wrap,'Bungkus teks','wrap','sm','Bungkus Teks'),
-   B(AL('L'),'Rata kiri','ha:left')+B(AL('C'),'Tengah','ha:center')+B(AL('R'),'Rata kanan','ha:right')+B(XI.outd,'Kurangi indentasi','indent:-1')+B(XI.ind,'Tambah indentasi','indent:1')+
    B(XI.merge,'Gabung & Tengah','merge:center','sm','Gabung & Tengah')+`<button class="b" data-a="m:merge" title="Opsi gabung" style="min-width:14px;padding:0 1px"><i class="car">▾</i></button>`),'align')+
  G('Angka',R2(
    S('nfmt',[...FMTLIST,['custom','Kustom']],130,'Format angka'),
@@ -5206,4 +5236,27 @@ function mount(root,opts={}){
 
 window.Apps=window.Apps||{};
 Apps.excel={mount};
+})();
+
+/* Segitiga ▾ di pita Excel: semua seukuran dengan milik tombol Sisipkan di Beranda (11px). */
+(()=>{
+const st=document.createElement('style');
+st.textContent='.xl .ribbon .rar{font-size:11px!important;font-family:"Segoe UI",system-ui,sans-serif!important;font-style:normal;font-weight:400;line-height:1}';
+document.head.appendChild(st);
+function rapikan(){
+  for(const pita of document.querySelectorAll('.xl .ribbon')){
+    const w=document.createTreeWalker(pita,NodeFilter.SHOW_TEXT),a=[];let n;
+    while((n=w.nextNode()))if(n.data.includes('▾')&&!n.parentElement.classList.contains('rar'))a.push(n);
+    for(const t of a){
+      const p=t.parentElement;
+      if(p.tagName==='I'&&p.textContent.trim()==='▾'){p.classList.add('rar');continue;}
+      const s=document.createElement('span');s.className='rar';s.textContent='▾';
+      const sisa=t.splitText(t.data.indexOf('▾'));sisa.data=sisa.data.slice(1);t.parentNode.insertBefore(s,sisa);
+    }
+  }
+}
+let antre=0;
+new MutationObserver(()=>{if(!antre)antre=requestAnimationFrame(()=>{antre=0;rapikan();});})
+  .observe(document.documentElement,{childList:true,subtree:true});
+rapikan();
 })();
