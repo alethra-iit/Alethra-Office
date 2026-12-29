@@ -5,7 +5,7 @@
 if(!matchMedia('(pointer:coarse)').matches)return;
 const FIELD='input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
 const EDITORS='.wd,.xl,.pp,.pd';
-const SHEET='.vp,.stg,.holder,.pgs';           /* lembar kerja: ketuk dua kali di sini boleh mulai mengetik */
+const SHEET='.vp,.stg,.holder,.pgs,.hfctx';           /* lembar kerja: ketuk dua kali di sini boleh mulai mengetik */
 const inEditor=()=>[...document.querySelectorAll(EDITORS)].some(e=>e.getClientRects().length);
 let allow=true;
 /* keyboard dianggap terbuka jika tinggi layar menyusut dibanding tinggi terbesar pada lebar yang sama */

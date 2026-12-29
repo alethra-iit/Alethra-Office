@@ -303,8 +303,10 @@ async function read(buf,JSZip,DP){
       bdr+=`;border-${side}:${w}pt ${line} ${hex(at(e,'color'))||'#000000'};padding-${side}:${+at(e,'space')||0}pt`;}
     /* Di Word tinggi baris mengikuti teks di baris itu, bukan font gaya paragraf. Di CSS font paragraf jadi tinggi minimum tiap baris,
        jadi pakai font teks terkecil; teks yang lebih besar tetap meninggikan barisnya sendiri. */
+    /* simbol bullet/nomor di Word mengikuti ukuran tanda paragraf (atau level daftar), bukan ukuran teks */
+    const mks=lv&&rProps(kid(lv,'rPr'),rProps(kid(pr,'rPr'),{...r},fonts),fonts).sz;
     if(st.min){r.sz=st.min.sz;r.font=st.min.font;}
-    const css=pCss(o,!!lv,r.font)+';'+rCss(r)+bdr;
+    const css=pCss(o,!!lv,r.font)+';'+rCss(r)+bdr+(mks&&mks!==r.sz?';--mks:'+mks+'pt':'');
     const lh=lineOf(o,r.font);
     const data=(lh!==null?` data-line="${o.line||240}" data-lh="${lh}"`:'')+(o.kn?' data-kn="1"':'')+(tag==='p'&&o.lvl>=6&&o.lvl<9?` data-olvl="${o.lvl+1}"`:'');
     const pp=ppData(o),extra=(Object.keys(pp).length?` data-pp="${JSON.stringify(pp).replace(/"/g,'&quot;')}"`:'')+(pp.ctx?' data-ctx=""':'')+(pp.noln?' data-noln=""':'')+

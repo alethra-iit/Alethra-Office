@@ -351,6 +351,8 @@ async function toBlob(c){
     const o={children:runs};
     if(kids.length===3)o.tabStops=[{type:X.TabStopType.CENTER,position:Math.round(tabW/2)},{type:X.TabStopType.RIGHT,position:tabW}];
     else if(kids.length===2)o.tabStops=[{type:X.TabStopType.RIGHT,position:tabW}];
+    const ld=X.LeaderType[[,,'DOT','HYPHEN','UNDERSCORE','MIDDLE_DOT'][el.dataset.ld]];
+    if(ld&&o.tabStops)o.tabStops[el.dataset.ta==='c'?0:o.tabStops.length-1].leader=ld;
     if(st.rtl)o.bidirectional=true;
     return new X.Paragraph(o);
   }
@@ -570,6 +572,16 @@ async function toBlob(c){
   if(x.t){props.titlePage=true;put(hs1,'first',hf(x.h1,X.Header));put(fs1,'first',hf(x.f1,X.Footer));}
   if(x.e){put(hs1,'even',hf(x.h2,X.Header));put(fs1,'even',hf(x.f2,X.Footer));}
   section.headers=hs1;section.footers=fs1;
+  /* header/footer milik section 2 dst.: dibuat lewat section bantu, referensinya dipindahkan oleh brkSave.
+     Yang tertaut tidak diberi referensi, sehingga Word mewarisinya dari section sebelumnya. */
+  const marks=[...c.page.querySelectorAll('.sec[data-sec]')],bantu=[];
+  if(marks.some(m=>Object.keys(m.dataset).some(k=>/^hf[hf][12]?$/.test(k))))marks.forEach(m=>{
+    const h={},f={},own=(k,o,type,Cls)=>{const html=m.dataset['hf'+k];if(html!==undefined)o[type]=hf(html,Cls)||new Cls({children:[new X.Paragraph({})]});};
+    own('h',h,'default',X.Header);own('f',f,'default',X.Footer);
+    if(x.t){own('h1',h,'first',X.Header);own('f1',f,'first',X.Footer);}
+    if(x.e){own('h2',h,'even',X.Header);own('f2',f,'even',X.Footer);}
+    bantu.push({properties:{page:pageProps},headers:h,footers:f,children:[new X.Paragraph({})]});
+  });
 
   const docOpts={
     creator:'Office Web',title:(c.name||'Dokumen').replace(/\.docx$/i,''),
@@ -579,7 +591,7 @@ async function toBlob(c){
       heading1:hs(32,hc,240,SSX&&SSX.h1),heading2:hs(26,hc,40,SSX&&SSX.h2),heading3:hs(24,'1F3763',40,SSX&&SSX.h3)
     }},
     numbering:{config:[{reference:'ul',levels:lvls(false)},{reference:'ol',levels:lvls(true)},...listCfg]},
-    sections:[section],
+    sections:[section,...bantu],
     evenAndOddHeaderAndFooters:!!x.e
   };
   const hy=cfg.hyph;if(hy)docOpts.hyphenation={autoHyphenation:!!hy.auto,doNotHyphenateCaps:!hy.caps,hyphenationZone:Math.round((hy.zone||0.63)*567),...(hy.limit&&{consecutiveHyphenLimit:hy.limit})};
@@ -801,7 +813,9 @@ async function readDocx(buf,JSZip,DP){
       if(segs.length===2&&isEmpty(segs[0]))return `<div style="text-align:center">${segs[1]}</div>`;
       if(segs.length===2||segs.length===3){
         const a=segs.length===2?['left','right']:['left','center','right'];
-        return `<div style="display:flex">${segs.map((s,i)=>`<span style="flex:1;text-align:${a[i]}">${s}</span>`).join('')}</div>`;
+        const lt=[...p.getElementsByTagNameNS(W_NS,'tab')].find(t=>/^(dot|hyphen|underscore|middleDot)$/.test(wa(t,'leader')||'')),
+          ld=lt?` data-ld="${{dot:2,hyphen:3,underscore:4,middleDot:5}[wa(lt,'leader')]}" data-ta="${wa(lt,'val')==='center'?'c':'r'}"`:'';
+        return `<div${ld} style="display:flex">${segs.map((s,i)=>`<span style="flex:1;text-align:${a[i]}">${s}</span>`).join('')}</div>`;
       }
       return `<div>${segs.join('&emsp;')}</div>`;
     }
@@ -810,9 +824,15 @@ async function readDocx(buf,JSZip,DP){
     while(lines.length&&lines[0]==='<div><br></div>')lines.shift();
     return lines.join('');
   }
-  const pick=(name,type='default')=>kids(sect,name).find(r=>(wa(r,'type')||'default')===type);
+  const semua=[...doc.getElementsByTagNameNS(W_NS,'sectPr')].filter(e=>e.parentNode.localName!=='sectPrChange');
+  const pick=(name,type='default',sp=semua[0]||sect)=>kids(sp,name).find(r=>(wa(r,'type')||'default')===type);
   res.hdr=await partHTML(pick('headerReference'));
   res.ftr=await partHTML(pick('footerReference'));
+  res.secs=[];
+  for(const sp of semua.slice(1)){const own={};
+    for(const[v,type]of[['','default'],['1','first'],['2','even']])for(const[t,name]of[['h','headerReference'],['f','footerReference']]){
+      const ref=pick(name,type,sp);if(ref)own[t+v]=await partHTML(ref);}
+    res.secs.push(own);}
   /* halaman pertama (titlePg di sectPr) dan genap (evenAndOddHeaders di settings.xml) */
   const flag=el=>!!el&&!/^(0|false|off)$/.test(wa(el,'val')||'');
   const set=await parse('word/settings.xml');
