@@ -63,11 +63,6 @@ dependencies {
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
     implementation 'com.google.android.gms:play-services-base:18.10.0'
     implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0' // pindai dokumen (pilihan Google)
-    // kamera pemindai Alethra
-    def camerax = '1.5.0'
-    implementation "androidx.camera:camera-camera2:$camerax"
-    implementation "androidx.camera:camera-lifecycle:$camerax"
-    implementation "androidx.camera:camera-view:$camerax"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
