@@ -804,10 +804,10 @@ const CSS=`
 .xl .tabs::-webkit-scrollbar{display:none}
 .xl .tab{background:none;border:1px solid transparent;border-bottom:0;padding:0 14px;cursor:pointer;height:26px;font-size:12px;flex:none;white-space:nowrap}
 .xl .tab:hover{color:var(--g)}
-.xl .tab.on{border-color:var(--ln);background:#fff;color:var(--g);height:27px}
+.xl .tab.on{border-color:var(--ln);background:#fff;color:var(--g);height:26px}
 .xl .tab.file{background:var(--g);color:#fff;padding:0 22px;margin-right:6px;border:0}
 .xl .tab.file:hover{background:var(--gd);color:#fff}
-.xl .ribbon{height:92px;background:#fff;border-bottom:1px solid var(--ln);display:flex;padding:3px 4px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;flex:none;-webkit-overflow-scrolling:touch}
+.xl .ribbon{height:88px;background:#fff;border-bottom:1px solid var(--ln);display:flex;padding:3px 4px 2px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;flex:none;-webkit-overflow-scrolling:touch}
 .xl .grp{display:flex;flex-direction:column;border-right:1px solid #e3e3e3;padding:0 6px;position:relative;flex:none}
 .xl .gb{flex:1;display:flex;gap:4px;align-items:flex-start}
 .xl .gn{text-align:center;font-size:11px;color:#666;height:16px;padding:0 12px}
@@ -1004,8 +1004,8 @@ const CSS=`
 .xl.rc .ribbon{display:none}
 @media (pointer:coarse){
  .xl .qat{height:36px}.xl .qat button{width:28px;height:32px;font-size:16px}
- .xl .tabs{height:36px}.xl .tab{height:36px;padding:0 16px;font-size:13px}.xl .tab.on{height:37px}
- .xl .ribbon{height:112px}.xl .row{height:34px}.xl .b{min-width:34px;height:34px}.xl .b.rw{height:30px}.xl .b.big{height:84px}
+ .xl .tabs{height:36px}.xl .tab{height:36px;padding:0 16px;font-size:13px}.xl .tab.on{height:36px}
+ .xl .ribbon{height:106px}.xl .row{height:34px}.xl .b{min-width:34px;height:34px}.xl .b.rw{height:28px}.xl .b.big{height:80px}
  .xl select{height:34px;font-size:16px}.xl .fbar{height:36px}.xl .nb,.xl .fx{height:30px;font-size:16px}.xl .dd.vl{height:34px}
  .xl .stbar{height:30px}.xl .shbar{height:34px}.xl .pop .mi{padding:10px 24px 10px 10px}
  .xl .menu{top:72px;bottom:30px}.xl .menu button{padding:16px 24px}
@@ -1453,7 +1453,7 @@ RIB.data=
  G('Ambil Data Eksternal',BD(XI.access,'Dari Access','Dari<br>Access')+B(XI.web,'Dari Web','fromweb','big','Dari<br>Web')+B(XI.txtf,'Dari Teks','fromtext','big','Dari<br>Teks')+BD(XI.othr,'Dari Sumber Lain','Dari Sumber<br>Lain ▾')+BD(XI.existc,'Koneksi yang Ada','Koneksi<br>yang Ada'))+
  G('Koneksi',B(XI.refresh,'Segarkan Semua','m:refresh','big','Segarkan<br>Semua',1)+`<div class="rows t3">${B(XI.conns,'Koneksi','conns','rw','Koneksi')}<button class="b rw" disabled title="Properti (belum tersedia)"><em>${XI.conns}</em><span>Properti</span></button><button class="b rw" disabled title="Edit Tautan (belum tersedia)"><em>${XI.existc}</em><span>Edit Tautan</span></button></div>`)+
  G('Urutkan & Filter',`<div class="rows">${B(XI.sortaz,'Urutkan A ke Z','sortaz')}${B(XI.sortza,'Urutkan Z ke A','sortza')}</div>`+B(XI.sortdlg,'Urutkan','sortdlg','big','Urutkan')+B(XI.filter,'Filter','filter','big','Filter')+`<div class="rows t3">${B(XI.fclear,'Bersihkan','fclear','rw','Bersihkan')}${B(XI.freap,'Terapkan Ulang','freapply','rw','Terapkan Ulang')}${B(XI.fadv,'Lanjutan','fadv','rw','Lanjutan')}</div>`)+
- G('Alat Data',B(XI.t2c,'Teks ke Kolom','t2c','big','Teks ke<br>Kolom')+B(XI.flash,'Isi Cepat (Ctrl+E)','flash','big','Isi<br>Cepat')+B(XI.rmdup,'Hapus Duplikat','rmdup','big','Hapus<br>Duplikat')+B(XI.dval,'Validasi Data','m:dval','big','Validasi<br>Data',1)+B(XI.consol,'Konsolidasi','consol','big','Konsolidasi')+B(XI.whatif,'Analisis Bagaimana-Jika','m:whatif','big','Analisis<br>Bagaimana-Jika',1)+BD(XI.relat,'Hubungan','Hubungan'))+
+ G('Alat Data',B(XI.t2c,'Teks ke Kolom','t2c','big','Teks ke<br>Kolom')+B(XI.flash,'Isi Cepat (Ctrl+E)','flash','big','Isi<br>Cepat')+B(XI.rmdup,'Hapus Duplikat','rmdup','big','Hapus<br>Duplikat')+B(XI.dval,'Validasi Data','m:dval','big','Validasi<br>Data',1)+B(XI.consol,'Konsolidasi','consol','big','Konsolidasi')+B(XI.whatif,'Analisis Bagaimana-Jika','m:whatif','big','Analisis<br>Bagaimana&#8209;Jika',1)+BD(XI.relat,'Hubungan','Hubungan'))+
  G('Kerangka',B(XI.group,'Grup','m:grpm','big','Grup',1)+B(XI.ungrp,'Pisahkan Grup','m:ungrpm','big','Pisahkan<br>Grup',1)+B(XI.subt,'Subtotal','subtotal','big','Subtotal')+`<div class="rows t3">${B(XI.plus,'Tampilkan Detail','showdet','rw','Tampilkan Detail')}${B(XI.minus,'Sembunyikan Detail','hidedet','rw','Sembunyikan Detail')}</div>`);
 RIB.review=
  G('Pemeriksaan',BD(XI.spell,'Ejaan')+BD(XI.research,'Riset')+BD(XI.thes,'Tesaurus'))+
