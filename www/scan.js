@@ -15,13 +15,15 @@ const CSS = `#dscan{position:fixed;inset:0;z-index:1500;background:#141414;color
 #dscan .crop{position:relative;touch-action:none}#dscan .crop canvas{display:block;width:100%;height:100%}
 #dscan .crop svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #dscan .pv canvas,#dscan .pv{max-width:100%;max-height:100%}#dscan .pv{display:flex;align-items:center;justify-content:center;width:92%;height:96%}
+html.dscan-cam,html.dscan-cam body{background:transparent!important}html.dscan-cam body>*:not(#dscan){visibility:hidden!important}
+html.dscan-cam #dscan{background:transparent}html.dscan-cam #dscan .h,html.dscan-cam #dscan .b{background:#141414}
 #dscan .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px}#dscan .strip button{flex:none;min-width:44px;height:44px;border:2px solid transparent;outline:0}
 #dscan .strip button.on{border-color:#ff6b72}#dscan .strip .add{border:2px dashed #555;background:none}
 #dscan .b.f-review{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:10px 12px 12px;border-top:1px solid #2c2c2c}
 #dscan .f-review>div{display:grid;gap:8px;width:100%;max-width:420px;margin:0 auto}
 #dscan .f-review button{min-width:0;min-height:44px;padding:8px 4px;white-space:nowrap}
 #dscan .f-review>.seg{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;scrollbar-width:none;width:auto;max-width:none;margin:0 -12px;padding:0 12px}
-#dscan .f-review .seg button{flex:none;min-height:40px;padding:8px 16px;border-radius:20px;font-size:13px;outline:0}#dscan .f-review .seg button.on{background:#fff;color:#141414;font-weight:600}
+#dscan .f-review .seg button{flex:none;min-height:40px;padding:8px 16px;border-radius:8px;border:2px solid transparent;font-size:13px;outline:0}#dscan .f-review .seg button.on{border-color:#ff6b72;font-weight:600}
 #dscan .amt{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:min(260px,calc(100% - 16px));}
 #dscan .amt output{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 #dscan .amt input{position:absolute;left:50%;top:calc(50% + 12px);height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);touch-action:none;accent-color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
@@ -42,6 +44,7 @@ function detect(src, w, h){
 let worker = null, fails = 0, noWorker = typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function';
 function dropWorker(){ if (worker) worker.terminate(); worker = null; }
 async function detectLive(v, w, h){
+  if (v === nf) return nf.quad;
   if (!noWorker) try {
     const k = 320 / Math.max(w, h);
     const bmp = await createImageBitmap(v, { resizeWidth:Math.round(w*k), resizeHeight:Math.round(h*k), resizeQuality:'low' });
@@ -66,9 +69,10 @@ async function detectLive(v, w, h){
 function watch(v){
   clearTimeout(timer); live = null;
   let miss = 0, since = 0, ref = null; const start = Date.now();
-  const id = ++run, alive = () => id === run && root && step === 'cam' && v.isConnected;
+  const id = ++run, alive = () => id === run && root && step === 'cam' && (v === nf || v.isConnected);
   const tick = async () => {
     if (!alive()) return;
+    if (v === nf){ try { await grabFrame(); } catch(e){ console.warn(e); } if (!alive() || busy) return; }
     const w = v.videoWidth, h = v.videoHeight;
     if (w){
       const tol = Math.max(w, h) * .025, far = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0]-b[i][0], p[1]-b[i][1])));
@@ -78,14 +82,14 @@ function watch(v){
         miss = 0;
         if (!ref || far(q, ref) > tol){ ref = q; since = Date.now(); }
         live = live && far(q, live) < tol*3 ? q.map((p, i) => [live[i][0]*.4 + p[0]*.6, live[i][1]*.4 + p[1]*.6]) : q;
-      } else if (++miss > 3){ live = ref = null; }
+      } else if (++miss > (v === nf ? 6 : 3)){ live = ref = null; }
       const held = ref && !miss ? Date.now() - since : 0;
       const svg = root.querySelector('.live'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
       svg.innerHTML = live ? `<polygon points="${live.map(p => p.join(',')).join(' ')}" fill="rgba(46,160,255,.25)" stroke="#2ea0ff" stroke-width="3" vector-effect="non-scaling-stroke"/>` : '';
       root.querySelector('.hint').textContent = !live ? 'Arahkan ke dokumen, latar harus kontras' : auto ? 'Dokumen terdeteksi, tahan diam' : 'Dokumen terdeteksi';
       if (auto && held > 1200 && Date.now() - start > 2000) return act('shoot');
     }
-    timer = setTimeout(tick, 120);
+    timer = setTimeout(tick, v === nf ? 30 : 120);
   };
   tick();
 }
@@ -94,19 +98,66 @@ const el = (html) => { const d = document.createElement('div'); d.innerHTML = ht
 const toast = m => (window.OfficeNative && window.OfficeNative.toast || alert)(m);
 function canvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 function shrink(src, w, h){ const k = Math.min(1, MAX / Math.max(w, h)), c = canvas(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
-function stop(){ run++; clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function stop(){ run++; clearTimeout(timer);
+  if (native){ native = false; document.documentElement.classList.remove('dscan-cam'); cxPlugin.stop().catch(e => console.warn(e)); } if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
 function screen(name, title, body, foot){
   step = name;
   root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali">&#8592;</button><b>${title}</b></div>${body}<div class="b f-${name}">${foot}</div>`;
+}
+
+/* ---------- CameraX (APK): pratinjau asli di belakang WebView; kamera web jadi cadangan ---------- */
+let native = false, cxFailed = false, cxPlugin = null;
+const nf = document.createElement('canvas'); /* bingkai analisis terakhir */
+function camerax(){
+  const C = window.Capacitor;
+  if (cxFailed || !C || !C.isNativePlatform || !C.isNativePlatform() || !C.isPluginAvailable('AlethraCamera')) return null;
+  return cxPlugin || (cxPlugin = C.registerPlugin('AlethraCamera'));
+}
+async function grabFrame(){
+  const f = await cxPlugin.frame(), q = f.quad; /* deteksi sudah dikerjakan di Java */
+  nf.videoWidth = f.width; nf.videoHeight = f.height;
+  nf.quad = q ? [0,1,2,3].map(i => [q[i*2], q[i*2+1]]) : null;
+}
+async function cameraNative(cx){
+  native = true; nf.videoWidth = 0;
+  document.documentElement.classList.add('dscan-cam');
+  const r = root.querySelector('.v').getBoundingClientRect(), d = window.devicePixelRatio || 1, mine = run;
+  try {
+    const info = await cx.start({ x:Math.round(r.left*d), y:Math.round(r.top*d), width:Math.round(r.width*d), height:Math.round(r.height*d) });
+    if (mine !== run || !root || step !== 'cam') return;
+    root.querySelector('.shut').disabled = false;
+    root.querySelector('[data-k=torch]').disabled = !info.torch;
+    watch(nf);
+  } catch(e){
+    console.warn(e);
+    if (mine !== run || !root || step !== 'cam') return;
+    cxFailed = true; camera(); /* pakai kamera web */
+  }
+}
+async function shootNative(){
+  const q = live, w0 = nf.videoWidth, h0 = nf.videoHeight;
+  busy = true; run++; clearTimeout(timer);
+  try {
+    root.querySelector('.shut').disabled = true;
+    root.querySelector('.hint').textContent = 'Mengambil gambar, tahan diam…';
+    const { path } = await cxPlugin.capture();
+    const blob = await (await fetch(window.Capacitor.convertFileSrc(path) + '?t=' + Date.now())).blob();
+    const b = await createImageBitmap(blob, { imageOrientation:'from-image' }), img = shrink(b, b.width, b.height); b.close();
+    if (!root || step !== 'cam') return;
+    const r = img.width / w0, same = w0 && Math.abs(img.width / img.height - w0 / h0) < .03;
+    crop(img, same && q ? q.map(p => [p[0]*r, p[1]*r]) : null);
+  } catch(e){ toast('Gagal memotret: ' + ((e && e.message) || e)); if (root && step === 'cam') camera(); }
+  finally { busy = false; }
 }
 
 /* ---------- 1. kamera ---------- */
 async function camera(){
   stop();
   screen('cam', 'Pindai Dokumen' + (pages.length ? ` (${pages.length} halaman)` : ''),
-    '<div class="v"><video autoplay playsinline muted></video><svg class="live"></svg><div class="hint">Membuka kamera…</div></div>',
+    `<div class="v">${camerax() ? '' : '<video autoplay playsinline muted></video>'}<svg class="live"></svg><div class="hint">Membuka kamera…</div></div>`,
     '<button data-k="gallery">Galeri</button><button class="shut" data-k="shoot" aria-label="Jepret" disabled></button><button data-k="torch" disabled>Lampu</button>' +
     `<button data-k="auto"${auto ? ' class="on"' : ''}>Otomatis</button>`);
+  const cx = camerax(); if (cx) return cameraNative(cx);
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:'environment', width:{ ideal:1280 }, height:{ ideal:960 }, frameRate:{ ideal:30 } } });
     if (!root || step !== 'cam'){ s.getTracks().forEach(t => t.stop()); return; }
@@ -263,6 +314,7 @@ async function save(){
 
 /* pratinjau ringan, jepretan tajam: resolusi dinaikkan hanya saat menjepret */
 async function shoot(){
+  if (native) return nf.videoWidth ? shootNative() : undefined;
   const v = root.querySelector('video'); if (!v || !v.videoWidth || !stream) return;
   const w0 = v.videoWidth, h0 = v.videoHeight, q = live;
   busy = true; run++; clearTimeout(timer);
@@ -294,7 +346,7 @@ async function act(k){
   if (k === 'auto'){ auto = !auto; root.querySelector('[data-k=auto]').classList.toggle('on', auto); return; }
   if (k === 'torch'){
     const b = root.querySelector('[data-k=torch]'), on = !b.classList.contains('on');
-    try { await stream.getVideoTracks()[0].applyConstraints({ advanced:[{ torch:on }] }); b.classList.toggle('on', on); } catch(e){ toast('Lampu tidak tersedia'); }
+    try { if (native) await cxPlugin.torch({ on }); else await stream.getVideoTracks()[0].applyConstraints({ advanced:[{ torch:on }] }); b.classList.toggle('on', on); } catch(e){ toast('Lampu tidak tersedia'); }
     return;
   }
   if (k === 'full'){ const w = shot.width, h = shot.height; quad = [[0,0],[w,0],[w,h],[0,h]]; root.querySelector('.crop').redraw(); return; }
