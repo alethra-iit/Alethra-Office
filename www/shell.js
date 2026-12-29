@@ -1205,26 +1205,30 @@ async function rescan(){
 }
 
 /* ------------------------------------------------------------------ pindai dokumen jadi PDF */
-async function savePdfScan(data){
-  const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
-  if (!N.isNative){ /* versi web: unduh */
-    const a = document.createElement('a'); a.href = 'data:application/pdf;base64,' + data; a.download = name; a.click();
-    return true;
-  }
-  if (!await N.checkAccess()){
-    await Files.requestAccess();
-    toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk Simpan PDF lagi");
-    return false;   /* halaman pindaian tetap ada */
-  }
-  const saved = await Files.writeFile({ name, data });
-  window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
-  render();
-  const f = byPath.get(saved.path);
-  if (f) setTimeout(() => openEntry(f));
-  return true;
+let docScanning = false;
+async function scanDocument(){
+  if (docScanning) return;
+  if (!N.Scan){ toast('Pindai dokumen hanya tersedia di aplikasi Android'); return; }
+  docScanning = true;
+  try {
+    if (!await N.checkAccess()){
+      await Files.requestAccess();
+      toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk pindai lagi");
+      return;
+    }
+    const r = await N.Scan.scan();
+    if (!r || r.cancelled) return;
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
+    const saved = await Files.writeFile({ name, data: r.data });
+    window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
+    render();
+    const f = byPath.get(saved.path);
+    if (f) await openEntry(f);
+  } catch(e){ toast((e && e.message) || 'Gagal memindai'); }
+  finally { docScanning = false; }
 }
-$('#scanfab').addEventListener('click', () => window.DocScan.open(savePdfScan));
+$('#scanfab').addEventListener('click', scanDocument);
 
 window.addEventListener('office:saved', e => {
   const d = e.detail || {};
@@ -1238,7 +1242,6 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
-    if (window.DocScan && window.DocScan.back()) return;
     if (S.sel && !S.inEditor && !layer.innerHTML){ endSelect(); return; }
     const cd = document.querySelector('.cdlg');
     if (cd){ cd.dispatchEvent(new Event('fpback')); return; }
