@@ -515,6 +515,21 @@ U.addBookmark=(PL,d,title,pi)=>{
   ol.set(N('Last'),ref);
   const cnt=ol.get(N('Count'));ol.set(N('Count'),PDFNumber.of(Math.abs(cnt instanceof PDFNumber?cnt.asNumber():0)+1));
 };
+/* lapisan teks tak terlihat hasil OCR. words=[{t,p:[x,y x4]}] piksel gambar; vp = viewport gambar itu */
+U.ocrLayer=(PL,doc,pg,font,words,vp)=>{
+  const key=pg.node.newFontDictionary('Ocr',font.ref),ops=[];
+  for(const w of words){
+    const t=U.safe(String(w.t).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2022/g,'\u00B7'));
+    const [tl,,br,bl]=[0,2,4,6].map(i=>vp.convertToPdfPoint(w.p[i],w.p[i+1]));
+    const len=Math.hypot(br[0]-bl[0],br[1]-bl[1]),h=Math.hypot(tl[0]-bl[0],tl[1]-bl[1]);
+    if(!t.trim()||len<0.5||h<0.5)continue;
+    const cos=(br[0]-bl[0])/len,sin=(br[1]-bl[1])/len,sx=len/font.widthOfTextAtSize(t,h);
+    const up=h*0.2; /* garis dasar sedikit di atas tepi bawah kotak */
+    ops.push(PL.setFontAndSize(key,h),PL.setTextMatrix(cos*sx,sin*sx,-sin,cos,bl[0]-sin*up,bl[1]+cos*up),PL.showText(font.encodeText(t)));
+  }
+  if(ops.length)pg.pushOperators(PL.pushGraphicsState(),PL.beginText(),PL.setTextRenderingMode(PL.TextRenderingMode.Invisible),...ops,PL.endText(),PL.popGraphicsState());
+  return ops.length/3;
+};
 /* tempelkan anotasi ke dokumen pdf-lib. pages[i]={vp,rot} */
 U.flatten=async(PL,doc,annots,pages)=>{
   const {StandardFonts,rgb,degrees,BlendMode,LineCapStyle}=PL;
@@ -758,7 +773,7 @@ convert:
 review:
  G('Markup',big('select','Select','select',{t:1})+big('highlight','Highlight','hl',{t:1})+big('textbox','Text Box','textbox',{t:1})+big('callout','Call Out','callout',{t:1})+big('note','Add Note','note',{t:1})+`<div class="rows">${sm('strike','Cross Out','strike',{t:1})}${sm('underline','Underline','underline',{t:1})}${sm('replace','Replace','replace',{t:1})}</div>`)+
  G('Review Tools',big('stamp','Stamp','stamp',{dd:1})+big('shapes','Shapes','shapes',{dd:1})+big('drawing','Drawing','drawing',{dd:1})+PENSIZE+`<div class="rows">${sm('addimage','Add Image','addimage',{dd:1})}${sm('measure','Measure','measure',{dd:1})}${sm('attach','Attach Files','attach')}</div>`)+
- G('Document',big('ocr','OCR','ocr',{x:1})+big('compare','Compare','compare'))+
+ G('Document',big('ocr','OCR','ocr')+big('compare','Compare','compare'))+
  G('Comments',`<div class="rows">${sm('summarize','Summarize Comments','summ',{dd:1})}${sm('migrate','Migrate','migrate',{x:1})}${sm('hidecm','Hide Comments','hide')}</div>`),
 layout:
  G('Pages',big('insert','Insert','insert',{dd:1})+big('rotate','Rotate','rot',{dd:1})+big('del','Delete','del',{dd:1})+big('crop','Crop','crop')+`<div class="rows">${sm('extract','Extract','extract')}${sm('replpg','Replace','replpg')}${sm('splitdoc','Split','split')}</div>`)+
@@ -797,12 +812,12 @@ const PANDUAN={
  select:'Pilih objek atau sorot teks.',text:'Ketuk halaman lalu ketik teks baru.',sign:'Buat atau tempel tanda tangan.',create:'Buat PDF baru (kosong, dari gambar, atau teks).',combine:'Gabungkan beberapa PDF jadi satu.',
  toword:'Ubah ke dokumen Word.',toexcel:'Ubah ke lembar Excel.',topptx:'Ubah ke presentasi PowerPoint.',toimage:'Simpan halaman sebagai PNG atau JPEG.',pdfa:'Format arsip PDF/A.',torich:'Ubah ke Rich Text.',toplain:'Ambil teksnya saja.',extimg:'Ambil gambar dari dalam PDF.',portfolio:'Kemas beberapa berkas dalam satu PDF sebagai lampiran.',
  highlight:'Sorot teks. Sorot dulu atau ketuk tombol dulu.',textbox:'Tambah kotak teks.',callout:'Kotak teks dengan garis penunjuk.',note:'Tempel catatan di halaman.',strike:'Coret teks yang salah.',underline:'Garis bawahi teks.',replace:'Coret teks lalu tambahkan teks pengganti. Teks asli tidak berubah.',
- stamp:'Tempel stempel seperti DISETUJUI atau DRAF.',shapes:'Gambar persegi, elips, garis, atau panah dengan menyeret.',drawing:'Coret bebas dengan pena atau marker. Ketuk lagi pena yang tersorot untuk berhenti.',addimage:'Sisipkan gambar ke halaman.',measure:'Ukur jarak dengan menyeret.',attach:'Lampirkan berkas ke dalam PDF.',ocr:'Mengenali teks pada hasil scan.',compare:'Bandingkan teks dengan PDF lain.',summarize:'Buat ringkasan semua komentar.',migrate:'Pindahkan komentar.',hidecm:'Sembunyikan atau tampilkan komentar.',
+ stamp:'Tempel stempel seperti DISETUJUI atau DRAF.',shapes:'Gambar persegi, elips, garis, atau panah dengan menyeret.',drawing:'Coret bebas dengan pena atau marker. Ketuk lagi pena yang tersorot untuk berhenti.',addimage:'Sisipkan gambar ke halaman.',measure:'Ukur jarak dengan menyeret.',attach:'Lampirkan berkas ke dalam PDF.',ocr:'Mengenali teks pada hasil scan agar bisa dicari, disorot, dan disalin.',compare:'Bandingkan teks dengan PDF lain.',summarize:'Buat ringkasan semua komentar.',migrate:'Pindahkan komentar.',hidecm:'Sembunyikan atau tampilkan komentar.',
  insert:'Sisipkan halaman kosong, PDF, atau gambar.',rotate:'Putar halaman ini atau semua halaman.',del:'Hapus halaman ini atau halaman pilihan.',crop:'Pangkas area halaman.',extract:'Salin halaman pilihan menjadi PDF baru.',replpg:'Ganti halaman dengan halaman dari PDF lain.',splitdoc:'Pecah PDF jadi beberapa berkas (.zip).',
  hf:'Tambah header, footer, dan nomor halaman.',wm:'Tambah tanda air.',bates:'Beri nomor urut dokumen (Bates).',bm:'Atur penanda halaman.',lk:'Buat area tautan.',deskew:'Meluruskan hasil scan yang miring.',find:'Cari teks di dokumen.',addtools:'Atur alat favorit di Home.',
  markred:'Tandai teks atau area yang akan dihapus permanen.',redapply:'Terapkan semua tanda redaksi. Isinya hilang permanen.',redsearch:'Cari kata lalu tandai untuk diredaksi.',rmmeta:'Hapus data info berkas seperti penulis dan judul.',pwd:'Lindungi PDF dengan kata sandi.',
  certsec:'Keamanan dengan sertifikat.',profiles:'Kelola profil keamanan.',sens:'Label kerahasiaan.',certify:'Sertifikasi dokumen.',digid:'Kelola identitas digital.',trusted:'Daftar kontak tepercaya.'};
-const BELUM=new Set(['pdfa','ocr','migrate','deskew','certsec','profiles','sens','certify','digid','trusted']);
+const BELUM=new Set(['pdfa','migrate','deskew','certsec','profiles','sens','certify','digid','trusted']);
 const DD={
   del:()=>[['Hapus halaman ini','del'],['Hapus halaman dipilih…','delpages']],
   create:()=>[['PDF kosong baru','blank'],['PDF dari gambar…','fromimg'],['PDF dari teks (.txt)…','fromtxt']],
@@ -2214,7 +2229,6 @@ const XI={
   };
   /* ====== aksi tab Review / Page Layout / Protect ====== */
   const NOSUP={
-    ocr:['OCR','butuh mesin pengenalan teks (OCR) yang belum tersedia di versi web ini'],
     migrate:['Migrate','belum tersedia di versi web ini'],
     deskew:['Auto De-skew','butuh pemrosesan gambar halaman pindaian yang belum tersedia'],
     certsec:['Certificate Security','butuh infrastruktur sertifikat digital (PKI)'],
@@ -2224,6 +2238,62 @@ const XI={
     trusted:['Trusted Contacts','butuh penyimpanan sertifikat digital']
   };
   Object.keys(NOSUP).forEach(k=>{acts[k]=()=>toast(NOSUP[k][0]+' belum didukung: '+NOSUP[k][1]+'.');});
+  /* ---------- OCR (plugin native ML Kit) ---------- */
+  let ocrDl=false;
+  /* true bila model OCR sudah terpasang; bila belum, tawarkan unduh */
+  async function ocrReady(Ocr){
+    if(ocrDl){toast('Fitur OCR masih diunduh');return false;}
+    try{if((await Ocr.status()).installed)return true;}
+    catch(e){toast(e&&e.message||'OCR tidak bisa dipakai di perangkat ini');return false;}
+    if(!await dialog('Unduh Fitur OCR','<p>OCR belum terpasang. Unduh sekali lewat Google Play Services (perlu internet); setelah itu bisa dipakai tanpa internet.</p>','Unduh'))return false;
+    ocrDl=true;
+    const pr=note('Mengunduh fitur OCR…');let h;
+    try{
+      h=await Ocr.addListener('ocrProgress',e=>pr.set(`Mengunduh fitur OCR… ${e.percent}%`));
+      await Ocr.download();
+      toast('Fitur OCR siap. Ketuk OCR lagi untuk memakainya.');
+    }catch(e){toast(e&&e.message||'Unduhan OCR gagal');}
+    finally{h&&h.remove();pr.end();ocrDl=false;}
+    return false;
+  }
+  async function ocr(){
+    if(!needDoc())return;
+    const Ocr=window.OfficeNative&&window.OfficeNative.Ocr;
+    if(!Ocr){toast('OCR hanya tersedia di aplikasi Android');return;}
+    if(pristine){toast('Dokumen masih kosong');return;}
+    if(!await ocrReady(Ocr))return;
+    const body=await dialog('OCR (Kenali Teks)',
+      `<label>Halaman <select class="or"><option value="cur">Halaman ini (${cur+1})</option><option value="all">Semua halaman (${pages.length})</option></select></label>
+       <label><input type="checkbox" class="os" checked> Lewati halaman yang sudah punya teks</label>`,'Mulai');
+    if(!body)return;
+    const all=body.querySelector('.or').value==='all',skip=body.querySelector('.os').checked,at=cur;
+    await run(async()=>{
+      await commit();
+      const src=pdfDoc,idx=all?pages.map((_,i)=>i):[at],found=[],pr=note('Mengenali teks…');
+      let skipped=0;
+      try{
+        for(let k=0;k<idx.length;k++){
+          const i=idx[k];
+          if(skip&&(await pageLines(i)).length){skipped++;continue;}
+          pr.set(`Mengenali teks… ${k+1}/${idx.length}`);
+          const p=pages[i],scale=Math.min(4,2600/Math.max(p.w,p.h));
+          const vp=(await src.getPage(i+1)).getViewport({scale}),c=await renderCanvas(i,scale);
+          const image=c.toDataURL('image/jpeg',0.92).split(',')[1];c.width=c.height=1;
+          const r=await Ocr.recognize({image});
+          if(pdfDoc!==src){toast('OCR dibatalkan: dokumen berganti');return;}
+          if(r.words&&r.words.length)found.push({i,vp,words:r.words});
+        }
+        if(!found.length){toast(skipped===idx.length?'Halaman sudah punya teks, tidak perlu OCR':'Tidak ada teks yang dikenali');return;}
+        let n=0;
+        await edit(async(d,PL)=>{
+          const font=await d.embedFont(PL.StandardFonts.Helvetica),pgs2=d.getPages();
+          for(const f of found)n+=U.ocrLayer(PL,d,pgs2[f.i],font,f.words,f.vp);
+        },at);
+        toast(`OCR selesai: ${n} kata di ${found.length} halaman`+(skipped?`, ${skipped} dilewati`:''));
+      }finally{pr.end();}
+    });
+  }
+  acts.ocr=ocr;
   Object.assign(acts,{
     /* --- Review --- */
     stamp(v){stampSel=v;setTool('stamp');toast('Klik di halaman untuk menempatkan stempel');},

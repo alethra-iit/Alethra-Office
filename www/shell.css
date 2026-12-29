@@ -440,3 +440,10 @@ html,body,
 .lk svg{width:14px;height:14px}
 .pv.ok .fi .lk{right:auto;left:-10px;bottom:-4px;width:16px;height:16px}
 .pv.ok .fi .lk svg{width:11px;height:11px}
+
+/* tombol pindai melayang (tab PDF) */
+#fabwrap{position:relative;height:0;z-index:2}
+#scanfab{position:absolute;right:18px;bottom:16px;width:58px;height:58px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:0;background:#c4262e;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#scanfab[hidden]{display:none}
+#scanfab svg{width:28px;height:28px}
+#list.hasfab{padding-bottom:88px}

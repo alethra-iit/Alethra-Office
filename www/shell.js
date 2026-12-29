@@ -228,6 +228,10 @@ function renderHeader(){
 
 function renderNav(){
   bnav.hidden = !!S.page;
+  /* tombol pindai melayang: hanya di tab PDF beranda */
+  const fab = S.tab === 'pdf' && !S.page && !S.sel && !S.search;
+  $('#scanfab').hidden = !fab;
+  list.classList.toggle('hasfab', fab);
   if (S.page) return;
   if (S.sel){
     const b = (a, ic, label) => `<button class="ni" data-a="${a}"${S.sel.size ? '' : ' disabled'}><span class="pb">${IC[ic]}</span><span>${label}</span></button>`;
@@ -1200,6 +1204,28 @@ async function rescan(){
   }
 }
 
+/* ------------------------------------------------------------------ pindai dokumen jadi PDF */
+async function savePdfScan(data){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `Pindaian ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.pdf`;
+  if (!N.isNative){ /* versi web: unduh */
+    const a = document.createElement('a'); a.href = 'data:application/pdf;base64,' + data; a.download = name; a.click();
+    return true;
+  }
+  if (!await N.checkAccess()){
+    await Files.requestAccess();
+    toast("Aktifkan 'Izinkan akses semua berkas', lalu ketuk Simpan PDF lagi");
+    return false;   /* halaman pindaian tetap ada */
+  }
+  const saved = await Files.writeFile({ name, data });
+  window.dispatchEvent(new CustomEvent('office:saved', { detail: saved }));
+  render();
+  const f = byPath.get(saved.path);
+  if (f) setTimeout(() => openEntry(f));
+  return true;
+}
+$('#scanfab').addEventListener('click', () => window.DocScan.open(savePdfScan));
+
 window.addEventListener('office:saved', e => {
   const d = e.detail || {};
   if (!d.path) return;
@@ -1212,6 +1238,7 @@ window.addEventListener('office:saved', e => {
 /* ------------------------------------------------------------------ tombol Back & siklus hidup */
 if (N.App && N.App.addListener){
   N.App.addListener('backButton', () => {
+    if (window.DocScan && window.DocScan.back()) return;
     if (S.sel && !S.inEditor && !layer.innerHTML){ endSelect(); return; }
     const cd = document.querySelector('.cdlg');
     if (cd){ cd.dispatchEvent(new Event('fpback')); return; }
