@@ -175,7 +175,7 @@ function frameDlg(dlg,cur,done){
     else if(k.step){put(k.step,Math.max(0,r2((+v[k.step]||0)+k.d*.1)));if(k.step==='frw')size('frwr','frw','at');if(k.step==='frh')size('frhr','frh','at');}
     else if(k.list){const list=k.list==='frx'?XPOS:YPOS;menu=document.createElement('div');menu.className='cbm';menu.innerHTML=list.map(([a,n])=>`<button type="button" data-pick="${a}" data-k="${k.list}" class="${v[k.list]===a?'on':''}">${n}</button>`).join('');t.closest('.cbx').appendChild(menu);menu.scrollIntoView({block:'nearest'});}
     else if(k.pick){put(k.k,k.pick);shut();}});
-  const bar=d.querySelector('.dbt'),rm=document.createElement('button');rm.type='button';rm.textContent='Hapus Bingkai';rm.className='frm';
+  const bar=d.querySelector('.dbt'),rm=document.createElement('button');rm.type='button';rm.textContent='Hapus Bingkai';rm.className='frhapus';
   rm.onclick=()=>{d.remove();done({fr:false});};
   bar.prepend(rm);bar.querySelector('.x').before(bar.querySelector('.ok'));
   sync();

@@ -669,7 +669,8 @@ const CSS=`
 .wd .page li[data-mk]::marker{content:var(--mkc,attr(data-mk) "  ");font-family:var(--mk-font-family);font-size:var(--mk-font-size,var(--mks));font-weight:var(--mk-font-weight);font-style:var(--mk-font-style);color:var(--mk-color)}.wd .page li[data-in]{list-style-position:inside}
 .wd .lsb{display:inline-flex}.wd .ribbon .lsb .b.lsa{min-width:11px;width:11px;padding:0;font-size:8px}
 .wd .ribbon .b.lsm em{display:flex;align-items:center}.wd .ribbon .b.lsm{min-width:34px;width:auto;padding:0 2px}.wd .ribbon .b.lsm .ic+.ic{width:11px;height:11px}
-.wd .ribbon .fsb .b.lsa{min-width:18px;width:18px;justify-content:center;align-self:stretch}
+.wd .ribbon .fsb .b.lsa{min-width:18px;width:18px;justify-content:center;align-self:stretch;height:auto;font-size:inherit}
+.wd .ribbon .fsb .b.lsa em{font-style:normal}
 .wd .page .eq{display:inline-block;vertical-align:middle;user-select:all;-webkit-user-select:all}
 .wd .page .eq.eqd{display:block;text-align:center;margin:6pt 0}
 @font-face{font-family:'AlMath';src:url(lib/latinmodern-math.otf) format('opentype')}
@@ -1684,7 +1685,7 @@ home:
   B(AL('L'),'Rata kiri (Ctrl+L)','justifyLeft')+B(AL('C'),'Tengah (Ctrl+E)','justifyCenter')+B(AL('R'),'Rata kanan (Ctrl+R)','justifyRight')+B(AL('J'),'Rata kiri-kanan (Ctrl+J)','justifyFull')+
   B(XI.dist,'Rata terdistribusi','pdist')+B(XI.lsp+XI.dn,'Spasi baris dan paragraf','lsp')+B(PIC.shade(),'Pengarsiran','pshade')+B(PIC.bord(),'Garis tepi','pbord')))+
  G('Gaya',`<div class="gal">${STY.map((s,i)=>s[3]?'':styBtn(s,`data-a="style:${i}"`)).join('')}</div>`+`<div class="galnav">${[['stynav:-1','Gaya sebelumnya',XI.up],['stynav:1','<span>Gaya paragraf<br>berikutnya</span>',XI.dn],['stymore','Semua gaya, buat gaya, hapus format',XI.more]].map(([a,t,i])=>`<button class="b" data-a="${a}" title="${t}" aria-label="${t}">${i}</button>`).join('')}</div>`)+
- G('Penyuntingan',`<div class="rows"><span class="lsb fsb">${B(WI.find,'Cari','find','rw')+B(XI.dn,'Pilihan Cari','findm','lsa')}</span>${B(WI.repl,'Ganti','replace','rw')}${B(WI.cur,'Pilih','selm','rw','Pilih ▾')}</div>`),
+ G('Penyuntingan',`<div class="rows"><span class="lsb fsb">${B(WI.find,'Cari','find','rw')+B('▾','Pilihan Cari','findm','lsa')}</span>${B(WI.repl,'Ganti','replace','rw')}${B(WI.cur,'Pilih','selm','rw','Pilih ▾')}</div>`),
 insert:
  G('Halaman',B(IN.cover,'Halaman sampul','cover','big','Halaman<br>Sampul ▾')+B(IN.blank,'Halaman kosong','blankpage','big','Halaman<br>Kosong')+B(IN.brk,'Pemisah halaman','pagebreak','big','Pemisah<br>Halaman'))+
  G('Tabel',B(IN.table,'Tabel','table','big','Tabel<br>▾'))+
@@ -2465,8 +2466,56 @@ function mount(root,opts={}){
     if(o){o.removeAttribute('data-new');if(w!=='in')o.decode().catch(()=>{}).then(()=>{setWrap(o,w);shapeDone();});}
     refresh();stats();
   }
+  /* ===== Pilih > Format Serupa: banyak blok sekaligus, disimpan sebagai posisi karakter agar tetap tepat setelah diformat ===== */
+  let sim=null;
+  const SIM_CMD=['bold','italic','underline','strikeThrough','subscript','superscript','foreColor','hiliteColor','fontName','removeFormat'];
+  const simNodes=()=>{const w=document.createTreeWalker(page,NodeFilter.SHOW_TEXT),a=[];let n;
+    while((n=w.nextNode()))if(n.data.length&&!n.parentElement.closest('.pgap,rt,rp,style,script')&&!(/^\s*$/.test(n.data)&&(n.parentElement===page||n.parentElement.matches('ul,ol,table,tbody,thead,tr,colgroup'))))a.push(n);
+    return a;};
+  const simSig=n=>{const c=getComputedStyle(n.parentElement),k=[c.fontFamily,c.fontSize,c.fontWeight,c.fontStyle,c.color];let u='',bg='',v='';
+    for(let e=n.parentElement;e&&e!==page;e=e.parentElement){const x=getComputedStyle(e);
+      if(x.textDecorationLine!=='none')u+=x.textDecorationLine+' ';
+      if(x.display==='inline'){if(!bg&&x.backgroundColor!=='rgba(0, 0, 0, 0)')bg=x.backgroundColor;if(!v&&(x.verticalAlign==='sub'||x.verticalAlign==='super'))v=x.verticalAlign;}}
+    return k.concat([...new Set(u.trim().split(' '))].sort().join(' '),bg,v).join('|');};
+  const simRanges=()=>{const out=[];let at=0,i=0;
+    for(const n of simNodes()){const end=at+n.length;
+      while(i<sim.length&&sim[i][0]<end){const[a,b]=sim[i],r=document.createRange();r.setStart(n,Math.max(a,at)-at);r.setEnd(n,Math.min(b,end)-at);out.push(r);if(b>end)break;i++;}
+      at=end;}
+    return out;};
+  const simPaint=()=>{if(window.CSS&&window.CSS.highlights){if(sim)window.CSS.highlights.set('wdsim',new window.Highlight(...simRanges()));else window.CSS.highlights.delete('wdsim');}};
+  const simClear=()=>{if(sim){sim=null;simPaint();}};
+  function selSim(){
+    simClear();
+    if(!(window.CSS&&window.CSS.highlights))return toast('Perangkat ini belum mendukung pilihan ganda. Perbarui Android System WebView.');
+    const list=simNodes(),r=lastRange;let ref=null;
+    if(r&&page.contains(r.startContainer)){
+      const c=r.startContainer,o=r.startOffset;
+      if(c.nodeType===3&&list.includes(c))ref=r.collapsed||o<c.length?c:list[list.indexOf(c)+1];
+      else{const p=document.createRange();p.setStart(c,o);ref=list.find(n=>p.comparePoint(n,0)>=0);}
+    }
+    if(!ref)return toast('Letakkan kursor pada teks dulu');
+    const want=simSig(ref),found=[];let at=0,last=null;
+    for(const n of list){const box=n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,td,th,div,blockquote');
+      if(simSig(n)===want){const p=found[found.length-1];if(p&&p[1]===at&&box===last)p[1]=at+n.length;else found.push([at,at+n.length]);last=box;}
+      at+=n.length;}
+    sim=found;getSelection().removeAllRanges();window.kbHide&&window.kbHide();simPaint();
+    toast(found.length+' bagian teks dengan format serupa dipilih');
+  }
+  /* jalankan satu perintah pada setiap bagian terpilih, lalu kembalikan kursor */
+  function simEach(fn){
+    const h=snap(),caret=lastRange&&lastRange.cloneRange(),s=getSelection();page.focus({preventScroll:true});
+    for(let i=0;i<sim.length;i++){const keep=sim,one=keep[i];sim=[one];const rs=simRanges();sim=keep;if(!rs.length)continue;
+      const r=rs[0],z=rs[rs.length-1];r.setEnd(z.endContainer,z.endOffset);s.removeAllRanges();s.addRange(r);fn();}
+    s.removeAllRanges();if(caret&&caret.startContainer.isConnected){caret.collapse(true);s.addRange(caret);lastRange=caret.cloneRange();}
+    commit(h);simPaint();window.kbHide&&window.kbHide();
+  }
+  page.addEventListener('pointerdown',simClear);
+  page.addEventListener('beforeinput',simClear);
+  page.addEventListener('keydown',e=>{if(!['Shift','Control','Alt','Meta'].includes(e.key))simClear();});
+  if(!document.getElementById('wd-sim-css')){const st=document.createElement('style');st.id='wd-sim-css';st.textContent='::highlight(wdsim){background-color:#b4d5fe}';document.head.appendChild(st);}
   const exec=(c,v=null)=>{
-    if(c==='undo'||c==='redo')return histRun(c);
+    if(c==='undo'||c==='redo'){simClear();return histRun(c);}
+    if(sim){if(SIM_CMD.includes(c)){simEach(()=>document.execCommand(c,false,v));refresh();stats();return;}simClear();}
     const lsOld=/^insert(Un)?[Oo]rderedList$/.test(c)&&!stx&&window.WordList&&window.WordList.snapshot(page);
     execRun(c,v);
     if(/^insert(Un)?[Oo]rderedList$/.test(c)&&!stx)hoistLists();
@@ -2510,6 +2559,11 @@ function mount(root,opts={}){
   let sizeWait=null;   /* ukuran yang menunggu ketikan; dibatalkan bila ukuran lain dipilih */
   function setSize(pt){
     sizeWait?.abort();sizeWait=null;
+    if(sim){const base=blocks().map(b=>[b,b.style.fontSize]),all=[...page.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li')].map(b=>[b,b.style.fontSize]);
+      simEach(()=>{document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,7);document.execCommand('styleWithCSS',false,true);});
+      page.querySelectorAll('font[size="7"]').forEach(el=>{const x=document.createElement('span');x.style.fontSize=pt+'pt';x.append(...el.childNodes);el.replaceWith(x);});
+      all.concat(base).forEach(([b,f])=>{if(f&&!b.style.fontSize)b.style.fontSize=f;});
+      page.dispatchEvent(new Event('input',{bubbles:true}));simPaint();showSize(+pt);return;}
     if(!stx&&txAble(selObj))txOpen(selObj,true);
     if(stx){focus();document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,7);document.execCommand('styleWithCSS',false,true);
       stx.el.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.querySelectorAll('[style]').forEach(x=>x.style.fontSize='');f.style.fontSize=pt+'pt';});txRead();return;}
@@ -3020,6 +3074,7 @@ function mount(root,opts={}){
   }
   /* seperti ukuran: kursor di tengah kata mengganti font seluruh kata; format dasar paragraf dipertahankan */
   function setFont(name){
+    if(sim){exec('fontName',name);showFont(name);return;}
     if(stx||txAble(selObj)||marked().length)return exec('fontName',name);
     focus();const word=wordAtCaret();if(word){const g=getSelection();g.removeAllRanges();g.addRange(word.range);}
     const base=blocks().map(b=>[b,b.style.fontSize,b.style.fontFamily]);
@@ -4164,6 +4219,8 @@ if(!k||v==='')  {if(!/^(sh|rf|gl|bv|r3|t|dash)/.test(k||''))return;}
       M[0]={...M[0],...n};for(const k of ['lh','lhr','lhpt'])if(M[0][k]===null)delete M[0][k];setDefault(0,n);paint();},
     /* tombol Ubah di popup Gaya Tabel Gambar: popup Ubah Gaya yang sama dengan galeri Beranda */
     ubah(cls,done){modify(STY.findIndex(x=>x[2]===cls));[...wd.querySelectorAll('.ov')].pop().querySelector('.ok').addEventListener('click',()=>setTimeout(done));},
+    findFont(seed,done){const o={...seed};fontDlg(0,o,()=>done(o),{});},
+    cssOf(o){return css(o,true).replace(/&quot;/g,'"');},
     /* popup Font untuk teks terblok: hanya properti yang diubah yang dikembalikan */
     pickFont(seed,done){const o={...seed},old=css(seed,true).split(';');fontDlg(0,o,()=>done(css(o,true).split(';').filter(x=>x&&!old.includes(x)).join(';')));},
     normal(){const o={...M[0]};fontDlg(0,o,()=>{M[0]=o;paint();});},
@@ -4603,13 +4660,13 @@ page.addEventListener('click',e=>{
 const TOC0={title:'Daftar Isi',nums:true,right:true,leader:'dotted',link:true,fmt:'',map:{1:1,2:2,3:3},st:{}};
 const TOCF={'':['',''],klasik:['text-transform:uppercase','font-weight:700'],khas:['color:#1f4e79','font-weight:700'],mewah:['font-variant:small-caps','font-style:italic'],modern:['color:#2e74b5','font-weight:700'],formal:['font-family:Times New Roman,serif','text-transform:uppercase'],sederhana:['','']};
 const tocLine=(o,lv,text,no,href)=>{const x=o.st[lv]||{},[all,top]=TOCF[o.fmt]||TOCF[''];
-  const css=`margin:0 0 5pt ${(lv-1)*20}px;${all};${lv===1?top:''};${x.size?`font-size:${x.size}pt;`:''}${x.b?'font-weight:700;':''}${x.i?'font-style:italic;':''}${x.color?`color:${x.color};`:''}`;
+  const css=`margin:0 0 5pt ${(lv-1)*20}px;${x.font?`font-family:${x.font};`:''}${all};${lv===1?top:''};${x.size?`font-size:${x.size}pt;`:''}${x.b?'font-weight:700;':''}${x.i?'font-style:italic;':''}${x.color?`color:${x.color};`:''}`;
   const t=href&&o.link?`<a href="${href}">${text}</a>`:text;
   if(!o.nums)return `<p style="${css}">${t}</p>`;
   if(!o.right)return `<p style="${css}">${t} ${no}</p>`;
   return `<p class="tl" style="${css}">${t}<i style="border-bottom:${o.leader==='none'?'0':'1px '+o.leader}"></i><span style="float:right">${no}</span></p>`;};
 const tocHTML=(o=TOC0)=>{const rows=[...page.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>[h,+o.map[h.tagName[1]]]).filter(x=>x[1]);
-  return `<p><b>${o.title}</b></p>`+(rows.length?rows.map(([h,l])=>tocLine(o,l,esc(h.textContent),pageOf(h),'#'+tid(h))).join(''):'<p><i>Belum ada judul</i></p>');};
+  return (o.title?`<p${o.titleCss?` style="${attr(o.titleCss)}"`:''}><b>${o.title}</b></p>`:'')+(rows.length?rows.map(([h,l])=>tocLine(o,l,esc(h.textContent),pageOf(h),'#'+tid(h))).join(''):'<p><i>Belum ada judul</i></p>');};
 const tocOpt=t=>{try{return {...TOC0,...JSON.parse(t.dataset.o)};}catch(e){return TOC0;}};
 function tocPut(o,manual){
   const body=manual?`<p><b>${o.title}</b></p>`+[1,2,3].map(l=>tocLine(o,l,`Ketik judul bab (tingkat ${l})`,l)).join(''):tocHTML(o);
@@ -4982,7 +5039,7 @@ function lgTandai(r,code,nocheck){
   const on=page.spellcheck;page.spellcheck=false;page.spellcheck=on;
   page.dispatchEvent(new Event('input',{bubbles:true}));
 }
-function langDlg(){
+function langDlg(pick){
   const g=getSelection(),r=g.rangeCount&&page.contains(g.anchorNode)?g.getRangeAt(0).cloneRange():null,o=lgOpt();
   const n=r&&(r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement).closest('[lang]');
   let cur=(n&&n.lang)||store.get('deflang','id');
@@ -4993,6 +5050,7 @@ function langDlg(){
 <p>Pemeriksa ejaan dan alat pemeriksaan lain memakai kamus bahasa yang dipilih, jika tersedia.</p>
 <label class="ck"><input type="checkbox" class="nc"${nocheck?' checked':''}>Jangan periksa ejaan atau tata bahasa</label>
 <label class="ck"><input type="checkbox" class="au"${o.auto?' checked':''}>Deteksi bahasa secara otomatis</label>`,()=>{
+    if(pick)return pick(cur,d.querySelector('.nc').checked);
     store.set('lang',{...lgOpt(),auto:d.querySelector('.au').checked});page.focus();if(r){g.removeAllRanges();g.addRange(r);}
     lgTandai(r,cur,d.querySelector('.nc').checked);});
   const dg=d.querySelector('.dg');dg.classList.add('lgd');
@@ -10050,6 +10108,130 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
   });
   if(!document.getElementById('wd-find-css')){const s=document.createElement('style');s.id='wd-find-css';s.textContent=window.WordFindCSS;document.head.appendChild(s);}
   let fitSebelumNav=false;
+  /* ===== Format pada Cari dan Ganti: dialog yang sama dengan galeri Gaya di Beranda ===== */
+  /* daftar seperti Find Style milik Word: p = paragraf, a = karakter, l = tertaut, n = daftar */
+  const seq=(t,a,b,k)=>Array.from({length:b-a+1},(_,i)=>k+':'+t+' '+(a+i));
+  const hRows=a=>a.flatMap(i=>['l:Heading '+i+' Char','l:Heading '+i]);
+  const WSTY=['p:Normal','a:Default Paragraph Font','p:No Spacing','l:Heading 1 Char','l:Heading 1',...hRows([2,3,4,5,6,7,8,9]),
+    'l:Title Char','l:Title','l:Subtitle Char','l:Subtitle','a:Subtle Emphasis','a:Emphasis','a:Intense Emphasis','a:Strong','l:Quote Char','l:Quote','l:Intense Quote Char','l:Intense Quote',
+    'a:Subtle Reference','a:Intense Reference','a:Book Title','p:List Paragraph','p:Caption','p:Bibliography',...seq('TOC',1,9,'p'),'p:TOC Heading',
+    'n:1 / 1.1 / 1.1.1','n:1 / a / i','n:Article / Section','l:Balloon Text Char','l:Balloon Text','p:Block Text','l:Body Text Char','l:Body Text','l:Body Text 2 Char','l:Body Text 2','l:Body Text 3 Char','l:Body Text 3',
+    'l:Body Text First Indent','l:Body Text First Indent 2','l:Body Text Indent','l:Body Text Indent 2','l:Body Text Indent 3','l:Closing','a:Comment Reference','l:Comment Subject Char','l:Comment Subject','l:Comment Text Char','l:Comment Text',
+    'l:Date','l:Document Map','l:E-mail Signature','a:Endnote Reference','l:Endnote Text','p:Envelope Address','p:Envelope Return','a:FollowedHyperlink','l:Footer Char','l:Footer','a:Footnote Reference','l:Footnote Text','l:Header Char','l:Header',
+    'a:HTML Acronym','l:HTML Address','a:HTML Cite','a:HTML Code','a:HTML Definition','a:HTML Keyboard','l:HTML Preformatted','a:HTML Sample','a:HTML Typewriter','a:HTML Variable','a:Hyperlink',
+    ...seq('Index',1,9,'p'),'p:Index Heading','a:Line Number','p:List',...seq('List',2,5,'p'),'p:List Bullet',...seq('List Bullet',2,5,'p'),
+    /* lanjutan daftar bawaan Word */
+    'p:List Continue',...seq('List Continue',2,5,'p'),'p:List Number',...seq('List Number',2,5,'p'),'p:Macro Text','p:Message Header','n:No List','p:Normal (Web)','p:Normal Indent','p:Note Heading','a:Page Number','p:Plain Text','p:Salutation','p:Signature','p:Table of Authorities','p:Table of Figures','p:TOA Heading'
+  ].map(x=>[x.slice(2),x[0]]);
+  /* nama gaya Word -> [tag, kelas] yang dipakai aplikasi; nama lain belum didukung */
+  const WMAP={'Normal':['p',''],'No Spacing':['p','s-nosp'],...Object.fromEntries([1,2,3,4,5,6].map(i=>['Heading '+i,['h'+i,'']])),'Title':['p','s-title'],'Subtitle':['p','s-sub'],
+    'Subtle Emphasis':['i','s-em1'],'Emphasis':['i','s-em2'],'Intense Emphasis':['i','s-em3'],'Strong':['i','s-strong'],'Quote':['p','s-quote'],'Intense Quote':['p','s-iq'],
+    'Subtle Reference':['i','s-ref1'],'Intense Reference':['i','s-ref2'],'Book Title':['i','s-book'],'List Paragraph':['p','s-list'],'Table of Figures':['p','s-tof'],
+    ...Object.fromEntries([1,2,3,4,5,6,7,8,9].map(i=>['Index '+i,['p','s-idx'+i]])),'Table of Authorities':['p','s-toa'],'TOA Heading':['p','s-toah']};
+  const WICON={p:'¶',a:'a',l:'<u>¶a</u>',n:'☷'};
+  const FF=(()=>{
+    const blockOf=el=>el.closest('p,div,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre')||el;
+    const rgbOf=c=>{const x=document.createElement('i');x.style.color=c;page.appendChild(x);const v=getComputedStyle(x).color;x.remove();return v;};
+    const up=(el,fn)=>{for(;el&&!el.matches('.page');el=el.parentElement)if(fn(el,getComputedStyle(el)))return true;return false;};
+    const desc=name=>{const m=WMAP[name];if(!m)return 'Gaya ini belum didukung aplikasi.';
+      const x=document.createElement(m[0]==='i'?'span':m[0]);x.className=m[1];page.appendChild(x);const c=getComputedStyle(x);
+      const t=[c.fontFamily.split(',')[0].replace(/["']/g,''),Math.round(parseFloat(c.fontSize)*1.5)/2+' pt',+c.fontWeight>=600&&'Tebal',c.fontStyle==='italic'&&'Miring'].filter(Boolean).join(', ');x.remove();return t;};
+    const top=d=>{d.style.zIndex=1003;return d;};
+    const lastOv=()=>[...root.querySelectorAll('.wd .ov')].pop();
+    function fontTest(el,o){
+      const c=getComputedStyle(el),rest={};
+      for(const k in o){const v=o[k];
+        if(k==='font'){if(!c.fontFamily.toLowerCase().replace(/["']/g,'').startsWith(v.toLowerCase()))return false;}
+        else if(k==='size'){if(Math.abs(parseFloat(c.fontSize)*.75-v)>.3)return false;}
+        else if(k==='b'){if((+c.fontWeight>=600)!==v)return false;}
+        else if(k==='i'){if((c.fontStyle==='italic')!==v)return false;}
+        else if(k==='u'){if(up(el,(e,s)=>s.textDecorationLine.includes('underline'))!==v)return false;}
+        else if(k==='strike'||k==='dstrike'){if(up(el,(e,s)=>s.textDecorationLine.includes('line-through')&&(k==='strike'||s.textDecorationStyle==='double'))!==v)return false;}
+        else if(k==='color'){if(c.color!==rgbOf(v))return false;}
+        else if(k==='caps'){if((c.textTransform==='uppercase')!==v)return false;}
+        else if(k==='small'){if((c.fontVariantCaps==='small-caps')!==v)return false;}
+        else if(k==='va'){const has=t=>up(el,(e,s)=>e.tagName===(t==='super'?'SUP':'SUB')||s.verticalAlign===t);if(v?!has(v):has('super')||has('sub'))return false;}
+        else if(k!=='ustyle'&&k!=='ucolor')rest[k]=v;}
+      if(!Object.keys(rest).length)return true;
+      const x=document.createElement('span');x.style.cssText=STYX.cssOf(rest);if(!x.style.length)return true;
+      el.appendChild(x);const w=getComputedStyle(x),ok=[...x.style].every(p=>w.getPropertyValue(p)===c.getPropertyValue(p));x.remove();return ok;
+    }
+    function paraTest(b,n){
+      const v=WordPara.values(b,D.lh||1.08);
+      return Object.keys(n).every(k=>{const w=n[k],h=v[k]??WordPara.DEFV[k];
+        if(k==='brk'||(w===null&&(k==='lh'||k==='lhr'))||(k==='lhpt'&&!n.lhr))return true;
+        return typeof w==='number'?Math.abs((+h||0)-w)<.06:typeof w==='boolean'?!!h===w:String(h??'')===String(w??'');});
+    }
+    const normTabs=s=>WordPara.fmtTabs(WordPara.parseTabs(s));
+    return{
+      test(el,f){
+        const b=blockOf(el);
+        if(f.ft&&!fontTest(el,f.ft))return false;
+        if(f.pp&&!paraTest(b,f.pp))return false;
+        if(f.tabs!==undefined&&normTabs(b.dataset.tabs)!==normTabs(f.tabs))return false;
+        if(f.fr&&(getComputedStyle(b).float!=='none'||b.hasAttribute('data-fr'))!==!!f.fr.fr)return false;
+        if(f.lang){const l=el.closest('[lang]');if(((l&&l.lang)||store.get('deflang','id'))!==f.lang.code)return false;}
+        if(f.sty!==undefined){const[k,c]=WMAP[f.sty];
+          if(k==='i'){if(!el.closest('.'+c))return false;}
+          else if(b.tagName.toLowerCase()!==k||(c?!b.classList.contains(c):/(^| )s-/.test(b.className)))return false;}
+        return true;
+      },
+      /* bagian huruf dibungkus per simpul teks */
+      wrap(sp,f){
+        if(f.ft)sp.style.cssText+=';'+STYX.cssOf(f.ft);
+        if(f.lang){sp.lang=f.lang.code;if(f.lang.nocheck)sp.setAttribute('spellcheck','false');}
+        if(f.sty!==undefined&&WMAP[f.sty][0]==='i')sp.className=WMAP[f.sty][1];
+      },
+      block(b,f){
+        const n={...f.pp};if(f.tabs!==undefined)n.tabs=f.tabs;
+        if(Object.keys(n).length)WordPara.apply([b],n);
+        if(f.fr){if(f.fr.fr){const x=WordPara.frameCss(f.fr);b.style.cssText+=';'+x.css+(x.clear?';'+x.clear:'');b.dataset.fr='1';}
+          else{['float','clear','width','height','min-height','max-width','box-sizing','margin-left','margin-right'].forEach(p=>b.style.removeProperty(p));b.removeAttribute('data-fr');}}
+      },
+      /* gaya paragraf diterapkan terakhir karena elemennya bisa diganti */
+      finish(nodes,f){
+        if(f.sty===undefined||WMAP[f.sty][0]==='i')return;
+        const[k,c]=WMAP[f.sty];
+        new Set(nodes.filter(n=>n.isConnected).map(n=>blockOf(n.parentElement))).forEach(b=>{
+          if(b===page||!page.contains(b))return;
+          if(/^(P|H[1-6]|DIV)$/.test(b.tagName)&&b.tagName.toLowerCase()!==k){const x=document.createElement(k);[...b.attributes].forEach(a=>x.setAttribute(a.name,a.value));x.append(...b.childNodes);b.replaceWith(x);b=x;}
+          b.className=c;
+          [b,...b.querySelectorAll('span,font')].forEach(e=>{['font-size','font-family','color','line-height','font-weight','font-style'].forEach(p=>e.style.removeProperty(p));if(!e.getAttribute('style'))e.removeAttribute('style');});
+        });
+      },
+      dialog(kind,f,done,rep){
+        const act=rep?'Ganti':'Cari',title=t=>{const d=top(lastOv()),h=d.querySelector('h3');if(h.firstChild)h.firstChild.textContent=act+' '+t;return d;};
+        const set=(k,v)=>{if(v===undefined||(typeof v==='object'&&v&&!Object.keys(v).length))delete f[k];else f[k]=v;done();};
+        if(kind==='font'){STYX.findFont(f.ft||{},o=>set('ft',o));title('Font');}
+        else if(kind==='para'){WordPara.paraDlg({dlg,values:{...f.pp,tabs:f.tabs||''},options:()=>optionsDlg('typo'),ok:n=>{delete n.brk;if('tabs'in n){f.tabs=n.tabs;delete n.tabs;}set('pp',{...f.pp,...n});},setDefault(){}});
+          title('Paragraf').querySelectorAll('.dbt button').forEach(b=>{if(/default/i.test(b.textContent))b.remove();});}
+        else if(kind==='tabs'){WordPara.tabsDlg(dlg,f.tabs||'',v=>set('tabs',v||undefined));title('Tab');}
+        else if(kind==='frame'){WordPara.frameDlg(dlg,f.fr||{},v=>set('fr',v));title('Bingkai');}
+        else if(kind==='lang'){langDlg((code,nocheck)=>set('lang',{code,nocheck}));title('Bahasa');}
+        else{
+          let cur=f.sty||'';
+          const item=(n,k)=>`<div role="option" tabindex="0" data-w="${n}" aria-selected="${n===cur}" class="${WMAP[n]||!n?'':'x'}"><i>${n?WICON[k]:''}</i>${n||'(no style)'}</div>`;
+          const d=top(dlg(act+' Gaya',`<style>.wd .wsl{height:132px;overflow:auto;border:1px solid #888;background:#fff;margin:4px 0 8px;width:min(300px,78vw)}.wd .wsl div{display:flex;gap:4px;line-height:22px;cursor:pointer;white-space:nowrap}.wd .wsl i{width:22px;flex:none;text-align:right;font-style:normal;color:#666;font-size:11px}.wd .wsl div.x{color:#999}.wd .wsl div[aria-selected=true]{background:#0a64c2;color:#fff}.wd .wsl div[aria-selected=true] i{color:#fff}.wd .wsd{min-height:44px;font-size:12px;border-top:1px solid #ddd;padding-top:4px}</style>
+<span>${rep?'Ganti dengan gaya':'Cari gaya'}:</span><div class="wsl" role="listbox">${item('','')}${WSTY.map(x=>item(...x)).join('')}</div><span>Deskripsi</span><div class="wsd"></div>`,
+            ()=>{if(cur&&!WMAP[cur]){toast('Gaya '+cur+' belum didukung aplikasi');return false;}set('sty',cur||undefined);}));
+          const list=d.querySelector('.wsl'),info=d.querySelector('.wsd'),pick=e=>{const b=e.target.closest('[data-w]');if(!b)return;cur=b.dataset.w;
+            list.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-selected',x===b));info.textContent=cur?desc(cur):'';};
+          list.addEventListener('click',pick);list.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e);}});
+          info.textContent=cur?desc(cur):'';list.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'});}
+      },
+      describe(f){
+        const o=f.ft||{},p=f.pp||{},yn=(v,a,b)=>v===undefined?'':v?a:b;
+        return[o.font,o.size&&o.size+' pt',yn(o.b,'Tebal','Tidak Tebal'),yn(o.i,'Miring','Tidak Miring'),yn(o.u,'Garis Bawah','Tanpa Garis Bawah'),o.color&&'Warna '+o.color,yn(o.strike,'Coret','Tanpa Coret'),
+          o.va==='super'?'Superskrip':o.va==='sub'?'Subskrip':'',yn(o.caps,'Huruf Kapital','Tanpa Huruf Kapital'),
+          Object.keys(o).some(k=>!['font','size','b','i','u','color','strike','va','caps'].includes(k))&&'Font lainnya',
+          p.align&&{left:'Rata Kiri',center:'Tengah',right:'Rata Kanan',justify:'Rata Kiri-Kanan'}[p.align],p.lh&&'Spasi '+p.lh,Object.keys(p).some(k=>k!=='align'&&k!=='lh')&&'Paragraf diatur',
+          f.tabs!==undefined&&'Tab '+(f.tabs?WordPara.parseTabs(f.tabs).map(t=>t.p+' cm').join(', '):'kosong'),f.fr&&(f.fr.fr?'Bingkai':'Tanpa Bingkai'),
+          f.lang&&'Bahasa '+lgNama(f.lang.code),f.sty!==undefined&&'Gaya '+f.sty,yn(f.hl,'Sorot','Tanpa Sorot')].filter(Boolean).join(', ');
+      }
+    };
+  })();
+  window.WordFindFmt=FF;
+  acts.selsim=selSim;
   const findNav=window.WordFindNav({root,page,desk,toast,dlg:dlgTetap,fonts:FONTS.map(f=>Array.isArray(f)?f[0]:f),focus,stats,acts,movePane,popMenu,heads,viewMarks,refit:open=>paneFit(open,'nav'),openSelPane:()=>selpane(true),icons:{selall:WI.selall,cur:WI.cur,selpn:WI.selpn},
     pageStep:()=>[(dims()[1]+PG_GAP)*page.getBoundingClientRect().height/page.offsetHeight,vmode==='print'?pgCount:1]});
   root.addEventListener('click',e=>{if(e.target.closest('.tab[data-tab=view]')){viewMarks();if(mac)mac.drawButtons();}});

@@ -78,22 +78,11 @@ function range(m,s,e){const r=document.createRange();r.setStart(...m.A[s]);r.set
   r.ctx=[m.text.slice(Math.max(0,s-30),s).split('\n').pop(),m.text.slice(s,e),m.text.slice(e,e+40).split('\n')[0]].map(x=>x.replace(/[\x00-\x1f]/g,' '));return r;}
 
 /* ===== kriteria pemformatan ===== */
-const rgb=c=>{const x=document.createElement('i');x.style.color=c;document.body.appendChild(x);const v=getComputedStyle(x).color;x.remove();return v;};
-function underlined(el,root){for(;el&&el!==root;el=el.parentElement)if(getComputedStyle(el).textDecorationLine.includes('underline'))return true;return false;}
 function highlighted(el){for(;el&&!el.matches(BLOCK+',.page');el=el.parentElement){const b=getComputedStyle(el).backgroundColor;if(b!=='rgba(0, 0, 0, 0)'&&b!=='transparent')return true;}return false;}
-function test(node,f,root){
-  const el=node.nodeType===3?node.parentElement:node,c=getComputedStyle(el),blk=el.closest(BLOCK)||el,b=getComputedStyle(blk);
-  if(f.font&&!c.fontFamily.toLowerCase().replace(/["']/g,'').startsWith(f.font.toLowerCase()))return false;
-  if(f.size&&Math.abs(parseFloat(c.fontSize)*.75-f.size)>.3)return false;
-  if(f.bold!==undefined&&(+c.fontWeight>=600)!==f.bold)return false;
-  if(f.italic!==undefined&&(c.fontStyle==='italic')!==f.italic)return false;
-  if(f.under!==undefined&&underlined(el,root)!==f.under)return false;
-  if(f.color&&c.color!==rgb(f.color))return false;
+function test(node,f){
+  const el=node.nodeType===3?node.parentElement:node;
   if(f.hl!==undefined&&highlighted(el)!==f.hl)return false;
-  if(f.align){const a=b.textAlign==='start'?'left':b.textAlign==='end'?'right':b.textAlign;if(a!==f.align)return false;}
-  if(f.lh&&Math.abs(parseFloat(b.lineHeight)/parseFloat(b.fontSize)/1.2-f.lh)>.08)return false;
-  if(f.style&&blk.tagName.toLowerCase()!==f.style)return false;
-  return true;
+  return window.WordFindFmt.test(el,f);
 }
 function textNodes(r){
   const c=r.commonAncestorContainer;if(c.nodeType===3)return[c];
@@ -161,23 +150,20 @@ function replace(r,list,page){
 }
 /* terapkan kriteria pemformatan "Ganti dengan" */
 function format(r,f,page){
-  if(!has(f))return;
   let nodes=textNodes(r);
-  if(!nodes.length)return;
+  if(!nodes.length||!has(f))return nodes;
   const s=r.startContainer,so=r.startOffset,e=r.endContainer,eo=r.endOffset;
   nodes=nodes.map(n=>{let a=n===s?so:0,b=n===e?eo:n.length;if(b<n.length)n.splitText(b);return a?n.splitText(a):n;});
   const blocks=new Set();
   nodes.forEach(n=>{
-    const sp=document.createElement('span'),st=sp.style;
-    if(f.font)st.fontFamily=f.font;if(f.size)st.fontSize=f.size+'pt';
-    if(f.bold!==undefined)st.fontWeight=f.bold?'bold':'normal';if(f.italic!==undefined)st.fontStyle=f.italic?'italic':'normal';
-    if(f.under!==undefined)st.textDecoration=f.under?'underline':'none';if(f.color)st.color=f.color;
-    if(f.hl!==undefined)st.backgroundColor=f.hl?'#ffff00':'transparent';
-    if(st.cssText){n.before(sp);sp.appendChild(n);}
+    const sp=document.createElement('span');
+    window.WordFindFmt.wrap(sp,f);
+    if(f.hl!==undefined)sp.style.backgroundColor=f.hl?'#ffff00':'transparent';
+    if(sp.attributes.length&&sp.getAttribute('style')!==''){n.before(sp);sp.appendChild(n);}
     const b=n.parentElement.closest(BLOCK);if(b&&b!==page&&page.contains(b))blocks.add(b);
   });
-  blocks.forEach(b=>{if(f.align)b.style.textAlign=f.align;if(f.lh){b.dataset.lh=f.lh;b.style.lineHeight=1.2*f.lh;}
-    if(f.style&&/^(P|H[1-6]|DIV)$/.test(b.tagName)&&b.tagName.toLowerCase()!==f.style){const n=document.createElement(f.style);while(b.firstChild)n.appendChild(b.firstChild);if(b.style.textAlign)n.style.textAlign=b.style.textAlign;b.replaceWith(n);}});
+  blocks.forEach(b=>window.WordFindFmt.block(b,f));
+  return nodes;
 }
 return{find,parts,replace,format,has};
 })();

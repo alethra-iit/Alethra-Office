@@ -360,6 +360,7 @@ async function toBlob(c){
   /* --- blok --- */
   const BLOCK=/^(P|H[1-6]|UL|OL|TABLE|DIV|BLOCKQUOTE|HR|PRE|SECTION|ARTICLE|FIGURE|CENTER|HEADER|FOOTER|MAIN|ASIDE|NAV)$/;
   const hasBlock=n=>[...n.children].some(k=>BLOCK.test(k.tagName));
+  const tocs=[],tocBrk=[],bms=[],tocIds=new Set([...c.page.querySelectorAll('.toc:not([data-manual]) a[href^="#"]')].map(a=>a.getAttribute('href').slice(1)));
   const HEAD={H1:X.HeadingLevel.HEADING_1,H2:X.HeadingLevel.HEADING_2,H3:X.HeadingLevel.HEADING_3,H4:X.HeadingLevel.HEADING_4,H5:X.HeadingLevel.HEADING_5,H6:X.HeadingLevel.HEADING_6};
   function blocks(node,c0){
     const out=[];let inl=[];
@@ -376,6 +377,10 @@ async function toBlob(c){
     if(t==='UL'||t==='OL'){const L=root.WordList,spec=L&&n.dataset.ls&&L.parse(n.dataset.ls);return spec?listLS(n,c0,spec):list(n,c0,0,t==='OL'?++st.ol:0);}
     if(t==='TABLE')return [table(n,c0)];
     if(t==='HR')return [new X.Paragraph({border:{bottom:{style:X.BorderStyle.SINGLE,size:6,color:'808080',space:1}},spacing:{after:120}})];
+    if(n.classList.contains('toc')&&!n.dataset.manual){
+      /* pemisah halaman yang tertunda harus jatuh tepat sebelum daftar isi */
+      const i=tocs.push(n)-1;tocBrk[i]=!!st.pendingBreak;st.pendingBreak=false;
+      return [new X.Paragraph({children:[new X.TextRun('@@ALTOC'+i+'@@')]})];}
     if(n.classList.contains('sec'))return [new X.Paragraph({children:[new X.TextRun('\uE000SEC:'+n.dataset.sec)]})];
     if(n.classList.contains('pb')){st.pendingBreak=true;return [];}
     if(n.classList.contains('cb'))return [new X.Paragraph({children:[new X.ColumnBreak()]})];
@@ -384,7 +389,10 @@ async function toBlob(c){
     }
     if(t==='DIV'&&n.style.display==='flex')return [flexPara(n,c0)];
     if(/^H[1-6]$/.test(t)){
-      return [makePara(n.childNodes,c0,n,{heading:HEAD[t]})];
+      if(!n.id||!tocIds.has(n.id))return [makePara(n.childNodes,c0,n,{heading:HEAD[t]})];
+      /* judul yang dirujuk daftar isi: tandai untuk diberi bookmark */
+      const mk=n.ownerDocument.createTextNode('@@ALBM'+(bms.push(n.id)-1)+'@@');n.insertBefore(mk,n.firstChild);
+      const p=makePara(n.childNodes,c0,n,{heading:HEAD[t]});mk.remove();return [p];
     }
     if((t==='P'||t==='BLOCKQUOTE'||t==='DIV'||t==='CENTER')&&!hasBlock(n)){
       const extra={};if(t==='CENTER')extra.alignment=X.AlignmentType.CENTER;
@@ -599,7 +607,7 @@ async function toBlob(c){
   if(cms.length)docOpts.comments={children:cms};
   const blob=await X.Packer.toBlob(new X.Document(docOpts));
   const tbLists=[];
-  if(!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo&&!c.page.textContent.includes('\u00ad'))return blob;
+  if(!tocs.length&&!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo&&!c.page.textContent.includes('\u00ad'))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -624,6 +632,51 @@ async function toBlob(c){
     return o.ruby?root.WordChar.rubyXML(pr,o):root.WordChar.encXML(pr,o);});
   if(chs.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,chFix(await g.async('string')));
   dx=ppFix(chFix(dx));
+  if(tocs.length){
+    /* daftar isi ditulis sebagai field TOC asli, sehingga Word (dan Alethra) bisa memperbaruinya */
+    const bmName=id=>id.startsWith('_Toc')?id:'_Toc_'+id;
+    dx=dx.replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALBM(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,
+      (m,i)=>`<w:bookmarkStart w:id="${9000+ +i}" w:name="${xq(bmName(bms[+i]))}"/><w:bookmarkEnd w:id="${9000+ +i}"/>`);
+    const sec=dx.slice(dx.lastIndexOf('<w:sectPr')),num=re=>+(re.exec(sec)||[])[1]||0;
+    const width=(num(/<w:pgSz [^>]*w:w="(\d+)"/)||11906)-(num(/<w:pgMar [^>]*w:left="(\d+)"/)||1440)-(num(/<w:pgMar [^>]*w:right="(\d+)"/)||1440);
+    const used=new Set();
+    const fc=t=>`<w:r><w:fldChar w:fldCharType="${t}"/></w:r>`,it=t=>`<w:r><w:instrText xml:space="preserve"> ${xq(t)} </w:instrText></w:r>`;
+    const tocXML=(el,n)=>{
+      let o={};try{o=JSON.parse(el.dataset.o);}catch(e){}
+      const brk=tocBrk[n]?'<w:pageBreakBefore/>':'';
+      const ps=[...el.querySelectorAll(':scope>p')],tp=ps[0],title=ps[0]&&ps[0].firstElementChild&&ps[0].firstElementChild.tagName==='B'&&!ps[0].classList.contains('tl')?ps.shift().textContent:'';
+      const lvls=Object.keys(o.map||{1:1,2:2,3:3}).map(Number),leader={dashed:'hyphen',solid:'underscore',none:'none'}[o.leader]||'dot';
+      const rows=ps.map((p,i)=>{
+        const lv=Math.min(9,Math.round((parseFloat(p.style.marginLeft)||0)/20)+1);used.add(lv);
+        const last=p.lastElementChild,no=p.classList.contains('tl')&&last&&last.tagName==='SPAN'?last.textContent:'';
+        const a=p.querySelector('a[href^="#"]'),name=a&&bmName(a.getAttribute('href').slice(1));
+        const copy=p.cloneNode(true);if(no)copy.lastElementChild.remove();
+        const f=(p.style.fontFamily||'').split(',')[0].replace(/["']/g,'').trim(),pt=parseFloat(p.style.fontSize);
+        const rpr='<w:rPr>'+(f?`<w:rFonts w:ascii="${xq(f)}" w:hAnsi="${xq(f)}" w:cs="${xq(f)}"/>`:'')+(p.style.fontWeight==='700'?'<w:b/>':'')+(p.style.fontStyle==='italic'?'<w:i/>':'')+
+          '<w:noProof/>'+(pt?`<w:sz w:val="${Math.round(pt*2)}"/><w:szCs w:val="${Math.round(pt*2)}"/>`:'')+'</w:rPr>';
+        const run=x=>`<w:r>${rpr}${x}</w:r>`;
+        let body=run(`<w:t xml:space="preserve">${xq(copy.textContent.trim())}</w:t>`);
+        if(no)body+=run('<w:tab/>')+(name?fc('begin')+it(`PAGEREF ${name} \\h`)+fc('separate'):'')+run(`<w:t>${xq(no)}</w:t>`)+(name?fc('end'):'');
+        return `<w:p><w:pPr><w:pStyle w:val="TOC${lv}"/><w:tabs><w:tab w:val="right" w:leader="${leader}" w:pos="${width}"/></w:tabs></w:pPr>`+
+          (i?'':fc('begin')+it(`TOC \\o "${Math.min(...lvls)}-${Math.max(...lvls)}"${o.link===false?'':' \\h'} \\z \\u`)+fc('separate'))+
+          (name?`<w:hyperlink w:anchor="${xq(name)}" w:history="1">${body}</w:hyperlink>`:body)+'</w:p>';
+      }).join('');
+      if(!rows)return brk?`<w:p><w:pPr>${brk}</w:pPr></w:p>`:'';
+      /* tampilan judul daftar isi (rata, font, ukuran, warna) ikut disimpan */
+      let thead='';
+      if(title){const s=tp.style,jc={center:'center',right:'right'}[s.textAlign],f=(s.fontFamily||'').split(',')[0].replace(/["']/g,'').trim(),pt=parseFloat(s.fontSize);
+        const c=(s.color.match(/\d+/g)||[]).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('').toUpperCase();
+        thead=`<w:p><w:pPr><w:pStyle w:val="TOCHeading"/>${brk}${jc?`<w:jc w:val="${jc}"/>`:''}</w:pPr><w:r><w:rPr>${f?`<w:rFonts w:ascii="${xq(f)}" w:hAnsi="${xq(f)}" w:cs="${xq(f)}"/>`:''}<w:b/>${c?`<w:color w:val="${c}"/>`:''}${pt?`<w:sz w:val="${Math.round(pt*2)}"/>`:''}</w:rPr><w:t xml:space="preserve">${xq(title)}</w:t></w:r></w:p>`;}
+      return `<w:sdt><w:sdtPr><w:id w:val="${700100+n}"/><w:docPartObj><w:docPartGallery w:val="Table of Contents"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>`+
+        thead+(title||!brk?rows:rows.replace('<w:pStyle w:val="TOC'+[...used][0]+'"/>',m=>m+brk))+`<w:p>${fc('end')}</w:p></w:sdtContent></w:sdt>`;};
+    dx=dx.replace(/<w:p(?: [^>]*)?>(?:(?!<\/w:p>)[\s\S])*?@@ALTOC(\d+)@@(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g,(m,i)=>tocXML(tocs[+i],+i));
+    const sf=zip.file('word/styles.xml');
+    if(sf){let y=await sf.async('string'),add='';
+      const style=(id,name,ppr,rpr)=>{if(!y.includes(`w:styleId="${id}"`))add+=`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:unhideWhenUsed/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;};
+      style('TOCHeading','TOC Heading','<w:keepNext/>','<w:b/><w:sz w:val="28"/>');
+      used.forEach(l=>style('TOC'+l,'toc '+l,`<w:spacing w:after="100"/><w:ind w:left="${(l-1)*220}"/>`,''));
+      zip.file('word/styles.xml',y.replace('</w:styles>',()=>add+'</w:styles>'));}
+  }
   dx=dx.replace(/(<w:t(?: [^>]*)?>)([^<]*\u00ad[^<]*)(<\/w:t>)/g,(m,a,t,b)=>a+t.replace(/\u00ad/g,'</w:t><w:softHyphen/><w:t xml:space="preserve">')+b);
   /* Opsi > Tipografi: word/settings.xml */
   const ty=cfg.typo,sf=ty&&zip.file('word/settings.xml');

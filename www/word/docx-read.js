@@ -283,7 +283,8 @@ async function read(buf,JSZip,DP){
     st.out=st.out.replace(/<\/span><!--\/cbdr--><span class="cbdr"[^>]*>/g,'').replace(/<\/span><!--\/cshd--><span class="cshd"[^>]*>/g,'').replace(/<!--\/c(bdr|shd)-->/g,'');
     const name=(val(cs[cs.length-1],'name')||'').toLowerCase();
     const h=/^heading ([1-6])/.exec(name),tag=h?'h'+h[1]:o.lvl<6?'h'+(o.lvl+1):'p';
-    const cls=name==='title'?' class="s-title"':'';
+    const bm=tag[0]==='h'&&[...p.getElementsByTagName('w:bookmarkStart')].map(e=>at(e,'name')).find(x=>/^_Toc\w+$/.test(x||''));
+    const cls=(bm?` id="${bm}"`:'')+(name==='title'?' class="s-title"':'');
     /* pemisah section: jenisnya tercatat di sectPr section berikutnya */
     const sp=kid(kid(p,'pPr'),'sectPr');
     if(sp){const all=[...p.ownerDocument.getElementsByTagNameNS(p.namespaceURI,'sectPr')].filter(e=>e.parentNode.localName!=='sectPrChange');
@@ -387,11 +388,69 @@ async function read(buf,JSZip,DP){
       fl=` data-free="1" data-tx="${X}" data-td="${td}"${xs?` data-xs="${xs}"`:''} style="${wrap?`float:${right?'right':'left'};`:''}margin:${right?`${Y}px ${Math.round(rest-X)}px 8px ${td}px`:`${Y}px ${td}px 8px ${X}px`}${wrap&&Y>0?`;shape-outside:inset(${Y}px 0 0 0) margin-box`:''}"`;}
     return `<table${rep?` data-rep="${rep}"`:''}${flags}${fl}><tbody>${html}</tbody></table>`;
   }
+  /* Daftar isi (field TOC, boleh melintasi banyak paragraf) dijadikan blok .toc agar bisa diperbarui.
+     Tabel gambar (\c, \a) tidak ikut. */
+  const tocAt=new Map(),tocSkip=new Set();
+  {const ps=[...kid(doc,'body').getElementsByTagNameNS(kid(doc,'body').namespaceURI,'p')],stack=[];
+    ps.forEach((p,i)=>{for(const e of p.getElementsByTagName('*')){
+      const n=e.localName;
+      if(n==='fldChar'){const t=at(e,'fldCharType');
+        if(t==='begin')stack.push({instr:'',i,open:true});
+        else if(t==='separate'){if(stack.length)stack[stack.length-1].open=false;}
+        else{const f=stack.pop();
+          if(f&&/^\s*TOC\b/.test(f.instr)&&!/\\[ac]\b/.test(f.instr)){
+            const list=ps.slice(f.i,i+1),first=list[0];
+            /* paragraf penutup field yang juga berisi teks biasa, atau pemisah section: biarkan apa adanya */
+            if(list.every(x=>x.parentNode===first.parentNode&&!x.getElementsByTagName('w:sectPr').length)){
+              let prev=first.previousElementSibling;while(prev&&/^bookmark/.test(prev.localName))prev=prev.previousElementSibling;
+              const head=prev&&prev.localName==='p'&&styleName(prev)==='toc heading'?prev:null;
+              const start=head||first;
+              tocAt.set(start,{list,head,instr:f.instr});list.forEach(x=>tocSkip.add(x));tocSkip.delete(start);
+            }}}}
+      else if(n==='instrText'&&stack.length&&stack[stack.length-1].open)stack[stack.length-1].instr+=e.textContent;
+    }});}
+  function styleName(p){const cs=chain(val(kid(p,'pPr'),'pStyle')||defP);return (val(cs[cs.length-1],'name')||'').toLowerCase();}
+  function tocBlock({list,head,instr}){
+    const range=/\\o\s*"?(\d)-(\d)/.exec(instr),o={title:head?head.textContent.trim():'',nums:false,right:true,leader:'dotted',link:/\\h\b/.test(instr),fmt:'',map:{},st:{}};
+    for(let l=range?+range[1]:1;l<=(range?+range[2]:3);l++)o.map[l]=l;
+    const rows=[];let brk='';
+    if(head)o.titleCss=((/ style="([^"]*)"/.exec(para(head,{notes:[]}).html||'')||[])[1]||'').replace(/&quot;/g,"'");
+    for(const p of list){
+      const parts=[''];let run=null,anchor='';
+      for(const e of p.getElementsByTagName('*')){
+        const n=e.localName,inRun=e.parentNode.localName==='r';
+        if(n==='hyperlink')anchor=anchor||at(e,'anchor')||'';
+        else if(inRun&&n==='t'){parts[parts.length-1]+=e.textContent;run=run||e.parentNode;}
+        else if(inRun&&n==='tab')parts.push('');
+        else if(inRun&&n==='br'&&at(e,'type')==='page')brk='<div class="pb" style="page-break-after:always" contenteditable="false"></div>';
+      }
+      if(!parts.join('').trim())continue;
+      const no=parts.length>1?parts.pop().trim():'',text=parts.join(' ').trim(),m=/^toc ([1-9])/.exec(styleName(p)),lv=m?+m[1]:1;
+      if(no)o.nums=true;
+      if(!o.st[lv]){
+        const r={...baseR};for(const s of chain(val(kid(p,'pPr'),'pStyle')||defP))rProps(kid(s,'rPr'),r,fonts);
+        rProps(kid(run,'rPr'),r,fonts);const css=rCss(r),get=k=>{const x=new RegExp('(?:^|;)\\s*'+k+':\\s*([^;]+)').exec(css);return x?x[1].trim():'';};
+        o.st[lv]={size:parseFloat(get('font-size'))||0,b:/bold|[6-9]00/.test(get('font-weight')),i:get('font-style')==='italic',font:get('font-family').replace(/"/g,"'")};
+        const tab=[...p.getElementsByTagName('w:tab')].find(t=>at(t,'leader'));
+        if(tab)o.leader={hyphen:'dashed',underscore:'solid',none:'none'}[at(tab,'leader')]||'dotted';
+        else if(!rows.length)o.leader='none';
+      }
+      rows.push({lv,text,no,anchor});
+    }
+    const line=({lv,text,no,anchor})=>{const x=o.st[lv]||{};
+      const css=`margin:0 0 5pt ${(lv-1)*20}px;${x.font?`font-family:${x.font};`:''}${x.size?`font-size:${x.size}pt;`:''}${x.b?'font-weight:700;':''}${x.i?'font-style:italic;':''}`;
+      const t=anchor&&o.link?`<a href="#${esc(anchor)}">${esc(text)}</a>`:esc(text);
+      if(!no)return `<p style="${css}">${t}</p>`;
+      return `<p class="tl" style="${css}">${t}<i style="border-bottom:${o.leader==='none'?'0':'1px '+o.leader}"></i><span style="float:right">${esc(no)}</span></p>`;};
+    return `<div class="toc" data-o="${esc(JSON.stringify(o)).replace(/"/g,'&quot;')}">${o.title?`<p${o.titleCss?` style="${o.titleCss}"`:''}><b>${esc(o.title)}</b></p>`:''}${rows.map(line).join('')}</div>${brk}`;
+  }
   function blocks(el,ctx){
     let out='';const open=[];
     const close=d=>{while(open.length>d)out+=`</li></${open.pop().tag}>`;};
     const walk=e=>{for(const n of kids(e)){
       const t=n.localName;
+      if(tocSkip.has(n))continue;
+      if(tocAt.has(n)){close(0);out+=tocBlock(tocAt.get(n));continue;}
       if(t==='p'){
         const x=para(n,ctx);
         if(!x.li){close(0);out+=x.html;continue;}
