@@ -4559,7 +4559,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
 function dlg(title,body,ok,okText){
   const d=document.createElement('div');d.className='ov';
   d.innerHTML=`<div class="dg tetap"><h3>${title}</h3><div class="db">${body}</div><div class="dbt"><button class="x">Batal</button><button class="ok">${okText||'OK'}</button></div></div>`;
-  $('.wd').appendChild(d);d.querySelector('.x').onclick=()=>d.remove();
+  $('.wd').appendChild(d);d.querySelector('.dbt .x').onclick=()=>d.remove();
   d.querySelector('.ok').onclick=()=>{if(ok(d)!==false)d.remove();};
   queueMicrotask(()=>samaTab(d));return d;
 }
@@ -4799,10 +4799,55 @@ const toaRender=(o,m,kanan)=>{
 };
 const toaHTML=(o=TOA0)=>toaRender(o,toaData(),idxLebar(1))||'<p><i>Belum ada kutipan yang ditandai</i></p>';
 const toaPasang=(x,o)=>{x.dataset.o=JSON.stringify(o);x.innerHTML=toaHTML(o);};
+/* "nomor halaman saja": teks dan format entri dibiarkan, hanya angkanya diganti */
+function nomorSaja(box,els){
+  const rata=t=>t.replace(/\s+/g,' ').trim().toLowerCase();
+  const rows=[...box.querySelectorAll(':scope>p')].filter((p,i)=>!(i===0&&p.firstElementChild&&p.firstElementChild.tagName==='B'&&!p.classList.contains('tl')));
+  let hilang=0;
+  rows.forEach((p,i)=>{
+    const tab=p.classList.contains('tl')&&p.lastElementChild,copy=p.cloneNode(true);if(tab)copy.lastElementChild.remove();
+    const a=p.querySelector('a[href^="#"]'),teks=rata(copy.textContent);
+    /* tanpa tautan: cocokkan teks; nomor tanpa rata kanan menempel di ujung teks */
+    const el=a?els.find(e=>e.id===a.getAttribute('href').slice(1)):
+      els.find(e=>{const t=rata(e.textContent);return t===teks||t===teks.replace(/ \d+$/,'');})||(els.length===rows.length?els[i]:null);
+    if(!el){if(!p.querySelector('i:only-child'))hilang++;return;}
+    if(tab){tab.textContent=pageOf(el);return;}
+    const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,last=null;while((n=w.nextNode()))if(n.data.trim())last=n;
+    if(last)last.data=last.data.replace(/\d+(\s*)$/,(m,z)=>pageOf(el)+z);
+  });
+  return hilang;
+}
+const tabelUbah=()=>{page.dispatchEvent(new Event('input',{bubbles:true}));};
+/* popup seperti Word; jenis: 'toc' atau 'tof' */
+function updTabel(jenis){
+  const toc=jenis==='toc';let list=[...page.querySelectorAll(toc?'.toc:not([data-manual])':'.tof')];
+  renum();
+  if(!list.length){tabelUbah();return toast(toc?'Belum ada daftar isi otomatis':'Nomor keterangan diperbarui');}
+  /* seperti Word: hanya daftar yang dipilih (tempat kursor berada) */
+  const at=lastRange&&lastRange.startContainer,di=at&&list.find(t=>t.contains(at));
+  if(!di&&list.length>1){tabelUbah();return toast('Ketuk dulu '+(toc?'daftar isi':'daftar gambar atau tabel')+' yang ingin diperbarui');}
+  updSatu(toc,di||list[0]);
+}
+function updSatu(toc,t){
+  const nama=toc?'Daftar Isi':'Daftar '+(tofOpt(t).label||'Gambar');
+  dlg('Perbarui '+nama,`<p style="margin:0 0 6px;max-width:300px">Word sedang memperbarui ${nama.toLowerCase()}. Pilih salah satu opsi berikut:</p>
+<label style="display:flex;justify-content:flex-start;flex-direction:row;align-items:center;gap:8px;min-height:34px"><input type="radio" name="upd" value="no" checked style="width:auto;margin:0;flex:none"> Perbarui nomor halaman saja</label>
+<label style="display:flex;justify-content:flex-start;flex-direction:row;align-items:center;gap:8px;min-height:34px"><input type="radio" name="upd" value="all" style="width:auto;margin:0;flex:none"> Perbarui seluruh tabel</label>`,x=>{
+    const semua=x.querySelector('input[name=upd]:checked').value==='all';let hilang=0;
+    {
+      const o=toc?tocOpt(t):tofOpt(t);
+      if(semua)t.innerHTML=toc?tocHTML(o):tofHTML(o);
+      else if(o.nums){
+      const els=toc?[...page.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(h=>o.map[h.tagName[1]])
+        :[...page.querySelectorAll(o.pakai?(TOFG[o.gaya]||TOFG.ens)[1]:'p.cap')].filter(p=>!p.closest('.tof,.toc')&&(o.pakai||p.dataset.l===o.label));
+      hilang+=nomorSaja(t,els);
+      }
+    }
+    tabelUbah();toast(hilang?hilang+' entri tidak ditemukan, pilih "seluruh tabel"':nama+' diperbarui');
+  });
+}
 function updAll(){
   renum();
-  page.querySelectorAll('.toc:not([data-manual])').forEach(t=>t.innerHTML=tocHTML(tocOpt(t)));
-  page.querySelectorAll('.tof').forEach(t=>t.innerHTML=tofHTML(tofOpt(t)));
   page.querySelectorAll('.idx').forEach(t=>idxPasang(t,idxOpt(t)));
   page.querySelectorAll('.toa').forEach(t=>toaPasang(t,toaOpt(t)));
   refreshCites();toast('Tabel diperbarui');
@@ -6428,7 +6473,7 @@ function bib(){
     },
     link(){const u=prompt('Alamat tautan (URL)','https://');if(u)exec('createLink',u);},
     toc(){if(!page.querySelector('h1,h2,h3'))return toast('Belum ada Judul 1/2/3 di dokumen');exec('insertHTML',`<div class="toc">${tocHTML()}</div><p><br></p>`);},
-    tocup:updAll,capup:updAll,idxup:updAll,toaup:updAll,
+    tocup:()=>updTabel('toc'),capup:()=>updTabel('tof'),idxup:updAll,toaup:updAll,
     tocmenu,fndlg,trmenu,langmenu,footnote(){note('fn');},endnote(){note('en');},nextfn,shownotes,
     cite,sources,bib,caption,tof,xref,markxe,idx,markta,toa,selpane,
     fwd(){cvChild(selObj)?cvOrder(selObj,'fwd'):z(1);},bwd(){cvChild(selObj)?cvOrder(selObj,'bwd'):z(-1);},
@@ -10138,6 +10183,7 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
     vna(){toast('Menu ini belum didukung di Android');},
     zoomdlg(){popMenu([['200','200%'],['150','150%'],['100','100%'],['75','75%'],['50','50%'],['fit','Lebar halaman'],['page','Satu halaman']],v=>acts.zoom(v));}
   });
+  if(!document.getElementById('wd-wst-css')){const s=document.createElement('style');s.id='wd-wst-css';s.textContent=window.WordStyles.css();document.head.appendChild(s);}
   if(!document.getElementById('wd-find-css')){const s=document.createElement('style');s.id='wd-find-css';s.textContent=window.WordFindCSS;document.head.appendChild(s);}
   let fitSebelumNav=false;
   /* ===== Format pada Cari dan Ganti: dialog yang sama dengan galeri Gaya di Beranda ===== */
@@ -10160,12 +10206,17 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
     'Subtle Emphasis':['i','s-em1'],'Emphasis':['i','s-em2'],'Intense Emphasis':['i','s-em3'],'Strong':['i','s-strong'],'Quote':['p','s-quote'],'Intense Quote':['p','s-iq'],
     'Subtle Reference':['i','s-ref1'],'Intense Reference':['i','s-ref2'],'Book Title':['i','s-book'],'List Paragraph':['p','s-list'],'Table of Figures':['p','s-tof'],
     ...Object.fromEntries([1,2,3,4,5,6,7,8,9].map(i=>['Index '+i,['p','s-idx'+i]])),'Table of Authorities':['p','s-toa'],'TOA Heading':['p','s-toah']};
+  const WS=window.WordStyles;
+  for(const x of Object.values(WS.M))if(!WMAP[x.name])WMAP[x.name]=x.t==='p'?['p',x.cls]:x.t==='a'?['i',x.cls]:x.t==='n'?['n','']:['d',''];
+  for(let i=1;i<=6;i++)WMAP['Heading '+i]=['h'+i,''];
   const WICON={p:'¶',a:'a',l:'<u>¶a</u>',n:'☷'};
   const FF=(()=>{
     const blockOf=el=>el.closest('p,div,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre')||el;
     const rgbOf=c=>{const x=document.createElement('i');x.style.color=c;page.appendChild(x);const v=getComputedStyle(x).color;x.remove();return v;};
     const up=(el,fn)=>{for(;el&&!el.matches('.page');el=el.parentElement)if(fn(el,getComputedStyle(el)))return true;return false;};
     const desc=name=>{const m=WMAP[name];if(!m)return 'Gaya ini belum didukung aplikasi.';
+      if(m[0]==='d')return 'Teks tanpa gaya karakter';
+      if(m[0]==='n')return WS.M[name].multi<0?'Paragraf yang bukan bagian dari daftar':'Daftar bertingkat '+name;
       const x=document.createElement(m[0]==='i'?'span':m[0]);x.className=m[1];page.appendChild(x);const c=getComputedStyle(x);
       const t=[c.fontFamily.split(',')[0].replace(/["']/g,''),Math.round(parseFloat(c.fontSize)*1.5)/2+' pt',+c.fontWeight>=600&&'Tebal',c.fontStyle==='italic'&&'Miring'].filter(Boolean).join(', ');x.remove();return t;};
     const top=d=>{d.style.zIndex=1003;return d;};
@@ -10204,8 +10255,13 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
         if(f.fr&&(getComputedStyle(b).float!=='none'||b.hasAttribute('data-fr'))!==!!f.fr.fr)return false;
         if(f.lang){const l=el.closest('[lang]');if(((l&&l.lang)||store.get('deflang','id'))!==f.lang.code)return false;}
         if(f.sty!==undefined){const[k,c]=WMAP[f.sty];
-          if(k==='i'){if(!el.closest('.'+c))return false;}
-          else if(b.tagName.toLowerCase()!==k||(c?!b.classList.contains(c):/(^| )s-/.test(b.className)))return false;}
+          if(k==='i'){if(!el.closest('.'+c)&&!(f.sty==='Hyperlink'&&el.closest('a[href]')))return false;}
+          else if(k==='d'){if(WS.charOf(el,page)||el.closest('a[href]'))return false;}
+          else if(k==='n'){if(!WS.listMatch(el,f.sty))return false;}
+          else{
+            const auto=WS.feature(b),tag=b.tagName.toLowerCase();
+            if(auto){if(auto!==f.sty)return false;}
+            else if(c?!b.classList.contains(c)||(tag!==k&&tag!=='li'):tag!==k||/(^| )s-/.test(b.className))return false;}}
         return true;
       },
       /* bagian huruf dibungkus per simpul teks */
@@ -10222,12 +10278,29 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
       },
       /* gaya paragraf diterapkan terakhir karena elemennya bisa diganti */
       finish(nodes,f){
-        if(f.sty===undefined||WMAP[f.sty][0]==='i')return;
+        if(f.sty===undefined)return;
         const[k,c]=WMAP[f.sty];
+        /* gaya karakter baru menggantikan yang lama; Default Paragraph Font melepasnya */
+        if(k==='i'||k==='d'){nodes.forEach(n=>{
+          if(!n.isConnected)return;
+          const mine=k==='i'?n.parentElement.closest('.'+c):null;let old;
+          while((old=WS.charOf(mine?mine.parentElement:n.parentElement,page))){
+            /* belah elemen lama: hanya bagian yang dipilih yang dilepas */
+            const inner=mine||n,before=document.createRange(),after=document.createRange();
+            before.setStart(old,0);before.setEndBefore(inner);after.setStartAfter(inner);after.setEnd(old,old.childNodes.length);
+            const part=r=>{const x=old.cloneNode(false);x.append(r.extractContents());return x;};
+            const a=part(before),z=part(after);if(a.textContent)old.before(a);if(z.textContent)old.after(z);
+            old.classList.remove(...[...old.classList].filter(x=>/^sc?-/.test(x)));if(!old.className)old.removeAttribute('class');
+            if(!old.attributes.length||(old.tagName==='I'&&!old.className))old.replaceWith(...old.childNodes);
+          }
+        });return;}
+        if(k==='n'){WS.listApply([...new Set(nodes.filter(n=>n.isConnected).map(n=>blockOf(n.parentElement)))].filter(b=>b!==page&&page.contains(b)),f.sty);
+          if(window.WordList)window.WordList.renumber(page);return;}
         new Set(nodes.filter(n=>n.isConnected).map(n=>blockOf(n.parentElement))).forEach(b=>{
           if(b===page||!page.contains(b))return;
           if(/^(P|H[1-6]|DIV)$/.test(b.tagName)&&b.tagName.toLowerCase()!==k){const x=document.createElement(k);[...b.attributes].forEach(a=>x.setAttribute(a.name,a.value));x.append(...b.childNodes);b.replaceWith(x);b=x;}
-          b.className=c;
+          const cap=b.classList.contains('cap');b.className=c;if(cap)b.classList.add('cap');if(!b.className)b.removeAttribute('class');
+          const lv=(WS.M[f.sty]||{f:{}}).f.olvl;if(lv)b.dataset.olvl=lv;else delete b.dataset.olvl;
           [b,...b.querySelectorAll('span,font')].forEach(e=>{['font-size','font-family','color','line-height','font-weight','font-style'].forEach(p=>e.style.removeProperty(p));if(!e.getAttribute('style'))e.removeAttribute('style');});
         });
       },
@@ -10242,8 +10315,8 @@ ${DICTS.map(([n,code,c,q,terms,priv])=>`<div class="di"><svg viewBox="0 0 48 48"
         else if(kind==='lang'){langDlg((code,nocheck)=>set('lang',{code,nocheck}));title('Bahasa');}
         else{
           let cur=f.sty||'';
-          const item=(n,k)=>`<div role="option" tabindex="0" data-w="${n}" aria-selected="${n===cur}" class="${WMAP[n]||!n?'':'x'}"><i>${n?WICON[k]:''}</i>${n||'(no style)'}</div>`;
-          const d=top(dlg(act+' Gaya',`<style>.wd .wsl{height:132px;overflow:auto;border:1px solid #888;background:#fff;margin:4px 0 8px;width:min(300px,78vw)}.wd .wsl div{display:flex;gap:4px;line-height:22px;cursor:pointer;white-space:nowrap}.wd .wsl i{width:22px;flex:none;text-align:right;font-style:normal;color:#666;font-size:11px}.wd .wsl div.x{color:#999}.wd .wsl div[aria-selected=true]{background:#0a64c2;color:#fff}.wd .wsl div[aria-selected=true] i{color:#fff}.wd .wsd{min-height:44px;font-size:12px;border-top:1px solid #ddd;padding-top:4px}</style>
+          const item=(n,k)=>`<div role="option" tabindex="0" data-w="${n}" aria-selected="${n===cur}" class="${WMAP[n]||!n?'':'nx'}"><i>${n?WICON[k]:''}</i>${n||'(no style)'}</div>`;
+          const d=top(dlg(act+' Gaya',`<style>.wd .wsl{height:132px;overflow:auto;border:1px solid #888;background:#fff;margin:4px 0 8px;width:min(300px,78vw)}.wd .wsl div{display:flex;gap:4px;line-height:22px;cursor:pointer;white-space:nowrap}.wd .wsl i{width:22px;flex:none;text-align:right;font-style:normal;color:#666;font-size:11px}.wd .wsl div.nx{color:#999}.wd .wsl div[aria-selected=true]{background:#0a64c2;color:#fff}.wd .wsl div[aria-selected=true] i{color:#fff}.wd .wsd{min-height:44px;font-size:12px;border-top:1px solid #ddd;padding-top:4px}</style>
 <span>${rep?'Ganti dengan gaya':'Cari gaya'}:</span><div class="wsl" role="listbox">${item('','')}${WSTY.map(x=>item(...x)).join('')}</div><span>Deskripsi</span><div class="wsd"></div>`,
             ()=>{if(cur&&!WMAP[cur]){toast('Gaya '+cur+' belum didukung aplikasi');return false;}set('sty',cur||undefined);}));
           const list=d.querySelector('.wsl'),info=d.querySelector('.wsd'),pick=e=>{const b=e.target.closest('[data-w]');if(!b)return;cur=b.dataset.w;

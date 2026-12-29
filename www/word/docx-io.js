@@ -70,6 +70,10 @@ async function toBlob(c){
     's-quote':{italics:true,color:'404040',...(SSX?{italics:!!SSX.q.i,bold:!!SSX.q.b,color:ssCol(SSX.q.c)}:{})},'s-iq':{italics:true,color:(hex(D.hc)||'2F5496')},'s-ref1':{smallCaps:true,color:'5A5A5A'},'s-ref2':{smallCaps:true,bold:true,color:(hex(D.hc)||'2F5496')},'s-book':{italics:true,bold:true,spacing:5}
   };
   const fxs=[];
+  /* gaya bernama Word yang dipakai dokumen ini (word/wstyles.js) */
+  const WS=root.WordStyles,used=new Set(),WL=WS?Object.values(WS.M):[];
+  const byCls=(el,t)=>el&&el.classList&&WL.find(s=>s.t===t&&el.classList.contains(s.cls));
+  const use=s=>{used.add(s);return s.id;};
   function ctxFor(el,c0){
     const n={...c0},s=el.style||{},t=el.tagName;
     if(t==='B'||t==='STRONG')n.bold=true;
@@ -87,6 +91,7 @@ async function toBlob(c){
       const sz=FONT_SIZES[(+el.getAttribute('size')||0)-1];if(sz)n.size=sz*2;
     }
     el.classList&&[...el.classList].forEach(k=>{if(CLS[k]&&!(c.styles&&c.styles[k]))Object.assign(n,CLS[k]);});
+    const cs=byCls(el,'a');if(cs)n.rs=use(cs);
     const fw=s.fontWeight;if(fw)n.bold=fw==='bold'||fw==='bolder'||+fw>=600;
     const fs=s.fontStyle;if(fs)n.italics=fs==='italic'||fs==='oblique';
     const td=(s.textDecorationLine||s.textDecoration||'');
@@ -106,7 +111,7 @@ async function toBlob(c){
     return n;
   }
   const runOpts=c0=>({
-    style:c0.fx===undefined?undefined:'ALFX'+c0.fx,   /* penanda, diganti efek w14 setelah dokumen dibuat */
+    style:c0.fx===undefined?c0.rs:'ALFX'+c0.fx,   /* penanda, diganti efek w14 setelah dokumen dibuat */
     bold:c0.bold||undefined,italics:c0.italics||undefined,
     underline:c0.underline?{type:X.UnderlineType.SINGLE}:undefined,strike:c0.strike||undefined,allCaps:c0.allCaps||undefined,
     subScript:c0.sub||undefined,superScript:c0.sup||undefined,font:c0.font,size:c0.size,color:c0.color,
@@ -340,6 +345,10 @@ async function toBlob(c){
     /* gaya yang diubah: paragraf merujuk ke definisinya di styles.xml */
     if(el&&c.styles){const k=Object.keys(c.styles).find(k=>el.classList.contains(k));
       if(k){o.style=c.styles[k];if(k!=='s-nosp'){delete o.alignment;delete o.spacing;delete o.indent;delete o.border;}}}
+    if(el&&WS&&!o.style){
+      let s=byCls(el,'p')||WS.M[WS.feature(el)];
+      if(s&&!/^TOC/.test(s.name)||s&&!el.closest('.toc')){o.style=use(s);if(s.f.olvl)o.outlineLevel=s.f.olvl-1;}
+    }
     // gambar tunggal dengan margin auto -> rata paragraf
     const real=nodes.filter(n=>!(n.nodeType===3&&!n.nodeValue.trim()));
     if(real.length===1&&real[0].tagName==='IMG'&&!o.alignment){const a=imgAlign(real[0]);if(a)o.alignment=a;}
@@ -360,7 +369,7 @@ async function toBlob(c){
   /* --- blok --- */
   const BLOCK=/^(P|H[1-6]|UL|OL|TABLE|DIV|BLOCKQUOTE|HR|PRE|SECTION|ARTICLE|FIGURE|CENTER|HEADER|FOOTER|MAIN|ASIDE|NAV)$/;
   const hasBlock=n=>[...n.children].some(k=>BLOCK.test(k.tagName));
-  const tocs=[],tocBrk=[],bms=[],tocIds=new Set([...c.page.querySelectorAll('.toc:not([data-manual]) a[href^="#"]')].map(a=>a.getAttribute('href').slice(1)));
+  const tocs=[],tocBrk=[],bms=[],seqs=[],tocIds=new Set([...c.page.querySelectorAll('.toc:not([data-manual]) a[href^="#"],.tof a[href^="#"]')].map(a=>a.getAttribute('href').slice(1)));
   const HEAD={H1:X.HeadingLevel.HEADING_1,H2:X.HeadingLevel.HEADING_2,H3:X.HeadingLevel.HEADING_3,H4:X.HeadingLevel.HEADING_4,H5:X.HeadingLevel.HEADING_5,H6:X.HeadingLevel.HEADING_6};
   function blocks(node,c0){
     const out=[];let inl=[];
@@ -377,7 +386,7 @@ async function toBlob(c){
     if(t==='UL'||t==='OL'){const L=root.WordList,spec=L&&n.dataset.ls&&L.parse(n.dataset.ls);return spec?listLS(n,c0,spec):list(n,c0,0,t==='OL'?++st.ol:0);}
     if(t==='TABLE')return [table(n,c0)];
     if(t==='HR')return [new X.Paragraph({border:{bottom:{style:X.BorderStyle.SINGLE,size:6,color:'808080',space:1}},spacing:{after:120}})];
-    if(n.classList.contains('toc')&&!n.dataset.manual){
+    if((n.classList.contains('toc')&&!n.dataset.manual)||n.classList.contains('tof')){
       /* pemisah halaman yang tertunda harus jatuh tepat sebelum daftar isi */
       const i=tocs.push(n)-1;tocBrk[i]=!!st.pendingBreak;st.pendingBreak=false;
       return [new X.Paragraph({children:[new X.TextRun('@@ALTOC'+i+'@@')]})];}
@@ -393,6 +402,13 @@ async function toBlob(c){
       /* judul yang dirujuk daftar isi: tandai untuk diberi bookmark */
       const mk=n.ownerDocument.createTextNode('@@ALBM'+(bms.push(n.id)-1)+'@@');n.insertBefore(mk,n.firstChild);
       const p=makePara(n.childNodes,c0,n,{heading:HEAD[t]});mk.remove();return [p];
+    }
+    if(t==='P'&&n.classList.contains('cap')&&!hasBlock(n)){
+      /* keterangan: nomornya jadi field SEQ agar Word (dan Alethra) bisa memperbarui */
+      const b=n.querySelector(':scope>b'),m=b&&/^(.*[\s\-.:—–])?([^\s\-.:—–]+)$/.exec(b.textContent),lama=b&&b.textContent;
+      const mk=tocIds.has(n.id)&&n.ownerDocument.createTextNode('@@ALBM'+(bms.push(n.id)-1)+'@@');if(mk)n.insertBefore(mk,n.firstChild);
+      if(m)b.textContent='@@ALSQ'+(seqs.push({pre:m[1]||'',no:m[2],label:n.dataset.l||'Gambar',f:n.dataset.f})-1)+'@@';
+      const p=makePara(n.childNodes,c0,n,{});if(m)b.textContent=lama;if(mk)mk.remove();return [p];
     }
     if((t==='P'||t==='BLOCKQUOTE'||t==='DIV'||t==='CENTER')&&!hasBlock(n)){
       const extra={};if(t==='CENTER')extra.alignment=X.AlignmentType.CENTER;
@@ -605,9 +621,12 @@ async function toBlob(c){
   const hy=cfg.hyph;if(hy)docOpts.hyphenation={autoHyphenation:!!hy.auto,doNotHyphenateCaps:!hy.caps,hyphenationZone:Math.round((hy.zone||0.63)*567),...(hy.limit&&{consecutiveHyphenLimit:hy.limit})};
   const pc=hex(c.pageColor);if(pc)docOpts.background={color:pc};
   if(cms.length)docOpts.comments={children:cms};
-  const blob=await X.Packer.toBlob(new X.Document(docOpts));
+  if(WS)for(const s of WL.filter(s=>s.t==='n'&&s.multi>=0))if([...c.page.querySelectorAll('li')].some(li=>WS.listMatch(li,s.name)))used.add(s);
+  let blob=await X.Packer.toBlob(new X.Document(docOpts));
+  if(used.size&&(c.JSZip||root.JSZip)){const J=c.JSZip||root.JSZip,z=await J.loadAsync(await blob.arrayBuffer());await WS.save(z,used);
+    blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}
   const tbLists=[];
-  if(!tocs.length&&!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo&&!c.page.textContent.includes('\u00ad'))return blob;
+  if(!seqs.length&&!tocs.length&&!dts.length&&!diags.length&&!eqs.length&&!shps.length&&!tights.length&&!fxs.length&&!chs.length&&!bodyShadows.some(Boolean)&&!pps.length&&!cfg.typo&&!c.page.textContent.includes('\u00ad'))return blob;
   /* pulihkan rumus: ganti run token dengan <m:oMath>/<m:oMathPara> asli di document.xml */
   const JS=c.JSZip||root.JSZip;if(!JS)return blob;
   const zip=await JS.loadAsync(await blob.arrayBuffer());
@@ -627,6 +646,11 @@ async function toBlob(c){
     return `<w:fldSimple w:instr="${xq(` DATE \\@ "${t.fmt.replace('am/pm','AM/PM')}" `)}"><w:r>${pr}<w:t xml:space="preserve">${xq(t.text)}</w:t></w:r></w:fldSimple>`;});
   if(dts.length)for(const g of zip.file(/^word\/(header|footer)\d*\.xml$/))zip.file(g.name,dtFields(await g.async('string')));
   dx=dtFields(dx);
+  const seqId=l=>String(l).replace(/\s+/g,'_').replace(/["\\]/g,'');
+  dx=dx.replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALSQ(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,(m,i)=>{
+    const q=seqs[+i],pr=(m.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||[''])[0],run=t=>`<w:r>${pr}<w:t xml:space="preserve">${xq(t)}</w:t></w:r>`;
+    const fmt={a:'alphabetic',A:'ALPHABETIC',i:'roman',I:'Roman'}[q.f]||'ARABIC';
+    return (q.pre?run(q.pre):'')+`<w:fldSimple w:instr="${xq(` SEQ ${seqId(q.label)} \\* ${fmt} `)}">${run(q.no)}</w:fldSimple>`;});
   const chFix=x=>x.replace(/<w:r(?: [^>]*)?>(?:(?!<\/w:r>)[\s\S])*?@@ALCH(\d+)@@(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g,(m,i)=>{
     const o=chs[+i];if(!o)return m;const pr=(m.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||['<w:rPr></w:rPr>'])[0];
     return o.ruby?root.WordChar.rubyXML(pr,o):root.WordChar.encXML(pr,o);});
@@ -644,10 +668,11 @@ async function toBlob(c){
     const tocXML=(el,n)=>{
       let o={};try{o=JSON.parse(el.dataset.o);}catch(e){}
       const brk=tocBrk[n]?'<w:pageBreakBefore/>':'';
+      const gbr=el.classList.contains('tof');if(gbr)o={label:el.dataset.l||'Gambar',...o};
       const ps=[...el.querySelectorAll(':scope>p')],tp=ps[0],title=ps[0]&&ps[0].firstElementChild&&ps[0].firstElementChild.tagName==='B'&&!ps[0].classList.contains('tl')?ps.shift().textContent:'';
       const lvls=Object.keys(o.map||{1:1,2:2,3:3}).map(Number),leader={dashed:'hyphen',solid:'underscore',none:'none'}[o.leader]||'dot';
       const rows=ps.map((p,i)=>{
-        const lv=Math.min(9,Math.round((parseFloat(p.style.marginLeft)||0)/20)+1);used.add(lv);
+        const lv=Math.min(9,Math.round((parseFloat(p.style.marginLeft)||0)/20)+1);if(!gbr)used.add(lv);
         const last=p.lastElementChild,no=p.classList.contains('tl')&&last&&last.tagName==='SPAN'?last.textContent:'';
         const a=p.querySelector('a[href^="#"]'),name=a&&bmName(a.getAttribute('href').slice(1));
         const copy=p.cloneNode(true);if(no)copy.lastElementChild.remove();
@@ -657,11 +682,13 @@ async function toBlob(c){
         const run=x=>`<w:r>${rpr}${x}</w:r>`;
         let body=run(`<w:t xml:space="preserve">${xq(copy.textContent.trim())}</w:t>`);
         if(no)body+=run('<w:tab/>')+(name?fc('begin')+it(`PAGEREF ${name} \\h`)+fc('separate'):'')+run(`<w:t>${xq(no)}</w:t>`)+(name?fc('end'):'');
-        return `<w:p><w:pPr><w:pStyle w:val="TOC${lv}"/><w:tabs><w:tab w:val="right" w:leader="${leader}" w:pos="${width}"/></w:tabs></w:pPr>`+
-          (i?'':fc('begin')+it(`TOC \\o "${Math.min(...lvls)}-${Math.max(...lvls)}"${o.link===false?'':' \\h'} \\z \\u`)+fc('separate'))+
+        return `<w:p><w:pPr><w:pStyle w:val="${gbr?'TableofFigures':'TOC'+lv}"/>${gbr&&!i?brk:''}<w:tabs><w:tab w:val="right" w:leader="${leader}" w:pos="${width}"/></w:tabs></w:pPr>`+
+          (i?'':fc('begin')+it(gbr?`TOC${o.link===false?'':' \\h'} \\z${o.nums===false?' \\n':''} \\${o.incl===false?'a':'c'} "${seqId(o.label)}"`
+            :`TOC \\o "${Math.min(...lvls)}-${Math.max(...lvls)}"${o.link===false?'':' \\h'} \\z \\u`)+fc('separate'))+
           (name?`<w:hyperlink w:anchor="${xq(name)}" w:history="1">${body}</w:hyperlink>`:body)+'</w:p>';
       }).join('');
       if(!rows)return brk?`<w:p><w:pPr>${brk}</w:pPr></w:p>`:'';
+      if(gbr)return rows+`<w:p>${fc('end')}</w:p>`;
       /* tampilan judul daftar isi (rata, font, ukuran, warna) ikut disimpan */
       let thead='';
       if(title){const s=tp.style,jc={center:'center',right:'right'}[s.textAlign],f=(s.fontFamily||'').split(',')[0].replace(/["']/g,'').trim(),pt=parseFloat(s.fontSize);
@@ -673,6 +700,7 @@ async function toBlob(c){
     const sf=zip.file('word/styles.xml');
     if(sf){let y=await sf.async('string'),add='';
       const style=(id,name,ppr,rpr)=>{if(!y.includes(`w:styleId="${id}"`))add+=`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:unhideWhenUsed/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;};
+      if(tocs.some(t=>t.classList.contains('tof')))style('TableofFigures','table of figures','<w:spacing w:after="0"/>','');
       style('TOCHeading','TOC Heading','<w:keepNext/>','<w:b/><w:sz w:val="28"/>');
       used.forEach(l=>style('TOC'+l,'toc '+l,`<w:spacing w:after="100"/><w:ind w:left="${(l-1)*220}"/>`,''));
       zip.file('word/styles.xml',y.replace('</w:styles>',()=>add+'</w:styles>'));}

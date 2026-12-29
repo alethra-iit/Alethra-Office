@@ -127,9 +127,10 @@ async function read(buf,JSZip,DP){
     const p=kid(r,'rPr');let o={...base};
     for(const s of chain(val(p,'rStyle')))rProps(kid(s,'rPr'),o,fonts);
     rProps(p,o,fonts);if(o.vanish)return '';
+    const rn=styles[val(p,'rStyle')],ws=rn&&root.WordStyles&&root.WordStyles.byWord(val(rn,'name')),sc=ws&&ws.t==='a'?`class="${ws.cls}" `:'';
     let h='';const flush=()=>{if(!h)return;
       const fx=o.fx&&Object.keys(o.fx).length?o.fx:null;st.mark=st.out.length;
-      if(!fx)st.out+=`<span style="${rCss(o)}">${h}</span>`;
+      if(!fx)st.out+=`<span ${sc}style="${rCss(o)}">${h}</span>`;
       else{
         const data=Object.entries(fx).map(([k,v])=>` data-${k}="${esc(v)}"`).join(''),
           css=rCss(o)+';'+Object.entries(root.WordFx.style(fx)).map(([k,v])=>k+':'+v).join(';'),
@@ -270,6 +271,21 @@ async function read(buf,JSZip,DP){
       }else if(/^(ins|moveTo|sdt|sdtContent|smartTag|customXml|fldSimple)$/.test(t))inline(n,base,st);
     }
   }
+  /* teks sebelum+sampai hasil field SEQ (nomor) dan sisanya */
+  function capInfo(p){
+    let text='',instr='',end=-1,simple=null,phase=0;
+    for(const e of p.getElementsByTagName('*')){
+      const n=e.localName;
+      if(n==='fldSimple'&&end<0&&/^\s*SEQ\s/.test(at(e,'instr')||'')){instr=at(e,'instr');simple=e;}
+      else if(n==='fldChar'&&end<0){const t=at(e,'fldCharType');if(t==='begin'){phase=1;instr='';}else if(t==='separate')phase=2;else{if(/^\s*SEQ\s/.test(instr))end=text.length;phase=0;}}
+      else if(n==='instrText'&&phase===1)instr+=e.textContent;
+      else if((n==='t'||n==='tab')&&e.parentNode.localName==='r'){text+=n==='tab'?' ':e.textContent;
+        if(simple){let a=e;while(a&&a!==simple)a=a.parentNode;if(a)end=text.length;}}
+    }
+    const m=/^\s*SEQ\s+"?([^\s"\\]+)/.exec(instr);if(!m||end<0)return null;
+    const f=/\\\*\s*(alphabetic|ALPHABETIC|roman|Roman|ROMAN)\b/.exec(instr);
+    return {label:m[1].replace(/_/g,' '),awal:text.slice(0,end),sisa:text.slice(end),f:f?{alphabetic:'a',ALPHABETIC:'A',roman:'i',Roman:'I',ROMAN:'I'}[f[1]]:''};
+  }
   function para(p,ctx){
     const pr=kid(p,'pPr'),id=val(pr,'pStyle')||defP,cs=chain(id);
     const own=pProps(pr,{}),styled={...baseP},r={...baseR};
@@ -284,7 +300,8 @@ async function read(buf,JSZip,DP){
     const name=(val(cs[cs.length-1],'name')||'').toLowerCase();
     const h=/^heading ([1-6])/.exec(name),tag=h?'h'+h[1]:o.lvl<6?'h'+(o.lvl+1):'p';
     const bm=tag[0]==='h'&&[...p.getElementsByTagName('w:bookmarkStart')].map(e=>at(e,'name')).find(x=>/^_Toc\w+$/.test(x||''));
-    const cls=(bm?` id="${bm}"`:'')+(name==='title'?' class="s-title"':'');
+    const ws=root.WordStyles&&root.WordStyles.byWord(name),sc=ws&&ws.t==='p'&&tag==='p'?ws.cls:'';
+    const cls=(bm?` id="${bm}"`:'')+(sc?` class="${sc}"`:'');
     /* pemisah section: jenisnya tercatat di sectPr section berikutnya */
     const sp=kid(kid(p,'pPr'),'sectPr');
     if(sp){const all=[...p.ownerDocument.getElementsByTagNameNS(p.namespaceURI,'sectPr')].filter(e=>e.parentNode.localName!=='sectPrChange');
@@ -313,6 +330,11 @@ async function read(buf,JSZip,DP){
     const pp=ppData(o),extra=(Object.keys(pp).length?` data-pp="${JSON.stringify(pp).replace(/"/g,'&quot;')}"`:'')+(pp.ctx?' data-ctx=""':'')+(pp.noln?' data-noln=""':'')+
       (o.tabs&&o.tabs.length?` data-tabs="${o.tabs.map(t=>`${t.p},${t.a},${t.l}`).join(' ')}"`:'');
     const body=st.out||'<br>';
+    /* keterangan Word: paragraf berfield SEQ menjadi p.cap */
+    const q=!lv&&tag==='p'&&!/<(img|table|div|math)\b/.test(st.out)&&capInfo(p);
+    if(q){const id=[...p.getElementsByTagName('w:bookmarkStart')].map(e=>at(e,'name')).find(x=>/^_Toc\w+$/.test(x||''));
+      const x=(o.brk?'<div class="pb" style="page-break-after:always" contenteditable="false"></div>':''),ch=/(\d+)([-.:—–])\S+$/.exec(q.awal);
+      return {html:x+`<p class="cap"${id?` id="${id}"`:''} data-l="${esc(q.label).replace(/"/g,'&quot;')}"${q.f?` data-f="${q.f}"`:''}${ch?` data-ch="1" data-sep="${ch[2]}"`:''}${q.awal.startsWith(q.label)?'':' data-x="1"'} style="${css}"><b>${esc(q.awal)}</b>${esc(q.sisa)}</p>`+st.after};}
     const brk=o.brk?'<div class="pb" style="page-break-after:always" contenteditable="false"></div>':'';
     if(lv){
       const fmt=val(lv,'numFmt'),ol=fmt!=='bullet'&&fmt!=='none';
@@ -322,7 +344,7 @@ async function read(buf,JSZip,DP){
       const left=+(pProps(kid(lv,'pPr'),{}).left??0)||360*(ilvl+1);
       const L=root.WordList,spec=L&&JSON.stringify(Array.from({length:9},(_,i)=>{const d=level(num,i);
         return d?L.fromWord(val(d,'numFmt')||'decimal',val(d,'lvlText')||'',!!kid(d,'isLgl')):L.BASE[ol?'ol':'ul'][i];}));
-      return {spec,left,li:`<li${data}${extra} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
+      return {spec,left,li:`<li${sc?` class="${sc}"`:''}${data}${extra} style="${css}">${body}`,ilvl,tag:ol?'ol':'ul',num,n,type,pre:brk,after:st.after};
     }
     return {html:brk+(st.after&&!st.out?'':`<${tag}${cls}${data}${extra} style="${css}">${body}</${tag}>`)+st.after};
   }
@@ -398,7 +420,7 @@ async function read(buf,JSZip,DP){
         if(t==='begin')stack.push({instr:'',i,open:true});
         else if(t==='separate'){if(stack.length)stack[stack.length-1].open=false;}
         else{const f=stack.pop();
-          if(f&&/^\s*TOC\b/.test(f.instr)&&!/\\[ac]\b/.test(f.instr)){
+          if(f&&/^\s*TOC\b/.test(f.instr)){
             const list=ps.slice(f.i,i+1),first=list[0];
             /* paragraf penutup field yang juga berisi teks biasa, atau pemisah section: biarkan apa adanya */
             if(list.every(x=>x.parentNode===first.parentNode&&!x.getElementsByTagName('w:sectPr').length)){
@@ -411,6 +433,7 @@ async function read(buf,JSZip,DP){
     }});}
   function styleName(p){const cs=chain(val(kid(p,'pPr'),'pStyle')||defP);return (val(cs[cs.length-1],'name')||'').toLowerCase();}
   function tocBlock({list,head,instr}){
+    const gbr=/\\([ac])\s*"?([^"\\]+?)"?\s*(?:\\|$)/.exec(instr);if(gbr)head=null;
     const range=/\\o\s*"?(\d)-(\d)/.exec(instr),o={title:head?head.textContent.trim():'',nums:false,right:true,leader:'dotted',link:/\\h\b/.test(instr),fmt:'',map:{},st:{}};
     for(let l=range?+range[1]:1;l<=(range?+range[2]:3);l++)o.map[l]=l;
     const rows=[];let brk='';
@@ -436,6 +459,12 @@ async function read(buf,JSZip,DP){
         else if(!rows.length)o.leader='none';
       }
       rows.push({lv,text,no,anchor});
+    }
+    if(gbr){
+      const label=gbr[2].trim().replace(/_/g,' '),t={label,nums:!/\\n\b/.test(instr),right:true,leader:o.leader,link:o.link,fmt:'',incl:gbr[1]==='c',pakai:false,gaya:'ens'};
+      const gl=({text,no,anchor})=>{const h=anchor&&t.link?`<a href="#${esc(anchor)}">${esc(text)}</a>`:esc(text);
+        return no&&t.nums?`<p class="s-tof tl">${h}<i style="border-bottom:${t.leader==='none'?'0':'1px '+t.leader}"></i><span>${esc(no)}</span></p>`:`<p class="s-tof">${h}</p>`;};
+      return `<div class="tof" data-l="${esc(label).replace(/"/g,'&quot;')}" data-o="${esc(JSON.stringify(t)).replace(/"/g,'&quot;')}">${rows.map(gl).join('')}</div>${brk}`;
     }
     const line=({lv,text,no,anchor})=>{const x=o.st[lv]||{};
       const css=`margin:0 0 5pt ${(lv-1)*20}px;${x.font?`font-family:${x.font};`:''}${x.size?`font-size:${x.size}pt;`:''}${x.b?'font-weight:700;':''}${x.i?'font-style:italic;':''}`;
