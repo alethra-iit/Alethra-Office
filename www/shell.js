@@ -1255,7 +1255,7 @@ async function chooseScanner(){
     if (N.Scan) try { state = (await N.Scan.status()).installed ? 'ready' : 'missing'; } catch(e){}
     const note = { ready:'Layar dan pemindaian dari Google', missing:scanDl ? 'Sedang diunduh…' : 'Belum terpasang. Ketuk untuk mengunduh (perlu internet)', none:'Tidak didukung di perangkat ini' }[state];
     const box = document.createElement('div'); box.id = 'scanpick';
-    box.innerHTML = `<div><b>Pindai dengan</b><button data-s="own">Alethra (bawaan)<small>Deteksi tepi otomatis, tanpa unduhan</small></button>` +
+    box.innerHTML = `<div><b>Pindai dengan</b><button data-s="own">Alethra<small>Deteksi tepi otomatis bawaan Alethra</small></button>` +
       `<button data-s="google"${state === 'none' || scanDl ? ' disabled' : ''}>${state === 'missing' && !scanDl ? 'Unduh pemindai Google' : 'Google'}<small>${note}</small></button></div>`;
     box.onclick = async e => {
       const b = e.target.closest('button');

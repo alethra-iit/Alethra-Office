@@ -15,9 +15,19 @@ const CSS = `#dscan{position:fixed;inset:0;z-index:1500;background:#141414;color
 #dscan .crop{position:relative;touch-action:none}#dscan .crop canvas{display:block;width:100%;height:100%}
 #dscan .crop svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #dscan .pv canvas,#dscan .pv{max-width:100%;max-height:100%}#dscan .pv{display:flex;align-items:center;justify-content:center;width:92%;height:96%}
-#dscan .strip{display:flex;gap:8px;overflow-x:auto;padding:8px 12px}#dscan .strip button{min-width:46px}`;
+#dscan .strip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px}#dscan .strip button{flex:none;min-width:44px;height:44px;border:2px solid transparent;outline:0}
+#dscan .strip button.on{border-color:#ff6b72}#dscan .strip .add{border:2px dashed #555;background:none}
+#dscan .b.f-review{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:10px 12px 12px;border-top:1px solid #2c2c2c}
+#dscan .f-review>div{display:grid;gap:8px;width:100%;max-width:420px;margin:0 auto}
+#dscan .f-review button{min-width:0;min-height:44px;padding:8px 4px;white-space:nowrap}
+#dscan .f-review>.seg{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;scrollbar-width:none;width:auto;max-width:none;margin:0 -12px;padding:0 12px}
+#dscan .f-review .seg button{flex:none;min-height:40px;padding:8px 16px;border-radius:20px;font-size:13px;outline:0}#dscan .f-review .seg button.on{background:#fff;color:#141414;font-weight:600}
+#dscan .amt{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:min(260px,calc(100% - 16px));}
+#dscan .amt output{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
+#dscan .amt input{position:absolute;left:50%;top:calc(50% + 12px);height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);touch-action:none;accent-color:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+#dscan .act{grid-template-columns:52px 52px minmax(0,1fr)}#dscan .act button{display:flex;align-items:center;justify-content:center}#dscan .act .main{font-weight:600}`;
 let root, stream, pages = [], cur = 0, step = '', done, shot, quad, busy = false;
-let auto = true, timer = 0, live = null;
+let auto = true, timer = 0, live = null, run = 0;
 
 /* cari sudut dokumen pada gambar/video; hasil dalam koordinat sumber */
 const small = document.createElement('canvas');
@@ -28,16 +38,42 @@ function detect(src, w, h){
   const q = window.EdgeDetect.find(x.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
   return q && q.map(p => [p[0] * w/small.width, p[1] * h/small.height]);
 }
+/* deteksi bingkai video di worker; bila WebView tidak mendukung, kembali ke utas utama */
+let worker = null, fails = 0, noWorker = typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function';
+function dropWorker(){ if (worker) worker.terminate(); worker = null; }
+async function detectLive(v, w, h){
+  if (!noWorker) try {
+    const k = 320 / Math.max(w, h);
+    const bmp = await createImageBitmap(v, { resizeWidth:Math.round(w*k), resizeHeight:Math.round(h*k), resizeQuality:'low' });
+    const sw = bmp.width, sh = bmp.height;
+    worker = worker || new Worker('edge-worker.js');
+    const q = await new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('worker diam')), 3000);
+      worker.onmessage = e => { clearTimeout(t); ok(e.data); };
+      worker.onerror = e => { clearTimeout(t); no(e); };
+      worker.postMessage(bmp, [bmp]);
+    });
+    fails = 0;
+    return q && q.map(p => [p[0] * w/sw, p[1] * h/sh]);
+  } catch(e){
+    console.warn(e); dropWorker();
+    if (++fails < 4) return null; /* bingkai pertama bisa belum siap: coba lagi dulu */
+    noWorker = true;
+  }
+  return detect(v, w, h);
+}
 /* deteksi berulang selama layar kamera; jepret sendiri bila dokumen diam ~1,2 detik */
 function watch(v){
   clearTimeout(timer); live = null;
   let miss = 0, since = 0, ref = null; const start = Date.now();
-  const tick = () => {
-    if (!root || step !== 'cam' || !v.isConnected) return;
+  const id = ++run, alive = () => id === run && root && step === 'cam' && v.isConnected;
+  const tick = async () => {
+    if (!alive()) return;
     const w = v.videoWidth, h = v.videoHeight;
     if (w){
       const tol = Math.max(w, h) * .025, far = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0]-b[i][0], p[1]-b[i][1])));
-      let q = null; try { q = detect(v, w, h); } catch(e){ console.warn(e); }
+      let q = null; try { q = await detectLive(v, w, h); } catch(e){ console.warn(e); }
+      if (!alive() || busy) return;
       if (q){
         miss = 0;
         if (!ref || far(q, ref) > tol){ ref = q; since = Date.now(); }
@@ -58,10 +94,10 @@ const el = (html) => { const d = document.createElement('div'); d.innerHTML = ht
 const toast = m => (window.OfficeNative && window.OfficeNative.toast || alert)(m);
 function canvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 function shrink(src, w, h){ const k = Math.min(1, MAX / Math.max(w, h)), c = canvas(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
-function stop(){ clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function stop(){ run++; clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
 function screen(name, title, body, foot){
   step = name;
-  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali">&#8592;</button><b>${title}</b></div>${body}<div class="b">${foot}</div>`;
+  root.innerHTML = `<div class="h"><button data-k="back" aria-label="Kembali">&#8592;</button><b>${title}</b></div>${body}<div class="b f-${name}">${foot}</div>`;
 }
 
 /* ---------- 1. kamera ---------- */
@@ -72,7 +108,7 @@ async function camera(){
     '<button data-k="gallery">Galeri</button><button class="shut" data-k="shoot" aria-label="Jepret" disabled></button><button data-k="torch" disabled>Lampu</button>' +
     `<button data-k="auto"${auto ? ' class="on"' : ''}>Otomatis</button>`);
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:'environment', width:{ ideal:2560 }, height:{ ideal:1920 } } });
+    const s = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:'environment', width:{ ideal:1280 }, height:{ ideal:960 }, frameRate:{ ideal:30 } } });
     if (!root || step !== 'cam'){ s.getTracks().forEach(t => t.stop()); return; }
     stop(); stream = s;
     const v = root.querySelector('video'); v.srcObject = s;
@@ -139,33 +175,77 @@ function warp(src, q){
 }
 
 /* ---------- 3. tinjau ---------- */
-function render(pg){
+/* rata-rata terang di sekitar tiap piksel (citra integral) */
+function localMean(gr, W, H){
+  const sum = new Float64Array((W+1)*(H+1)), r = Math.max(8, Math.round(W/32));
+  for (let y = 0; y < H; y++){ let row = 0; for (let i = 0; i < W; i++){ row += gr[y*W+i]; sum[(y+1)*(W+1)+i+1] = sum[y*(W+1)+i+1] + row; } }
+  return i => { const X = i % W, Y = (i / W) | 0, l = Math.max(0, X-r), t = Math.max(0, Y-r), rr = Math.min(W, X+r+1), b = Math.min(H, Y+r+1);
+    return (sum[b*(W+1)+rr] - sum[t*(W+1)+rr] - sum[b*(W+1)+l] + sum[t*(W+1)+l]) / ((rr-l)*(b-t)); };
+}
+/* halaman yang sudah diputar, belum difilter */
+function rotated(pg){
   const s = pg.img, side = pg.rot % 180 !== 0, c = canvas(side ? s.height : s.width, side ? s.width : s.height), x = c.getContext('2d');
   x.translate(c.width/2, c.height/2); x.rotate(pg.rot * Math.PI/180); x.drawImage(s, -s.width/2, -s.height/2);
-  if (pg.f === 'color') return c;
-  const W = c.width, H = c.height, id = x.getImageData(0, 0, W, H), p = id.data, gr = new Uint8Array(W*H);
-  for (let i = 0; i < gr.length; i++) gr[i] = p[i*4]*.299 + p[i*4+1]*.587 + p[i*4+2]*.114;
-  let val = i => gr[i];
-  if (pg.f === 'bw'){ /* ambang adaptif agar bayangan tidak menghitam */
-    const sum = new Float64Array((W+1)*(H+1)), r = Math.max(8, Math.round(W/32));
-    for (let y = 0; y < H; y++){ let row = 0; for (let i = 0; i < W; i++){ row += gr[y*W+i]; sum[(y+1)*(W+1)+i+1] = sum[y*(W+1)+i+1] + row; } }
-    val = i => { const X = i % W, Y = (i / W) | 0, l = Math.max(0, X-r), t = Math.max(0, Y-r), rr = Math.min(W, X+r+1), b = Math.min(H, Y+r+1);
-      const mean = (sum[b*(W+1)+rr] - sum[t*(W+1)+rr] - sum[b*(W+1)+l] + sum[t*(W+1)+l]) / ((rr-l)*(b-t));
-      return gr[i] < mean*.87 ? 0 : 255; };
+  return c;
+}
+function filtered(pg){
+  const c = rotated(pg), x = c.getContext('2d');
+  const W = c.width, H = c.height, id = x.getImageData(0, 0, W, H), p = id.data; /* p menjepit sendiri ke 0..255 */
+  if (pg.f === 'bright'){
+    for (let i = 0; i < p.length; i += 4) for (let j = 0; j < 3; j++) p[i+j] = (p[i+j] - 128) * 1.15 + 148;
+  } else if (pg.f === 'sepia'){
+    for (let i = 0; i < p.length; i += 4){
+      const R = p[i], G = p[i+1], B = p[i+2];
+      p[i] = R*.393 + G*.769 + B*.189; p[i+1] = R*.349 + G*.686 + B*.168; p[i+2] = R*.272 + G*.534 + B*.131;
+    }
+  } else {
+    const gr = new Uint8Array(W*H);
+    for (let i = 0; i < gr.length; i++) gr[i] = p[i*4]*.299 + p[i*4+1]*.587 + p[i*4+2]*.114;
+    if (pg.f === 'gray') for (let i = 0; i < gr.length; i++) p[i*4] = p[i*4+1] = p[i*4+2] = gr[i];
+    else {
+      const mean = localMean(gr, W, H);
+      for (let i = 0; i < gr.length; i++){
+        const m = mean(i);
+        if (pg.f === 'bw') p[i*4] = p[i*4+1] = p[i*4+2] = gr[i] < m*.87 ? 0 : 255; /* ambang adaptif agar bayangan tidak menghitam */
+        else { const k = 265 / Math.max(80, m); for (let j = 0; j < 3; j++) p[i*4+j] = (p[i*4+j]*k - 128) * 1.2 + 128; } /* dokumen: kertas diputihkan, warna tinta tetap */
+      }
+    }
   }
-  for (let i = 0; i < gr.length; i++) p[i*4] = p[i*4+1] = p[i*4+2] = val(i);
   x.putImageData(id, 0, 0);
   return c;
+}
+/* campur asli + hasil filter sesuai intensitas; out boleh kanvas pratinjau yang sudah ada */
+function mix(base, fx, amt, out){
+  const x = out.getContext('2d');
+  x.globalAlpha = 1; x.drawImage(base, 0, 0);
+  x.globalAlpha = amt / 100; x.drawImage(fx, 0, 0); x.globalAlpha = 1;
+  return out;
+}
+function render(pg){
+  if (pg.f === 'color') return rotated(pg);
+  const base = rotated(pg);
+  return mix(base, filtered(pg), pg.amt ?? 100, canvas(base.width, base.height));
 }
 function review(){
   stop();
   if (!pages.length) return camera();
   cur = Math.max(0, Math.min(pages.length - 1, cur));
-  const f = pages[cur].f, fb = (k, t) => `<button data-k="f:${k}"${f === k ? ' class="on"' : ''}>${t}</button>`;
+  const f = pages[cur].f, fb = (k, t) => `<button data-k="f:${k}" aria-pressed="${f === k}"${f === k ? ' class="on"' : ''}>${t}</button>`;
+  const sx = root.querySelector('.seg')?.scrollLeft || 0;
   screen('review', `Tinjau: halaman ${cur+1} dari ${pages.length}`,
-    `<div class="v"><div class="pv"></div></div><div class="strip">${pages.map((_, i) => `<button data-k="p:${i}"${i === cur ? ' class="on"' : ''}>${i+1}</button>`).join('')}<button data-k="add">+ Halaman</button></div>`,
-    fb('color','Warna') + fb('gray','Abu-abu') + fb('bw','Hitam-putih') + '<button data-k="rot">Putar</button><button data-k="del">Hapus</button><button class="main" data-k="save">Simpan PDF</button>');
-  root.querySelector('.pv').appendChild(render(pages[cur]));
+    `<div class="v"><div class="pv"></div>${f === 'color' ? '' : `<div class="amt"><output>${pages[cur].amt ?? 100}%</output><input id="dscan-amt" type="range" min="0" max="100" value="${pages[cur].amt ?? 100}" aria-label="Intensitas"></div>`}</div><div class="strip">${pages.map((_, i) => `<button data-k="p:${i}"${i === cur ? ' class="on"' : ''}>${i+1}</button>`).join('')}<button class="add" data-k="add">+ Halaman</button></div>`,
+    '<div class="seg">' + fb('color','Original') + fb('bright','Cerah') + fb('doc','Dokumen') + fb('gray','Abu-abu') + fb('bw','Hitam-putih') + fb('sepia','Sepia') + '</div>' +
+    '<div class="act"><button data-k="rot" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg></button><button data-k="del" aria-label="Hapus" title="Hapus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button class="main" data-k="save">Simpan PDF</button></div>');
+  const pg = pages[cur], pv = root.querySelector('.pv'), slider = root.querySelector('#dscan-amt');
+  if (!slider) pv.appendChild(rotated(pg));
+  else {
+    /* simpan kedua lapisan agar geseran tidak menghitung ulang filter */
+    const base = rotated(pg), fx = filtered(pg), view = mix(base, fx, pg.amt ?? 100, canvas(base.width, base.height));
+    pv.appendChild(view);
+    slider.style.width = Math.max(40, slider.parentNode.clientHeight - 48) + 'px'; /* panjang lintasan = tinggi kotak */
+    slider.oninput = () => { pg.amt = +slider.value; root.querySelector('.amt output').textContent = pg.amt + '%'; mix(base, fx, pg.amt, view); };
+  }
+  root.querySelector('.seg').scrollLeft = sx;
 }
 
 /* ---------- 4. simpan ---------- */
@@ -181,17 +261,36 @@ async function save(){
   if (await done(data) !== false) close();
 }
 
+/* pratinjau ringan, jepretan tajam: resolusi dinaikkan hanya saat menjepret */
+async function shoot(){
+  const v = root.querySelector('video'); if (!v || !v.videoWidth || !stream) return;
+  const w0 = v.videoWidth, h0 = v.videoHeight, q = live;
+  busy = true; run++; clearTimeout(timer);
+  try {
+    root.querySelector('.shut').disabled = true;
+    root.querySelector('.hint').textContent = 'Mengambil gambar, tahan diam…';
+    try {
+      const track = stream.getVideoTracks()[0], torch = root.querySelector('[data-k=torch]').classList.contains('on');
+      const hi = { width:{ ideal:2560 }, height:{ ideal:1920 } };
+      if (torch) hi.advanced = [{ torch:true }];
+      await Promise.race([track.applyConstraints(hi), new Promise(ok => setTimeout(ok, 1200))]);
+      for (let i = 0; i < 16 && v.videoWidth === w0; i++) await new Promise(ok => setTimeout(ok, 50));
+      if (v.videoWidth !== w0) await new Promise(ok => setTimeout(ok, 350)); /* beri waktu fokus dan cahaya menyesuaikan */
+    } catch(e){ console.warn(e); }
+    if (!root || step !== 'cam' || !v.videoWidth) return;
+    const img = shrink(v, v.videoWidth, v.videoHeight), r = img.width / w0;
+    const same = Math.abs(img.width / img.height - w0 / h0) < .02;
+    crop(img, same && q ? q.map(p => [p[0]*r, p[1]*r]) : null);
+  } finally { busy = false; }
+}
+
 async function act(k){
   if (busy) return;
   if (k === 'back') return back();
   if (k === 'gallery') return gallery();
   if (k === 'retake') return camera();
   if (k === 'add') return camera();
-  if (k === 'shoot'){
-    const v = root.querySelector('video'); if (!v || !v.videoWidth) return;
-    const img = shrink(v, v.videoWidth, v.videoHeight), r = img.width / v.videoWidth;
-    crop(img, live && live.map(p => [p[0]*r, p[1]*r])); return;
-  }
+  if (k === 'shoot') return shoot();
   if (k === 'auto'){ auto = !auto; root.querySelector('[data-k=auto]').classList.toggle('on', auto); return; }
   if (k === 'torch'){
     const b = root.querySelector('[data-k=torch]'), on = !b.classList.contains('on');
@@ -200,7 +299,7 @@ async function act(k){
   }
   if (k === 'full'){ const w = shot.width, h = shot.height; quad = [[0,0],[w,0],[w,h],[0,h]]; root.querySelector('.crop').redraw(); return; }
   if (k[0] === 'p' && k[1] === ':'){ cur = +k.slice(2); return review(); }
-  if (k[0] === 'f' && k[1] === ':'){ pages[cur].f = k.slice(2); return review(); }
+  if (k[0] === 'f' && k[1] === ':'){ if (pages[cur].f !== k.slice(2)){ pages[cur].f = k.slice(2); pages[cur].amt = 100; } return review(); }
   if (k === 'rot'){ pages[cur].rot = (pages[cur].rot + 90) % 360; return review(); }
   if (k === 'del'){ pages.splice(cur, 1); return review(); }
   busy = true;
@@ -211,7 +310,7 @@ async function act(k){
   finally { busy = false; }
 }
 
-function close(){ stop(); if (root) root.remove(); root = null; pages = []; shot = null; document.removeEventListener('visibilitychange', vis); }
+function close(){ stop(); dropWorker(); if (root) root.remove(); root = null; pages = []; shot = null; document.removeEventListener('visibilitychange', vis); }
 function vis(){ if (step !== 'cam' || !root) return; if (document.hidden) stop(); else camera(); }
 /* tombol Kembali: true bila ditangani */
 function back(){
