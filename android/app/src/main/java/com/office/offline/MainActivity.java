@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ClipPlugin.class);
         registerPlugin(OcrPlugin.class);
         registerPlugin(ScanPlugin.class);
+        registerPlugin(DocScanPlugin.class);
         super.onCreate(savedInstanceState);
         // Matikan efek melar bawaan WebView di ujung geseran
         getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);

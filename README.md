@@ -220,3 +220,20 @@ Pilih gambar > **Format Gambar > Hapus Latar Belakang**. Selama mode aktif hanya
 *Tampilan*, dan *Format Gambar* yang tampil (selain Berkas). Area ungu = akan dihapus; atur kotak, tandai area yang
 dipertahankan/dihapus, lalu *Simpan Perubahan* atau *Buang Semua Perubahan* (`www/word/bgremove.js`).
 Pemisahan memakai warna dan tepi (offline, bukan AI): paling baik untuk latar polos seperti pas foto.
+
+## Pindai dokumen (bawaan Alethra, native)
+
+Tombol pindai > **Alethra** membuka layar native `ScanActivity` (**Camera2**, tanpa CameraX, tanpa pustaka tambahan):
+
+1. Pratinjau kamera dengan bingkai tepi langsung; jepret otomatis bila dokumen diam ±1 detik (bisa dimatikan), lampu, dan impor **Galeri**.
+2. Potong: geser sudut atau tengah sisi, dengan kaca pembesar. Halaman diluruskan (perspektif).
+3. Tinjau, filter, multi-halaman, dan simpan PDF (`www/scan.js`).
+
+| Berkas | Isi |
+|---|---|
+| `DocDetector.java` | Deteksi tepi: warna + Canny + Hough + penilaian segi empat, sudut dipertajam subpiksel |
+| `DocCamera.java` | Camera2: pratinjau, bingkai analisis, foto resolusi tinggi |
+| `ScanActivity.java`, `CropView.java` | Layar kamera dan layar potong |
+| `DocScanPlugin.java` | Jembatan ke web (`OfficeNative.DocScan.capture`) |
+
+Agar hasil terbaik: keempat sudut terlihat di layar, dan warna alas berbeda dari kertas.
